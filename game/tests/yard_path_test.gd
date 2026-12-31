@@ -107,15 +107,15 @@ func _run() -> void:
 	load("res://scripts/ui/motion.gd").set("reduced", true)
 	menu.call("_build", host)
 	await process_frame
-	check(menu.find_child("YardMenu", true, false) != null and menu.find_child("Stage_19", true, false) != null, "a caixa do quintal é o caminho das 20 fases")
-	for id: String in ["PathTab", "MoreTab", "CloseBox", "Gate_3", "PathTiro"]:
+	check(menu.find_child("YardMenu", true, false) != null and menu.find_child("Stage_4", true, false) != null and menu.find_child("SoonSign", true, false) != null, "a caixa do quintal é o caminho, com as cinco fases do primeiro trecho")
+	for id: String in ["PathTab", "MoreTab", "CloseBox", "Gate_0", "PathTiro"]:
 		check(menu.find_child(id, true, false) != null, "tem " + id)
 	check(str((menu.find_child("PathStars", true, false) as Label).text) == "7", "conta as estrelas no alto")
 	check(str((menu.find_child("Gate_0", true, false) as Control).get_meta("state")) == "shut", "porteira fechada até a fase antes dela")
 	(menu.find_child("Stage_3", true, false) as Button).pressed.emit()
 	var play := menu.find_child("StagePlay", true, false) as Button
 	check(play != null, "tocar na fase aberta mostra o balão com Jogar")
-	(menu.find_child("Stage_7", true, false) as Button).pressed.emit()
+	(menu.find_child("Stage_4", true, false) as Button).pressed.emit()
 	check(menu.find_child("StageBalloon", true, false) != null and _fresh_play(menu) == null, "fase fechada só explica")
 	var box := menu.find_child("YardMenu", true, false) as Control
 	var view := menu.find_child("PathView", true, false) as Control
@@ -136,7 +136,7 @@ func _run() -> void:
 	coins = int(state.get("coins"))
 	(menu.find_child("Gate_0", true, false) as Button).pressed.emit()
 	check(int(state.get("coins")) == coins + 20 and str((menu.find_child("Gate_0", true, false) as Control).get_meta("state")) == "open", "tocar abre a porteira e entrega o baú")
-	check(bool((menu.find_child("Stage_5", true, false) as Control).get_meta("open")), "a fase depois da porteira abriu na tela")
+	check(bool(state.call("yard_stage_open", 5)), "a fase depois da porteira abriu")
 	menu.call("close", true)
 	host.queue_free()
 	load("res://scripts/ui/motion.gd").set("reduced", false)

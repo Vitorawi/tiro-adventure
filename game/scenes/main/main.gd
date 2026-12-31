@@ -427,6 +427,9 @@ func notice_bottom(height: float) -> float:
 		limit = minf(limit, PenScreen.current().notice_limit())
 	if RecipeBookPanel.current() != null:
 		return RecipeBookPanel.current().notice_line()
+	# O caminho do quintal vai quase até o alto: o aviso fica logo acima da barra dele, nunca por cima dos botões.
+	if PlayBox.current() != null and PlayBox.current().has_method("notice_line"):
+		return float(PlayBox.current().call("notice_line"))
 	var kitchen := CookPanel.current() as KitchenPanel
 	if kitchen != null:
 		return kitchen.notice_line()  # sobre a fileira de tipos: a fila e o cartão da receita ficam à vista

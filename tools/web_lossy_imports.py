@@ -27,7 +27,7 @@ GLOBS = [
 # de um jogo). Pasta nova de arte ilustrada: acrescente aqui. Peça pequena (< 128x128) fica sem perda: não pesa.
 ART = [
     "assets/sprites/ui/walks",
-    "assets/sprites/ui/map", "assets/sprites/ui/play",
+    "assets/sprites/ui/map", "assets/sprites/ui/play", "assets/sprites/ui/path",
     "assets/sprites/ui/leash", "assets/sprites/ui/stage", "assets/sprites/ui/trick", "assets/sprites/ui/yard",
     "assets/sprites/ui/lake", "assets/sprites/ui/cook_together", "assets/sprites/ui/cook_ui", "assets/sprites/ui/cook_v2",
     "assets/sprites/ui/ceremony", "assets/sprites/ui/intro", "assets/sprites/ui/recipe_book", "assets/sprites/ui/home",

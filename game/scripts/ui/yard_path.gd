@@ -3,23 +3,34 @@ extends PlayBox
 ## Caminho do quintal: a caixa de brincar do Sítio em forma de trilha de fases (docs/plans/caminho_quintal).
 ## Cada fase é a Bolinha ou a Chuva num nível; as patinhas da partida viram estrelas; a cada cinco fases, uma
 ## porteira pede estrelas e guarda um baú. As regras moram no `GameState.yard_path()`; aqui é só a tela.
+## O chão é uma pintura por trecho (`PARTS`, arte de tools/caminho_quintal_art.py): só aparecem as fases dos trechos já
+## pintados, e depois da última porteira o caminho entra na névoa. Trecho novo = uma pintura e as posições dela.
 ## Herda da `PlayBox` para valer tudo o que já olha `PlayBox.current()` (avisos, guia, câmera, abas).
 
-const TALL := 520.0               # altura da caixa (encolhe em tela baixa)
+const TALL := 640.0               # altura da caixa (encolhe em tela baixa)
 const FOOT := 78.0                # barra de baixo
-const VIEW_X := 12.0
-const VIEW_TOP := 54.0
-const STEP := 92.0                # de uma fase à outra, no caminho
-const GATE_ROOM := 112.0
-const SWING: Array[float] = [-76.0, 0.0, 76.0, 0.0]
+const VIEW_X := 11.0
+const VIEW_TOP := 56.0
+const MIST := 92.0                # névoa por cima do último trecho pintado
+const PAINT := 664.0              # quanto dos 700 de largura da pintura cabe na janela
+const TAIL := 26.0                # bico do balão
+const NODE := 82.0                # largura do toco
+const ART := "res://assets/sprites/ui/path/"
+## Posições na pintura, em 700 x 1400: meio de cada fase, porteira (meio dos mourões, no chão), a trilha por onde o Tiro
+## anda e o que balança no vento (meio, meia largura, meia altura; altura negativa = pendurado).
+const PART := {
+	"picture": "trecho1.webp",
+	"stages": [Vector2(376, 1080), Vector2(331, 816), Vector2(412, 604), Vector2(329, 412), Vector2(375, 245)],
+	"gate": Vector2(372, 168), "posts": 67.0,
+	"way": [Vector2(380, 1390), Vector2(350, 1220), Vector2(376, 1088), Vector2(462, 960), Vector2(331, 823), Vector2(300, 745), Vector2(412, 610),
+		Vector2(480, 545), Vector2(329, 418), Vector2(300, 350), Vector2(375, 250), Vector2(425, 205), Vector2(372, 172)],
+	"way_at": [2, 4, 6, 8, 10, 12],
+	"sway": [Vector4(75, 80, 110, 110), Vector4(655, 285, 90, 130), Vector4(65, 880, 110, 120), Vector4(120, 1080, 110, -80), Vector4(207, 240, 60, 60),
+		Vector4(520, 465, 45, 50), Vector4(655, 575, 60, 60), Vector4(605, 1015, 80, 90), Vector4(195, 950, 80, 60), Vector4(35, 1290, 120, 110),
+		Vector4(210, 1290, 100, 80), Vector4(630, 1330, 130, 110), Vector4(280, 545, 60, 50), Vector4(60, 1175, 80, 60)]}
 const PICS := "res://assets/sprites/ui/missions/"
-const BONE := "res://assets/sprites/ui/yard/rain/treat_bone.png"
 const DOG := "res://assets/sprites/ui/map/tirinho_%d.png"
-const GRASS := Color("9ccf62")
-const ROAD := Color("f1dfae")
-const ROAD_EDGE := Color("c79b5c")
-const GREEN := Color("62b23c")
-const GREEN_EDGE := Color("3d7d22")
+const GRASS := Color("a99a2c")
 const NAMES := {"ball": "Bolinha", "catch": "Chuva de petiscos"}
 
 ## O que a pessoa foi jogar: na volta, as estrelas novas saltam e o Tiro anda até a fase que abriu.
@@ -43,6 +54,12 @@ var _dog_walks := false
 var _drag := Vector2.INF
 var _speed := 0.0
 var _tabs := {}
+var _layers: Array[YardPathScene] = []
+var _glow: ColorRect              # anéis de luz embaixo da fase da vez
+var _way := Curve2D.new()
+var _k := 0.5
+var _slider: Tween
+var _shown := -1                  # fase que tem o visual "da vez"
 
 
 func _build(shell: Control) -> void:
@@ -54,7 +71,7 @@ func _build(shell: Control) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_host.add_child(self)
 	size = _host.size
-	_high = clampf(_host.size.y - FOOT - 196.0, 360.0, TALL)
+	_high = clampf(_host.size.y - FOOT - 112.0, 360.0, TALL)
 	_box = Control.new()
 	_box.name = str(MENUS[kind].node)
 	_box.size = Vector2(WIDTH, _high)
@@ -84,6 +101,10 @@ func _build(shell: Control) -> void:
 		_box.position.y = _host.size.y + 24.0
 		_slide_to(_rest_y, 0.34, true)
 	_welcome_back()
+
+
+func notice_line() -> float:
+	return _host.global_position.y + _host.size.y - FOOT - 14.0
 
 
 func _place() -> void:
@@ -137,6 +158,25 @@ func _bare(node_name: String, rect: Rect2, parent: Control, action: Callable) ->
 	return button
 
 
+static func _art(id: String) -> Texture2D:
+	return load(ART + id + ".png") as Texture2D
+
+
+## Botão de madeira pintada (`btn_green` ou `btn_orange`) do tamanho pedido: só o miolo estica.
+static func _plank(parent: Control, id: String, rect: Rect2) -> NinePatchRect:
+	var face := NinePatchRect.new()
+	face.texture = _art(id)
+	face.patch_margin_left = 84
+	face.patch_margin_right = 84
+	var fit := rect.size.y / float(face.texture.get_height())
+	face.scale = Vector2.ONE * fit
+	face.size = rect.size / fit
+	face.position = rect.position
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(face)
+	return face
+
+
 static func _pic(path: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
@@ -149,13 +189,18 @@ func _make_foot() -> void:
 	var board := SeedBox.pic(bar, HomeUi.tex("tabbar"), Rect2((WIDTH - wide) / 2.0, 0, wide, 112), "Board")
 	board.stretch_mode = TextureRect.STRETCH_SCALE
 	var list: Array[Array] = [
-		["PathTab", "Caminho", PICS + "star.png", _show_more.bind(false)],
-		["MoreTab", "Mais", PICS + "ball.png", _show_more.bind(true)],
+		["PathTab", "Caminho", ART + "icon_path.png", _show_more.bind(false)],
+		["MoreTab", "Mais", ART + "icon_toys.png", _show_more.bind(true)],
 		["CloseBox", "Sair", KitchenPanel.KDIR + "tab_out.png", close]]
 	for i in list.size():
 		var x := WIDTH / 2.0 + (i - 1) * 104.0 - KitchenPanel.TAB_W / 2.0
 		var one := _bare(str(list[i][0]), Rect2(x, 3, KitchenPanel.TAB_W, 74), bar, list[i][3])
 		_tabs[str(list[i][0])] = KitchenPanel.tab_face(one, {"id": "path", "text": list[i][1], "icon": list[i][2]})
+		if i < 2:  # já são medalhões: ocupam o disco inteiro
+			var icon := _tabs[str(list[i][0])].icon as Control
+			icon.position = Vector2(18, 2)
+			icon.size = Vector2(50, 50)
+			icon.pivot_offset = Vector2(25, 25)
 	_mark_tabs(false)
 
 
@@ -164,13 +209,17 @@ func _mark_tabs(more: bool) -> void:
 		var chosen := id == ("MoreTab" if more else "PathTab")
 		(_tabs[id].on as Control).visible = chosen
 		(_tabs[id].off as Control).visible = not chosen
+		if not Motion.reduced and chosen and is_inside_tree():
+			var icon := _tabs[id].icon as Control
+			icon.scale = Vector2.ONE * 0.8
+			icon.create_tween().tween_property(icon, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _make_view() -> void:
 	var frame := Panel.new()
 	frame.name = "PathView"
 	frame.position = Vector2(VIEW_X, VIEW_TOP)
-	frame.size = Vector2(WIDTH - VIEW_X * 2.0, _high - VIEW_TOP - 14.0)
+	frame.size = Vector2(WIDTH - VIEW_X * 2.0, _high - VIEW_TOP - 11.0)
 	frame.add_theme_stylebox_override("panel", SeedBox._pill(GRASS, 22, Color("5b3413"), 0))
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -194,26 +243,28 @@ func _make_head() -> void:
 	pill.name = "StarPill"
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_theme_stylebox_override("panel", SeedBox._pill(Color("6e3b1a"), 17, SeedBox.CREAM, 3))
-	pill.size = Vector2(84, 34)
+	pill.size = Vector2(88, 35)
 	_head.add_child(pill)
-	SeedBox.pic(pill, _pic(PICS + "star.png"), Rect2(7, 4, 28, 26), "Star")
-	HomeUi.text(pill, "0", Rect2(34, 0, 44, 33), 18, SeedBox.CREAM, Palette.WOOD_INK, 0, "PathStars")
-	var goal := HomeUi.text(_head, "", Rect2(94, -1, WIDTH - 32 - 94, 20), 14, SeedBox.CREAM, Color("2c0f02"), 5, "PathGoal")
+	SeedBox.pic(pill, _art("star"), Rect2(1, -4, 42, 40), "Star")
+	HomeUi.text(pill, "0", Rect2(40, 0, 44, 34), 19, SeedBox.CREAM, Palette.WOOD_INK, 0, "PathStars")
+	var goal := HomeUi.text(_head, "", Rect2(100, -2, WIDTH - 32 - 140, 20), 14, SeedBox.CREAM, Color("2c0f02"), 5, "PathGoal")
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var trough := Panel.new()
 	trough.name = "GoalBar"
 	trough.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trough.add_theme_stylebox_override("panel", SeedBox._pill(Color("4a2409"), 6, Color("4a2409"), 0))
-	trough.position = Vector2(94, 21)
-	trough.size = Vector2(WIDTH - 32 - 94, 12)
+	trough.position = Vector2(98, 20)
+	trough.size = Vector2(WIDTH - 32 - 134, 13)
 	_head.add_child(trough)
 	var fill := Panel.new()
 	fill.name = "Fill"
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffcf3f"), 4, Color("ffcf3f"), 0))
 	fill.position = Vector2(2, 2)
-	fill.size = Vector2(0, 8)
+	fill.size = Vector2(0, 9)
 	trough.add_child(fill)
+	var chest := SeedBox.pic(_head, _art("chest"), Rect2(WIDTH - 32 - 44, -5, 46, 42), "GoalChest")
+	chest.pivot_offset = Vector2(23, 40)
 
 
 ## As brincadeiras que não têm fases (Corrida e Pega no ar): os mesmos cartões animados da caixa de sempre.
@@ -227,7 +278,12 @@ func _make_more() -> void:
 		var card := PlayCard.new()
 		_more.add_child(card)
 		card.setup(game, str(game.reason), at)
-		card.position = Vector2(12.0 + at * 168.0, 8.0)
+		# Dois cartões grandes, um embaixo do outro, cabendo na caixa.
+		var room := _more.size.y - 48.0
+		var fit := minf(1.72, room / 2.0 / (PlayCard.SIZE.y + 9.0))
+		card.set_meta("fit", fit)
+		card.scale = Vector2.ONE * fit
+		card.position = Vector2(WIDTH / 2.0, room * (0.25 + 0.5 * at) + 2.0) - PlayCard.SIZE / 2.0
 		card.set_meta("home", card.position)
 		card.visible = false
 		card.button_down.connect(_squeeze.bind(card, true))
@@ -237,7 +293,7 @@ func _make_more() -> void:
 		for path in card.art_paths():
 			_pending.append([card, path])
 		at += 1
-	var note := HomeUi.text(_more, "Estas não têm fases: é só brincar.", Rect2(0, 160, WIDTH, 22), 14, SeedBox.CREAM, Color("2c0f02"), 5, "MoreNote")
+	var note := HomeUi.text(_more, "Estas não têm fases: é só brincar.", Rect2(0, _more.size.y - 44.0, WIDTH, 22), 15, SeedBox.CREAM, Color("2c0f02"), 5, "MoreNote")
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -245,6 +301,7 @@ func _pick_more(card: PlayCard) -> void:
 	_went = {}
 	PlayBox.back_to_path = false
 	# O cartão cresce a partir da caixa: a `PlayBox` espera que ele seja filho direto dela.
+	card.scale = Vector2.ONE
 	var at := card.global_position - _box.global_position
 	_more.remove_child(card)
 	_box.add_child(card)
@@ -267,88 +324,140 @@ func _show_more(on: bool) -> void:
 
 func _fill() -> void:
 	_path = GameState.yard_path()
-	var stages: Array = _path.stages
-	var per := int(GameState.yard_path_rules().per_gate)
 	var wide := _view.size.x
-	var up := 78.0
-	var from_bottom: Array[Vector2] = []
-	var gates_bottom: Array[Vector2] = []
-	for i in stages.size():
-		from_bottom.append(Vector2(wide / 2.0 + SWING[i % 4], up))
-		up += STEP
-		if (i + 1) % per == 0 and (i + 1) / per <= (_path.gates as Array).size():
-			gates_bottom.append(Vector2(wide / 2.0, up + 6.0))
-			up += GATE_ROOM
-	_total = up + 40.0
+	_k = wide / PAINT
+	_total = MIST + 1400.0 * _k
 	_spots.clear()
 	_gate_spots.clear()
-	for spot in from_bottom:
-		_spots.append(Vector2(spot.x, _total - spot.y))
-	for spot in gates_bottom:
-		_gate_spots.append(Vector2(spot.x, _total - spot.y))
-	_track = Road.new()
-	_track.name = "PathTrack"
-	_track.size = Vector2(wide, _total)
-	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	(_track as Road).setup(self)
-	_view.add_child(_track)
-	for i in stages.size():
-		_stages.append(_make_stage(stages[i]))
+	for spot: Vector2 in PART.stages:
+		_spots.append(_point(spot))
+	_gate_spots.append(_point(PART.gate))
+	var way: Array = PART.way
+	for i in way.size():
+		var pull := (_point(way[mini(i + 1, way.size() - 1)]) - _point(way[maxi(i - 1, 0)])) / 6.0
+		_way.add_point(_point(way[i]), -pull, pull)
+	_track = _plain("PathTrack", Rect2(0, 0, wide, _total), _view)
+	_layer("land")
+	_glow = ColorRect.new()
+	_glow.name = "NowGlow"
+	_glow.size = Vector2(150, 104)
+	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var light := ShaderMaterial.new()
+	light.shader = load("res://assets/shaders/park_glow.gdshader")
+	light.set_shader_parameter("strength", 1.5)
+	_glow.material = light
+	_track.add_child(_glow)
+	_layer("low")
 	for i in _gate_spots.size():
 		_gates.append(_make_gate(i))
+	for i in range(_spots.size() - 1, -1, -1):
+		_stages.push_front(_make_stage(_path.stages[i]))
 	_dog = SeedBox.pic(_track, _pic(DOG % 0), Rect2(0, 0, 62, 54), "PathTiro")
 	_dog.pivot_offset = Vector2(31, 50)
-	_put_dog(int(_path.here))
+	_make_soon()
+	_layer("air")
+	_put_dog(_here())
 	_refresh()
-	_scroll_to(_spots[int(_path.here)].y, true)
+	_scroll_to(_stand(_here()).y, true)
+	_pop_in()
+
+
+func _point(at: Vector2) -> Vector2:
+	return Vector2(_view.size.x / 2.0 + (at.x - 350.0) * _k, MIST + at.y * _k)
+
+
+func _layer(part: String) -> void:
+	var layer := YardPathScene.new()
+	layer.name = "Scene_" + part
+	layer.size = _track.size
+	_track.add_child(layer)
+	layer.setup(part, _k, MIST, str(PART.picture), PART.sway)
+	_layers.append(layer)
+
+
+## Onde o Tiro está: na fase da vez ou, se o que abriu ainda não foi pintado, na porteira.
+func _here() -> int:
+	return mini(int(_path.here), _spots.size())
+
+
+## Depois da última porteira pintada, a plaquinha pendurada na névoa.
+func _make_soon() -> void:
+	var soon := SeedBox.pic(_track, _art("sign"), Rect2(_track.size.x / 2.0 - 62.0, -6, 124, 104), "SoonSign")
+	soon.pivot_offset = Vector2(62, 0)
+	HomeUi.text(soon, "Mais fases", Rect2(0, 48, 124, 22), 15, Color("6e3b1a"))
+	HomeUi.text(soon, "em breve!", Rect2(0, 66, 124, 22), 14, Color("8a5a32"))
+
+
+## A tela chega viva: cada toco pula no lugar, de baixo para cima.
+func _pop_in() -> void:
+	if Motion.reduced:
+		return
+	for i in _stages.size():
+		var button := _stages[i]
+		button.scale = Vector2.ONE * 0.01
+		var tween := button.create_tween()
+		tween.tween_interval(0.2 + i * 0.07)
+		tween.tween_property(button, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _make_stage(stage: Dictionary) -> Button:
 	var index := int(stage.index)
-	var button := _bare("Stage_%d" % index, Rect2(_spots[index] - Vector2(40, 40), Vector2(80, 96)), _track, Callable())
-	button.pivot_offset = Vector2(40, 40)
+	var button := _bare("Stage_%d" % index, Rect2(_spots[index] - Vector2(44, 40), Vector2(88, 90)), _track, Callable())
+	button.pivot_offset = Vector2(44, 70)
 	button.pressed.connect(_tap_stage.bind(index))
-	SeedBox.pic(button, _pic(PICS + "ui_slot.png"), Rect2(6, 6, 68, 68), "Disc")
-	var now := SeedBox.pic(button, _pic(PICS + "ui_slot_now.png"), Rect2(-4, -4, 88, 88), "Now")
-	now.visible = false
-	var icon := SeedBox.pic(button, _pic(PICS + "ball.png") if stage.kind == "ball" else _pic(BONE), Rect2(21, 20, 38, 38), "Icon")
-	icon.pivot_offset = Vector2(19, 19)
-	var tag := Panel.new()
-	tag.name = "Number"
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_stylebox_override("panel", SeedBox._pill(Color("6e3b1a"), 11, SeedBox.CREAM, 2))
-	tag.position = Vector2(-2, 0)
-	tag.size = Vector2(26, 22)
-	button.add_child(tag)
-	HomeUi.text(tag, str(index + 1), Rect2(0, 0, 26, 21), 13, SeedBox.CREAM)
+	var disc := SeedBox.pic(button, _art("node"), Rect2(44.0 - NODE / 2.0, 2, NODE, 72), "Disc")
+	disc.pivot_offset = Vector2(NODE / 2.0, 66)
+	var icon := SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(24, 7, 40, 40), "Icon")
+	icon.pivot_offset = Vector2(20, 36)
+	var lock := Padlock.put(button, Vector2(44, 26), 27.0)
+	lock.shaded = true
+	HomeUi.text(button, str(index + 1), Rect2(14, 47, 60, 22), 16, SeedBox.CREAM, Color("3f1b06"), 6, "Number")
 	for star in 3:
-		var one := SeedBox.pic(button, _pic(PICS + "star.png"), Rect2(7.0 + star * 22.0, 68.0 + (4.0 if star == 1 else 0.0), 22, 21), "Star_%d" % star)
-		one.pivot_offset = Vector2(11, 11)
+		var one := SeedBox.pic(button, _art("star_empty"), Rect2(6.0 + star * 25.0, 64.0 + (5.0 if star == 1 else 0.0), 26, 25), "Star_%d" % star)
+		one.pivot_offset = Vector2(13, 13)
 	return button
 
 
+## O visual do toco: "lock" (musgo e cadeado), "now" (aro dourado) ou "open".
+func _dress(index: int, look: String) -> void:
+	var button := _stages[index]
+	var disc := button.get_node("Disc") as TextureRect
+	disc.texture = _art({"lock": "node_lock", "now": "node_now", "open": "node"}[look])
+	var wide := NODE + (9.0 if look == "now" else 0.0)
+	disc.position = Vector2(44.0 - wide / 2.0, -2.0 if look == "now" else 2.0)
+	disc.size = Vector2(wide, 80.0 if look == "now" else 72.0)
+	disc.pivot_offset = Vector2(wide / 2.0, 70)
+	(button.get_node("Icon") as CanvasItem).visible = look != "lock"
+	(button.get_node("LockIcon") as CanvasItem).visible = look == "lock"
+	(button.get_node("Number") as CanvasItem).modulate.a = 0.75 if look == "lock" else 1.0
+	for star in 3:
+		(button.get_node("Star_%d" % star) as CanvasItem).visible = look != "lock"
+
+
+func _star(index: int, star: int, on: bool) -> void:
+	(_stages[index].get_node("Star_%d" % star) as TextureRect).texture = _art("star" if on else "star_empty")
+
+
 func _make_gate(index: int) -> Button:
-	var button := _bare("Gate_%d" % index, Rect2(_gate_spots[index] - Vector2(110, 40), Vector2(220, 84)), _track, Callable())
+	var button := _bare("Gate_%d" % index, Rect2(_gate_spots[index] - Vector2(120, 52), Vector2(240, 60)), _track, Callable())
+	button.pivot_offset = Vector2(120, 52)
 	button.pressed.connect(_tap_gate.bind(index))
-	var fence := Fence.new()
-	fence.name = "Fence"
-	fence.size = button.size
-	fence.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(fence)
-	var pill := Panel.new()
-	pill.name = "Need"
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.size = Vector2(96, 30)
-	pill.position = Vector2(62, 22)
-	pill.pivot_offset = Vector2(48, 15)
-	button.add_child(pill)
-	SeedBox.pic(pill, _pic(PICS + "star.png"), Rect2(8, 4, 24, 22), "Star")
-	var count := HomeUi.text(pill, "", Rect2(32, 0, 58, 29), 15, SeedBox.CREAM, Palette.WOOD_INK, 0, "Count")
-	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var chest := SeedBox.pic(button, _pic(PICS + "chest.png"), Rect2(168, 4, 46, 42), "Chest")
-	chest.pivot_offset = Vector2(23, 40)
-	var place := HomeUi.text(button, str(_path.gates[index].name), Rect2(0, 62, 220, 20), 14, SeedBox.CREAM, Color("2c0f02"), 5, "Place")
-	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var doors := YardPathScene.Doors.new()
+	doors.name = "Doors"
+	doors.art = _art("gate_leaf")
+	doors.wide = float(PART.posts) * _k + 9.0
+	doors.size = Vector2(240, 52)
+	doors.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(doors)
+	# À esquerda, a tábua com a conta; à direita, o baú.
+	var need := _plain("Need", Rect2(-3, 10, 82, 38), button)
+	need.pivot_offset = Vector2(41, 38)
+	for id: String in ["btn_orange", "btn_green"]:
+		_plank(need, id, Rect2(0, 0, 82, 38)).name = id
+	SeedBox.pic(need, _art("star"), Rect2(5, 5, 26, 25), "Star")
+	HomeUi.text(need, "", Rect2(26, 0, 54, 35), 16, Color.WHITE, Color("4a2409"), 5, "Count")
+	var chest := SeedBox.pic(button, _art("chest"), Rect2(170, 0, 58, 53), "Chest")
+	chest.pivot_offset = Vector2(29, 50)
 	return button
 
 
@@ -356,62 +465,95 @@ func _make_gate(index: int) -> Button:
 func _refresh() -> void:
 	_path = GameState.yard_path()
 	var here := int(_path.here)
+	_shown = -1
 	for i in _stages.size():
 		var stage: Dictionary = _path.stages[i]
 		var button := _stages[i]
-		var open := bool(stage.open)
-		button.set_meta("open", open)
+		button.set_meta("open", bool(stage.open))
 		button.set_meta("stars", int(stage.stars))
-		(button.get_node("Disc") as CanvasItem).modulate = Color.WHITE if open else Color(0.78, 0.8, 0.72, 0.9)
-		(button.get_node("Icon") as CanvasItem).modulate = Color.WHITE if open else Color(0.45, 0.5, 0.42, 0.55)
-		(button.get_node("Number") as CanvasItem).modulate.a = 1.0 if open else 0.6
-		(button.get_node("Now") as CanvasItem).visible = i == here and int(stage.stars) == 0
+		var now := i == here and int(stage.stars) == 0
+		if now:
+			_shown = i
+		_dress(i, "lock" if not bool(stage.open) else ("now" if now else "open"))
+		(button.get_node("LockIcon") as Padlock).alive = i == here + 1
 		for star in 3:
-			var one := button.get_node("Star_%d" % star) as CanvasItem
-			one.visible = open
-			one.modulate = Color.WHITE if star < int(stage.stars) else Color(0.3, 0.2, 0.1, 0.5)
+			_star(i, star, star < int(stage.stars))
+	_place_glow()
 	for i in _gates.size():
 		var gate: Dictionary = _path.gates[i]
 		var button := _gates[i]
 		var state := "open" if bool(gate.open) else ("ready" if bool(gate.ready) else "shut")
 		button.set_meta("state", state)
-		(button.get_node("Fence") as Fence).open = 1.0 if state == "open" else 0.0
-		(button.get_node("Fence") as Control).queue_redraw()
-		var pill := button.get_node("Need") as Panel
-		pill.visible = state != "open"
-		pill.add_theme_stylebox_override("panel", SeedBox._pill(GREEN if state == "ready" else Color("6e3b1a"), 15, Color("e9ffd0") if state == "ready" else SeedBox.CREAM, 3))
-		(pill.get_node("Count") as Label).text = "Abrir!" if state == "ready" else "%d/%d" % [mini(int(_path.stars), int(gate.need)), int(gate.need)]
-		(button.get_node("Chest") as CanvasItem).visible = state != "open"
-		(button.get_node("Place") as CanvasItem).visible = false
+		(button.get_node("Doors") as YardPathScene.Doors).open = 1.0 if state == "open" else 0.0
+		var need := button.get_node("Need") as Control
+		need.visible = state != "open"
+		(need.get_node("btn_green") as CanvasItem).visible = state == "ready"
+		(need.get_node("btn_orange") as CanvasItem).visible = state != "ready"
+		(need.get_node("Star") as CanvasItem).visible = state != "ready"
+		var count := need.get_node("Count") as Label
+		count.text = "Abrir!" if state == "ready" else "%d/%d" % [mini(int(_path.stars), int(gate.need)), int(gate.need)]
+		count.position.x = 14.0 if state == "ready" else 26.0
+		(button.get_node("Chest") as TextureRect).texture = _art("chest_open" if state == "open" else "chest")
 	(_head.find_child("PathStars", true, false) as Label).text = str(int(_path.stars))
 	var goal := _head.get_node("PathGoal") as Label
 	var fill := _head.get_node("GoalBar/Fill") as Control
 	var room := (_head.get_node("GoalBar") as Control).size.x - 4.0
 	var next := int(_path.next_gate)
-	if next < 0:
-		goal.text = "Todas as porteiras abertas!"
+	if next < 0 or next >= _gates.size():
+		goal.text = "Porteira aberta!"
 		fill.size.x = room
 	else:
 		var need := int(_path.gates[next].need)
 		var missing := need - int(_path.stars)
-		goal.text = "Abra a porteira!" if missing <= 0 else ("Falta 1 para a porteira" if missing == 1 else "Faltam %d para a porteira" % missing)
+		goal.text = "Abra a porteira!" if missing <= 0 else ("Falta 1 para o baú" if missing == 1 else "Faltam %d para o baú" % missing)
 		var base := int(_path.gates[next - 1].need) if next > 0 else 0
 		fill.size.x = room * clampf(float(int(_path.stars) - base) / maxf(1.0, float(need - base)), 0.0, 1.0)
+	(_head.get_node("GoalChest") as TextureRect).texture = _art("chest_open" if next < 0 or next >= _gates.size() else "chest")
 	_head.set_meta("goal", goal.text)
 
 
+## A luz fica embaixo da fase da vez ou da porteira que já pode abrir.
+func _place_glow() -> void:
+	var at := Vector2.INF
+	if _shown >= 0:
+		at = _spots[_shown] + Vector2(0, 14)
+	elif not _path.gates.is_empty() and bool(_path.gates[0].ready):
+		at = _gate_spots[0]
+	_glow.visible = at != Vector2.INF
+	if _glow.visible:
+		_glow.position = at - _glow.size / 2.0
+
+
+## Onde as patas do Tiro ficam: ao lado do toco, ou na porteira.
+func _stand(index: int) -> Vector2:
+	if index >= _spots.size():
+		return _gate_spots[-1] + Vector2(0, 6)
+	return _spots[index] + Vector2(54, 26)
+
+
 func _put_dog(index: int) -> void:
-	_dog.position = _spots[index] + Vector2(30, -58)
+	_dog.position = _stand(index) - _dog.pivot_offset
 	_dog.set_meta("at", index)
+	_dog.flip_h = index < _spots.size()
 
 
 func _scroll_to(spot_y: float, at_once: bool) -> void:
-	var want := clampf(_view.size.y * 0.55 - spot_y, _view.size.y - _total, 0.0)
-	if at_once or Motion.reduced:
+	var want := clampf(_view.size.y * 0.58 - spot_y, _view.size.y - _total, 0.0)
+	if at_once:
+		_track.position.y = want
+	else:
+		_slide_track(want)
+
+
+func _slide_track(want: float) -> void:
+	_speed = 0.0
+	if Motion.reduced or not is_inside_tree():
 		_track.position.y = want
 		return
-	var tween := _track.create_tween()
-	tween.tween_property(_track, "position:y", want, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if _slider != null:
+		_slider.kill()
+	_slider = create_tween()
+	_slider.tween_property(_track, "position:y", want, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 # --- Tocar ------------------------------------------------------------------------------
@@ -426,11 +568,11 @@ func _tap_stage(index: int) -> void:
 		return
 	Haptics.tap()
 	if not bool(stage.open):
-		Motion.shake(button)
+		(button.get_node("LockIcon") as Padlock).rattle()
 		_open_balloon(index, "Fase %d" % (index + 1), "Passe pela porteira primeiro." if _gate_before(index) else "Ganhe uma estrela na fase anterior.", "")
 		return
 	var text := str(stage.text)
-	_open_balloon(index, "%s · nível %d" % [NAMES[stage.kind], int(stage.level)], text, "Jogar" if int(stage.stars) == 0 else "Jogar de novo")
+	_open_balloon(index, str(NAMES[stage.kind]), text, "Jogar!" if int(stage.stars) == 0 else "De novo!")
 
 
 ## A fase está logo depois de uma porteira fechada?
@@ -442,46 +584,51 @@ func _gate_before(index: int) -> bool:
 
 func _open_balloon(index: int, head: String, text: String, action: String, at: Vector2 = Vector2.INF) -> void:
 	_close_balloon()
-	var wide := 216.0
+	var wide := 232.0
 	var font := load(HomeUi.FONT) as Font
-	var lines := maxi(1, int(ceilf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide - 44.0, 13).y / font.get_height(13)))) if text != "" else 0
-	var high := 40.0 + lines * 17.0 + (52.0 if action != "" else 8.0)
-	var card := Panel.new()
-	card.name = "StageBalloon"
+	var lines := maxi(1, int(roundf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide - 52.0, 14).y / font.get_height(14)))) if text != "" else 0
+	var high := 46.0 + lines * 19.0 + (61.0 if action != "" else 12.0)
+	var spot := _spots[index] - Vector2(0, 34) if at == Vector2.INF else at
+	var card := _plain("StageBalloon", Rect2(0, 0, wide, high + TAIL), _track)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.set_meta("stage", index)
-	card.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff6dc"), 18, Color("6e3b1a"), 3))
-	card.size = Vector2(wide, high)
-	var spot := _spots[index] if at == Vector2.INF else at
-	var above := spot.y - 44.0 - high + _track.position.y > 4.0
-	card.position = Vector2(clampf(spot.x - wide / 2.0, 6.0, _track.size.x - wide - 6.0), spot.y - 46.0 - high if above else spot.y + 60.0)
-	card.pivot_offset = Vector2(spot.x - card.position.x, high if above else 0.0)
-	_track.add_child(card)
+	# O bico do desenho fica à esquerda; espelha quando a fase está mais para a direita.
+	var right := spot.x > _track.size.x * 0.52
+	var beak := wide - 40.0 if right else 40.0
+	card.position = Vector2(clampf(spot.x - beak, 5.0, _track.size.x - wide - 5.0), spot.y - high - TAIL)
+	card.pivot_offset = Vector2(beak, high + TAIL)
 	_balloon = card
-	HomeUi.text(card, head, Rect2(8, 8, wide - 16, 22), 16, Color("6e3b1a"), Palette.WOOD_INK, 0, "Head")
+	var paper := NinePatchRect.new()
+	paper.texture = _art("balloon")
+	paper.patch_margin_left = 136
+	paper.patch_margin_right = 44
+	paper.patch_margin_top = 44
+	paper.patch_margin_bottom = 88
+	paper.size = card.size * 2.0
+	paper.scale = Vector2(-0.5 if right else 0.5, 0.5)
+	paper.position.x = wide if right else 0.0
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(paper)
+	HomeUi.text(card, head, Rect2(12, 16, wide - 24, 24), 18, Color("6e3b1a"), Palette.WOOD_INK, 0, "Head")
 	if text != "":
-		var body := HomeUi.text(card, text, Rect2(14, 32, wide - 28, lines * 17.0 + 4.0), 13, Color("7a5230"), Palette.WOOD_INK, 0, "Text")
+		var body := HomeUi.text(card, text, Rect2(24, 41, wide - 48, lines * 19.0), 14, Color("7a5230"), Palette.WOOD_INK, 0, "Text")
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		body.custom_minimum_size = Vector2(wide - 28, 0)
-		body.size = Vector2(wide - 28, lines * 17.0 + 4.0)
-		body.position = Vector2(14, 32)
+		body.custom_minimum_size = Vector2(wide - 48, 0)
+		body.size = Vector2(wide - 48, lines * 19.0)
+		body.position = Vector2(24, 41)
 	if action != "":
-		var play := _bare("StagePlay", Rect2(wide / 2.0 - 78.0, high - 50.0, 156, 42), card, _play.bind(index))
-		var face := Panel.new()
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.add_theme_stylebox_override("panel", SeedBox._pill(GREEN, 20, GREEN_EDGE, 3))
-		face.size = play.size
-		play.add_child(face)
-		HomeUi.text(face, action, Rect2(0, 0, 156, 40), 17, Color.WHITE, GREEN_EDGE, 4, "Text")
+		var play := _bare("StagePlay", Rect2(wide / 2.0 - 80.0, high - 61.0, 160, 50), card, _play.bind(index))
+		_plank(play, "btn_green", Rect2(0, 0, 160, 50))
+		HomeUi.text(play, action, Rect2(0, 0, 160, 46), 19, Color.WHITE, Color("2f6a17"), 6, "Text")
 	if not Motion.reduced:
-		card.scale = Vector2.ONE * 0.4
-		var tween := card.create_tween()
-		tween.tween_property(card, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# O balão inteiro à vista.
+		card.scale = Vector2.ONE * 0.2
+		card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# O balão e o toco inteiros à vista.
 	var top := card.position.y + _track.position.y
 	if top < 6.0:
-		_track.position.y = minf(0.0, _track.position.y + 6.0 - top)
-	elif top + high > _view.size.y - 6.0:
-		_track.position.y = maxf(_view.size.y - _total, _track.position.y - (top + high - _view.size.y + 6.0))
+		_slide_track(minf(0.0, _track.position.y + 6.0 - top))
+	elif top + high + 110.0 > _view.size.y:
+		_slide_track(maxf(_view.size.y - _total, _track.position.y - (top + high + 110.0 - _view.size.y)))
 
 
 func _close_balloon() -> void:
@@ -518,16 +665,21 @@ func _play(index: int) -> void:
 	# A fase cresce até cobrir a tela: a brincadeira abre por baixo dela.
 	var cover := Panel.new()
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cover.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff0c4"), 40, ROAD_EDGE, 4))
+	cover.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffe39a"), 40, Color("a8642a"), 4))
 	var from := _stages[index].global_position - global_position + Vector2(6, 6)
 	cover.position = from
 	cover.size = Vector2(68, 68)
+	var mark := SeedBox.pic(cover, _art("ball" if kind_id == "ball" else "treats"), Rect2(12, 12, 44, 44), "Mark")
+	mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+	mark.pivot_offset = Vector2(22, 22)
 	cover.z_index = 9
 	cover.z_as_relative = false
 	add_child(cover)
 	var grow := create_tween().set_parallel(true)
 	grow.tween_property(cover, "position", Vector2(-20, -20), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	grow.tween_property(cover, "size", size + Vector2(40, 40), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	grow.tween_property(mark, "scale", Vector2.ONE * 3.4, 0.3)
+	grow.tween_property(mark, "rotation", TAU, 0.3)
 	_slide_to(_host.size.y + 24.0, 0.3, false)
 	await grow.finished
 	if not is_inside_tree():
@@ -553,38 +705,64 @@ func _tap_gate(index: int) -> void:
 	_close_balloon()
 	if state != "ready":
 		Haptics.tap()
-		Motion.shake(button)
+		_rattle_gate(button)
 		if state == "shut" and index == GameState.yard_gates_open():
 			var missing := int(_path.gates[index].need) - int(_path.stars)
-			_open_balloon(-2 - index, "Porteira do baú", ("Falta 1 estrela." if missing == 1 else "Faltam %d estrelas." % missing) + " Jogue de novo para ganhar mais.", "", _gate_spots[index] + Vector2(0, 4))
+			_open_balloon(-2 - index, "Porteira do baú", ("Falta 1 estrela." if missing == 1 else "Faltam %d estrelas." % missing) + " Jogue de novo para ganhar mais.", "", _gate_spots[index] - Vector2(0, 40))
 		else:
-			_open_balloon(-2 - index, "Porteira do baú", GameState.open_yard_gate_error(index), "", _gate_spots[index] + Vector2(0, 4))
+			_open_balloon(-2 - index, "Porteira do baú", GameState.open_yard_gate_error(index), "", _gate_spots[index] - Vector2(0, 40))
 		return
 	var result := GameState.open_yard_gate(index)
 	if result.has("error"):
 		Events.toast_requested.emit(str(result.error))
 		return
 	Haptics.success()
-	var fence := button.get_node("Fence") as Fence
-	var chest := button.get_node("Chest") as Control
+	var doors := button.get_node("Doors") as YardPathScene.Doors
+	var chest := button.get_node("Chest") as TextureRect
 	var origin := chest.global_position + chest.size / 2.0
 	_refresh()
 	if Motion.reduced:
 		Events.items_gained.emit({}, int(result.coins), origin)
+		_put_dog(_here())
 		return
-	# A porteira abre, o baú pula e solta as moedas; o Tiro segue se a fase de cima já estiver aberta.
-	fence.open = 0.0
-	chest.visible = true
+	# As duas folhas giram, o baú se encolhe, pula, abre e solta as moedas; o Tiro vai até a porteira.
+	doors.open = 0.0
+	chest.texture = _art("chest")
+	chest.rotation = 0.0
 	var tween := create_tween()
-	tween.tween_property(fence, "open", 1.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(chest, "scale", Vector2.ONE * 1.35, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_callback(func() -> void: Events.items_gained.emit({}, int(result.coins), origin))
-	tween.tween_property(chest, "modulate:a", 0.0, 0.3)
+	tween.tween_property(doors, "open", 1.0, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(chest, "scale", Vector2(1.25, 0.75), 0.25)
+	tween.tween_property(chest, "scale", Vector2(0.9, 1.2), 0.12)
+	tween.parallel().tween_property(chest, "position:y", -26.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func() -> void:
-		chest.visible = false
-		chest.modulate.a = 1.0
-		chest.scale = Vector2.ONE
-		_walk_dog(int(_path.here)))
+		chest.texture = _art("chest_open")
+		_burst(_track.get_global_transform().affine_inverse() * origin - Vector2(0, 16), 16)
+		Haptics.success()
+		Events.items_gained.emit({}, int(result.coins), origin))
+	tween.tween_property(chest, "position:y", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(chest, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void: _walk_dog(_here()))
+
+
+## Ainda fechada: as folhas tremem no trinco.
+func _rattle_gate(button: Button) -> void:
+	if Motion.reduced:
+		return
+	var doors := button.get_node("Doors") as YardPathScene.Doors
+	create_tween().tween_method(func(p: float) -> void: doors.shake = absf(sin(p * PI * 4.0)) * (1.0 - p) * 2.0, 0.0, 1.0, 0.5)
+
+
+## Estrelinhas que saltam de um ponto do caminho.
+func _burst(at: Vector2, many: int) -> void:
+	var spark := _pic("res://assets/sprites/ui/play/spark.png")
+	for i in many:
+		var one := SeedBox.pic(_track, spark, Rect2(at - Vector2(9, 9), Vector2(18, 18)))
+		one.pivot_offset = Vector2(9, 9)
+		var way := Vector2.from_angle(TAU * i / many + randf() * 0.4) * randf_range(26.0, 58.0)
+		var fly := one.create_tween().set_parallel(true)
+		fly.tween_property(one, "position", one.position + way, 0.6).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		fly.tween_property(one, "scale", Vector2.ZERO, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fly.chain().tween_callback(one.queue_free)
 
 
 func _on_state() -> void:
@@ -610,21 +788,27 @@ func _welcome_back() -> void:
 	if stars <= before:
 		return
 	_put_dog(mini(int(went.here), _stages.size() - 1))
+	var fresh := _here()
+	var unlocks := fresh > int(went.here) and fresh < _stages.size()
 	if Motion.reduced:
-		_put_dog(int(_path.here))
-		_scroll_to(_spots[int(_path.here)].y, true)
+		_put_dog(_here())
+		_scroll_to(_stand(_here()).y, true)
 		return
 	var button := _stages[index]
 	var count := _head.find_child("PathStars", true, false) as Label
 	count.text = str(int(went.total))
+	if unlocks:
+		_dress(fresh, "lock")
+		_glow.visible = false
 	var tween := create_tween()
 	tween.tween_interval(0.45)
 	for star in range(before, stars):
 		var one := button.get_node("Star_%d" % star) as Control
-		one.modulate = Color(0.3, 0.2, 0.1, 0.5)
+		_star(index, star, false)
 		tween.tween_callback(func() -> void:
-			one.modulate = Color.WHITE
-			one.scale = Vector2.ONE * 2.2
+			_star(index, star, true)
+			one.scale = Vector2.ONE * 2.4
+			_burst(button.position + one.position + one.pivot_offset, 7)
 			Haptics.tap()
 			count.text = str(int(went.total) + star - before + 1)
 			count.pivot_offset = count.size / 2.0
@@ -635,25 +819,54 @@ func _welcome_back() -> void:
 		tween.tween_interval(0.26)
 	tween.tween_callback(func() -> void:
 		count.text = str(int(_path.stars))
-		_walk_dog(int(_path.here)))
+		_walk_dog(_here(), unlocks))
 
 
-func _walk_dog(to: int) -> void:
+func _walk_dog(to: int, unlocks: bool = false) -> void:
 	var from := int(_dog.get_meta("at", to))
 	if to == from or not is_instance_valid(_dog):
 		_pulse_ready_gate()
 		return
 	_dog.set_meta("at", to)
 	_dog_walks = true
-	var target := _spots[to] + Vector2(30, -58)
-	_dog.flip_h = target.x < _dog.position.x
+	# Sai do lado do toco, segue a trilha pintada e para ao lado do próximo.
+	var ends: Array[float] = []
+	var sides: Array[Vector2] = []
+	for i: int in [from, to]:
+		var at := _way.get_closest_offset(_point(PART.way[int(PART.way_at[mini(i, _spots.size())])]))
+		ends.append(at)
+		sides.append(_stand(i) - _way.sample_baked(at))
+	var walk := func(p: float) -> void:
+		var side := sides[0].lerp(sides[1], p) * (0.25 + 0.75 * absf(p * 2.0 - 1.0))
+		var feet := _way.sample_baked(lerpf(ends[0], ends[1], p), true) + side
+		var step := feet.x - _dog.position.x - _dog.pivot_offset.x
+		if absf(step) > 0.35:
+			_dog.flip_h = step < 0.0
+		_dog.position = feet - _dog.pivot_offset
 	var tween := _dog.create_tween()
-	tween.tween_property(_dog, "position", target, clampf(_dog.position.distance_to(target) / 150.0, 0.4, 1.4))
+	tween.tween_method(walk, 0.0, 1.0, clampf(absf(ends[1] - ends[0]) / 120.0, 0.5, 2.2)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void:
 		_dog_walks = false
 		_dog.texture = _pic(DOG % 0)
+		if unlocks:
+			_unlock(to)
 		_pulse_ready_gate())
-	_scroll_to(_spots[to].y, false)
+	_scroll_to(_stand(to).y, false)
+
+
+## A fase nova: o cadeado estala e cai, o toco vira dourado e dá um pulo.
+func _unlock(index: int) -> void:
+	var button := _stages[index]
+	var lock := button.get_node("LockIcon") as Padlock
+	lock.open(func() -> void:
+		if closing or not is_inside_tree():
+			return
+		_dress(index, "now")
+		_place_glow()
+		_burst(_spots[index], 12)
+		Haptics.success()
+		button.scale = Vector2(1.2, 0.8)
+		button.create_tween().tween_property(button, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
 
 
 ## Porteira que já dá para abrir chama a atenção.
@@ -673,18 +886,34 @@ func _process(delta: float) -> void:
 	if _dog_walks:
 		_dog_frame += delta * 14.0
 		_dog.texture = _pic(DOG % (int(_dog_frame) % 9))
-	elif not Motion.reduced:
-		_dog.scale = Vector2(1.0, 1.0 + sin(_age * 3.2) * 0.035)
-	if not Motion.reduced:
+	if not Motion.reduced and _view.visible:
+		for layer in _layers:
+			layer.tick(delta)
+		(_glow.material as ShaderMaterial).set_shader_parameter("clock", _age)
+		if not _dog_walks:
+			# Respira e, de vez em quando, dá um pulinho de quem quer brincar.
+			var hop := clampf((fposmod(_age, 4.2) - 3.5) / 0.5, 0.0, 1.0)
+			_dog.scale = Vector2(1.0, 1.0 + sin(_age * 3.2) * 0.035)
+			_dog.position.y = _stand(int(_dog.get_meta("at", 0))).y - _dog.pivot_offset.y - sin(hop * PI) * 11.0
 		for i in _stages.size():
-			var now := _stages[i].get_node("Now") as Control
-			if now.visible:
-				now.pivot_offset = now.size / 2.0
-				now.scale = Vector2.ONE * (1.0 + sin(_age * 4.0) * 0.06)
-				(_stages[i].get_node("Icon") as Control).rotation = sin(_age * 2.4) * 0.18
+			var icon := _stages[i].get_node("Icon") as Control
+			if i == _shown:
+				# A fase da vez quica: sobe, desce e amassa quando encosta.
+				var jump := absf(sin(_age * 2.9))
+				icon.position.y = 7.0 - jump * 13.0
+				icon.scale = Vector2(1.0 + 0.16 * pow(1.0 - jump, 4.0), 1.0 - 0.16 * pow(1.0 - jump, 4.0))
+				icon.rotation = sin(_age * 1.45) * 0.14
+			else:
+				icon.position.y = 7.0
+				icon.scale = Vector2.ONE
+				icon.rotation = sin(_age * 1.6 + i) * 0.05
 		for gate in _gates:
 			if str(gate.get_meta("state")) == "ready":
-				(gate.get_node("Need") as Control).scale = Vector2.ONE * (1.0 + sin(_age * 5.0) * 0.07)
+				(gate.get_node("Need") as Control).scale = Vector2.ONE * (1.0 + sin(_age * 5.0) * 0.06)
+				(gate.get_node("Chest") as Control).rotation = sin(_age * 16.0) * 0.07 * maxf(0.0, sin(_age * 2.4))
+		(_track.get_node("SoonSign") as Control).rotation = sin(_age * 1.3) * 0.035
+		if is_instance_valid(_balloon) and _balloon.has_node("StagePlay"):
+			(_balloon.get_node("StagePlay") as Control).rotation = sin(_age * 4.0) * 0.012
 	if _drag == Vector2.INF and absf(_speed) > 4.0:
 		_track.position.y = clampf(_track.position.y + _speed * delta, _view.size.y - _total, 0.0)
 		_speed = lerpf(_speed, 0.0, minf(1.0, delta * 5.0))
@@ -698,6 +927,8 @@ func _input(event: InputEvent) -> void:
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
 		if click.pressed:
 			_moved = false
+			if _slider != null:
+				_slider.kill()
 			_speed = 0.0
 			_drag = click.position if _view.get_global_rect().has_point(click.position) else Vector2.INF
 		else:
@@ -724,87 +955,3 @@ func _on_resized() -> void:
 	size = _host.size
 	if not closing and not _picked:
 		_place()
-
-
-## O chão: grama, a estrada de areia que liga as fases e umas flores.
-class Road extends Control:
-	var _owner: YardPath
-
-	func setup(path: YardPath) -> void:
-		_owner = path
-
-	func _draw() -> void:
-		var spots: Array[Vector2] = []
-		var gate := 0
-		var per := int(GameState.yard_path_rules().per_gate)
-		for i in _owner._spots.size():
-			spots.append(_owner._spots[i])
-			if (i + 1) % per == 0 and gate < _owner._gate_spots.size():
-				spots.append(_owner._gate_spots[gate])
-				gate += 1
-		spots.append(Vector2(size.x / 2.0, 0.0))
-		spots.insert(0, Vector2(spots[0].x, size.y))
-		# Faixas de cor: cada trecho depois de uma porteira tem o seu tom.
-		const TINTS: Array[Color] = [Color("a6d66a"), Color("8fcf7a"), Color("9fd8a0"), Color("c3dc74"), Color("b7e08a")]
-		var bottom := size.y
-		for i in _owner._gate_spots.size() + 1:
-			var top := _owner._gate_spots[i].y if i < _owner._gate_spots.size() else 0.0
-			draw_rect(Rect2(0, top, size.x, bottom - top), TINTS[i % TINTS.size()])
-			bottom = top
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 7
-		for i in int(size.y / 26.0):
-			var at := Vector2(rng.randf_range(10.0, size.x - 10.0), rng.randf_range(0.0, size.y))
-			draw_circle(at, rng.randf_range(7.0, 16.0), Color(1, 1, 1, 0.07))
-			var blade := Vector2(rng.randf_range(10.0, size.x - 10.0), rng.randf_range(0.0, size.y))
-			draw_line(blade, blade + Vector2(-3, -7), Color(0.2, 0.45, 0.12, 0.35), 2.0, true)
-			draw_line(blade, blade + Vector2(3, -6), Color(0.2, 0.45, 0.12, 0.35), 2.0, true)
-		var line := PackedVector2Array()
-		for i in spots.size() - 1:
-			var a := spots[i]
-			var b := spots[i + 1]
-			for step in 12:
-				var t := step / 12.0
-				var ease := t * t * (3.0 - 2.0 * t)
-				line.append(Vector2(lerpf(a.x, b.x, ease), lerpf(a.y, b.y, t)))
-		line.append(spots[spots.size() - 1])
-		draw_polyline(line, ROAD_EDGE, 34.0, true)
-		draw_polyline(line, ROAD, 26.0, true)
-		for point in line:
-			draw_circle(point, 13.0, ROAD)
-		var bloom := YardPath._pic("res://assets/sprites/ui/marks/bloom.png")
-		var fly := YardPath._pic("res://assets/sprites/ui/map/borboleta.png")
-		for i in int(size.y / 150.0):
-			var side := 1.0 if i % 2 == 0 else -1.0
-			var y := 60.0 + i * 150.0
-			var x := size.x / 2.0 + side * rng.randf_range(118.0, 140.0)
-			var art := fly if i % 3 == 2 else bloom
-			if art != null:
-				draw_texture_rect(art, Rect2(x - 13, y, 26, 26.0 * art.get_height() / art.get_width()), false)
-
-
-## A porteira: dois mourões e duas folhas de tábua que giram para abrir.
-class Fence extends Control:
-	var open := 0.0:
-		set(value):
-			open = value
-			queue_redraw()
-
-	func _draw() -> void:
-		const WOOD := Color("a8672f")
-		const DARK := Color("6e3b1a")
-		var mid := size.x / 2.0
-		for side: float in [-1.0, 1.0]:
-			var post := mid + side * 96.0
-			draw_set_transform(Vector2(post, 44.0), -side * open * 0.5, Vector2(1.0 - open * 0.72, 1.0))
-			var leaf := Rect2(0.0 if side < 0.0 else -88.0, -22.0, 88.0, 12.0)
-			for row in 2:
-				var board := Rect2(leaf.position + Vector2(0, row * 20.0), leaf.size)
-				draw_rect(board.grow(2.0), DARK)
-				draw_rect(board, WOOD)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			var pole := Rect2(post - 8.0, 8.0, 16.0, 56.0)
-			draw_rect(pole.grow(2.0), DARK)
-			draw_rect(pole, Color("c58140"))
-			draw_circle(Vector2(post, 8.0), 10.0, DARK)
-			draw_circle(Vector2(post, 8.0), 8.0, Color("d99a55"))

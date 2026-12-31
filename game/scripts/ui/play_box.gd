@@ -308,7 +308,7 @@ func _make_cookies() -> void:
 func _squeeze(card: PlayCard, on: bool) -> void:
 	if _picked or not card.ready_to_show:
 		return
-	card.scale = Vector2.ONE * (0.94 if on else 1.0)
+	card.scale = Vector2.ONE * (0.94 if on else 1.0) * float(card.get_meta("fit", 1.0))
 
 
 # --- Abrir, tocar e fechar ----------------------------------------------------------
@@ -341,7 +341,7 @@ func _enter(card: PlayCard) -> void:
 	card.scale = Vector2.ONE * 0.01
 	var wait := maxf(0.0, 0.05 + card.turn * 0.035 - _age)
 	var tween := card.create_tween()
-	tween.tween_property(card, "scale", Vector2.ONE, 0.28).set_delay(wait).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2.ONE * float(card.get_meta("fit", 1.0)), 0.28).set_delay(wait).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _process(delta: float) -> void:

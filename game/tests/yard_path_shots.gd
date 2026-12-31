@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotos do Caminho do quintal (`YardPath`). Não é teste de regra.
-## xvfb-run godot --path game --resolution 360x780 -s res://tests/yard_path_shots.gd [-- --movie]
+## xvfb-run godot --fixed-fps 60 --path game --resolution 360x780 -s res://tests/yard_path_shots.gd [-- --movie]
 
 var main: Node
 var state: Node
@@ -13,7 +13,7 @@ func _initialize() -> void:
 	movie = "--movie" in OS.get_cmdline_user_args()
 	folder = ProjectSettings.globalize_path("res://../build/screenshots/caminho_quintal")
 	DirAccess.make_dir_recursive_absolute(folder)
-	create_timer(170).timeout.connect(func() -> void: quit(1))
+	create_timer(400).timeout.connect(func() -> void: quit(1))
 	_run.call_deferred()
 
 
@@ -23,19 +23,21 @@ func shot(label: String) -> void:
 	image.save_jpg(folder.path_join("%dx%d_%s.jpg" % [image.get_width(), image.get_height(), label]), 0.92)
 
 
-## Espera `seconds`; com --movie grava um quadro a cada 1/15 s.
+## Espera `seconds`; com --movie grava um quadro a cada 1/30 s. Só desenha o que vai ser guardado: rode com --fixed-fps 60.
 func roll(seconds: float, label: String = "") -> void:
-	if not movie:
-		await create_timer(seconds).timeout
-		if label != "":
-			await shot(label)
-		return
-	var steps := int(ceil(seconds * 15.0))
+	var steps := int(ceil(seconds * 30.0))
 	for i in steps:
-		await create_timer(1.0 / 15.0).timeout
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_jpg(folder.path_join("f_%04d.jpg" % frame), 0.9)
-		frame += 1
+		var keep := movie or i >= steps - 3
+		RenderingServer.render_loop_enabled = false
+		await process_frame
+		RenderingServer.render_loop_enabled = keep
+		await process_frame
+		if movie:
+			root.get_texture().get_image().save_jpg(folder.path_join("f_%04d.jpg" % frame), 0.92)
+			frame += 1
+	if label != "" and not movie:
+		await shot(label)
+	RenderingServer.render_loop_enabled = false
 
 
 func tap(node: Control) -> void:
@@ -47,6 +49,24 @@ func tap(node: Control) -> void:
 		click.pressed = down
 		root.push_input(click, true)
 		await process_frame
+
+
+## Arrasta o caminho com o dedo.
+func drag(by: float) -> void:
+	var at := Vector2(root.get_visible_rect().size.x * 0.2, 560.0 if by < 0.0 else 250.0)
+	for i in 14:
+		var event: InputEventMouse = InputEventMouseMotion.new() if i > 0 and i < 13 else InputEventMouseButton.new()
+		if event is InputEventMouseButton:
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = i == 0
+		else:
+			event.relative = Vector2(0, by / 12.0)
+			event.button_mask = MOUSE_BUTTON_MASK_LEFT
+			at.y += by / 12.0
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await roll(1.0 / 30.0)
 
 
 func clear() -> void:
@@ -78,14 +98,22 @@ func _run() -> void:
 	state.week.play["path_stars"] = {"ball:1": 3, "catch:1": 2, "ball:2": 2}
 	clear()
 	root.get_node("Events").world_requested.emit("farm", "")
-	await create_timer(2.5).timeout
+	await create_timer(7.0).timeout  # o aviso da comidinha já passou
 	clear()
 	load("res://scripts/ui/yard_play.gd").call("menu")
-	await roll(1.2, "1_caminho")
+	await roll(1.6, "1_caminho")
+	await drag(-330.0)
+	await roll(1.2, "1b_comeco")
+	await drag(330.0)
+	await roll(0.7)
 	await tap(main.find_child("Stage_3", true, false))
 	await roll(0.8, "2_balao")
-	await tap(main.find_child("Stage_6", true, false))
+	load("res://scripts/ui/play_box.gd").call("current").call("_close_balloon")
+	await roll(0.4)
+	await tap(main.find_child("Stage_4", true, false))
 	await roll(0.8, "3_trancada")
+	load("res://scripts/ui/play_box.gd").call("current").call("_close_balloon")
+	await roll(0.4)
 	await tap(main.find_child("Gate_0", true, false))
 	await roll(0.8, "4_porteira_falta")
 	# Como se tivesse jogado a fase 4 e ganho 3 estrelas.
