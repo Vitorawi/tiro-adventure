@@ -19,6 +19,7 @@ class Brain extends RefCounted:
 	var _threshold := 5
 	var _going := false
 	var _delivered := 0
+	var _high := false
 	var _bird_seen := -1.0
 	var _bird_flee := false
 	var _lapse := 0.0
@@ -32,9 +33,15 @@ class Brain extends RefCounted:
 		_lapse = rng.randf() * float(skill.lapse) * (1.0 + 0.12 * (level - 1))
 		_noise = float(skill.noise) * rng.randf_range(0.5, 2.0)
 		_keep = rng.randi_range(6, 8)
+		# Fase das torres altas: todo mundo tenta chegar a 7 antes de levar.
+		var goal: Dictionary = load("res://scripts/state/yard_rain.gd").call("goal", level)
+		_high = str(goal.get("kind", "")) == "tower"
 		_pick_threshold()
 
 	func _pick_threshold() -> void:
+		if _high:
+			_threshold = rng.randi_range(6, 8)
+			return
 		var bounds: Array = cfg.deliver
 		_threshold = rng.randi_range(int(bounds[0]), int(bounds[1]))
 
@@ -140,6 +147,9 @@ class Brain extends RefCounted:
 		var away := absf(float(run.pot.x) - float(run.x))
 		var eta := float(next.get("eta", 9.0))
 		var trip := maxf(0.0, away - float(run.d.pot.reach)) / float(cfg.speed)
+		if _high:
+			_going = count >= 7 or (count >= 4 and run.time_left() < 2.5)
+			return
 		var free := eta > trip * 2.0 + 0.15
 		# Sem perigo no nível (ou na festa), a torre cheia vale mais; com perigo, não espera.
 		var risk := float(run.cfg.danger) if str(run.phase) == "wave" and run.gold_rain <= 0.0 else 0.0

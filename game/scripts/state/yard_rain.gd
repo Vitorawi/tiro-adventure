@@ -35,6 +35,24 @@ static func paws_for(level: int, score: int) -> int:
 	return 1 + (1 if score >= int(cuts[0]) else 0) + (1 if score >= int(cuts[1]) else 0)
 
 
+## Objetivo da fase ({kind, need: [2ª, 3ª estrela], icon, name, todo, left}); vazio = vale a pontuação.
+static func goal(level: int) -> Dictionary:
+	return level_cfg(level).get("goal", {})
+
+
+## Quanto a fase pede para a 2ª e a 3ª estrela (coisas do objetivo ou pontos).
+static func cuts(level: int) -> Array:
+	var want := goal(level)
+	return level_cfg(level).paws if want.is_empty() else want.need
+
+
+## Estrelas da partida: pelo objetivo da fase; sem objetivo, pela pontuação.
+static func paws_of(run: Run) -> int:
+	var need := cuts(run.level)
+	var have := run.value()
+	return 1 + (1 if have >= int(need[0]) else 0) + (1 if have >= int(need[1]) else 0)
+
+
 ## Cestinhos da coleção (só enfeite: nunca mudam regra, pontos ou semente).
 static func skins() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
@@ -157,6 +175,7 @@ class Run extends RefCounted:
 	var inputs: Array = []
 
 	# Medidas (desafio do dia, teste e calibração).
+	var stars_lit := 1
 	var pot_items := 0
 	var deliveries := 0
 	var towers7 := 0
@@ -296,6 +315,11 @@ class Run extends RefCounted:
 		var result := events.duplicate()
 		events.clear()
 		return result
+
+	## O que a fase conta: as coisas do objetivo ou, sem objetivo, os pontos.
+	func value() -> int:
+		var kind := str(YardRain.goal(level).get("kind", ""))
+		return score if kind == "" or bool(plan.get("tutorial", false)) else int(tally().get(kind, 0))
 
 	## Contagens da partida (desafio do dia).
 	func tally() -> Dictionary:
@@ -948,6 +972,7 @@ class Run extends RefCounted:
 		if kind == "gold":
 			golds += 1
 		_delivery.sum = int(_delivery.sum) + int(d.points[kind])
+		_note_star()
 		_emit("deliver_item", {"kind": kind, "points": int(d.points[kind]), "index": int(_delivery.n)})
 		_delivery.n = int(_delivery.n) + 1
 		_count_wish(kind)
@@ -971,6 +996,7 @@ class Run extends RefCounted:
 		deliveries += 1
 		if count >= 7:
 			towers7 += 1
+		_note_star()
 		_emit("deliver_end", {"count": count, "mult": mult, "points": points})
 		if phase != "end" and phase != "lesson" and level >= int(d.pot.switch_from) and count >= int(d.pot.switch_min):
 			pot.state = "out"
@@ -985,9 +1011,18 @@ class Run extends RefCounted:
 					thrower.drop_x = goal
 			_emit("pot_leave", {"side": pot.side})
 
+	## Passou de uma estrela para outra? A tela comemora na hora.
+	func _note_star() -> void:
+		var now := YardRain.paws_of(self)
+		if now > stars_lit and not bool(plan.get("tutorial", false)):
+			stars_lit = now
+			_emit("star_up", {"stars": now})
+
 	# --- Pedido ---
 
 	func _new_wish() -> void:
+		if not YardRain.goal(level).is_empty():
+			return   # fase com objetivo: o Tiro só fala dele
 		if _wish_bag.is_empty():
 			_wish_bag = (d.wish.kinds as Array).duplicate()
 			_wish_bag.erase(str(wish.get("kind", "")))

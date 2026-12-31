@@ -21,6 +21,9 @@ const PROFILES := {
 	"bad": {"tap": true, "aware": 0.3, "cheer": 0.1, "sigma": 15.0, "think": 1.3, "jitter": 0.22, "bank": 0.3, "react": 1.3, "hopeful": 0.4},
 }
 
+## Quanto a pessoa prefere o que a fase pede (em pontos de um alvo).
+const GOAL_PULL := 60.0
+
 static var _grid: Array = []
 
 
@@ -68,7 +71,9 @@ static func choose(run: Object, profile: Dictionary, rng: RandomNumberGenerator)
 			if bool(target.gold):
 				value *= float(d.gold.mult)
 			if not run.wish.is_empty() and not bool(run.wish.done) and str(run.wish.kind) == kind:
-				value += float(run.wish.points) * float(profile.get("wishing", 1.5))
+				value += (GOAL_PULL if run.wish.has("goal") else float(run.wish.points)) * float(profile.get("wishing", 1.5))
+			if str(_motor().call("goal", run.level).get("kind", "")) == "bonus" and bool(path.bonus):
+				value += GOAL_PULL * 3.0 * float(profile.get("wishing", 1.5))
 			var bank := 1.0 + (float(profile.bank) if bool(path.bonus) else 0.0)
 			values[key] = value * bank
 			if bool(profile.get("easy", false)):
