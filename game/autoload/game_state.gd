@@ -2063,18 +2063,68 @@ func _sync_path_stats() -> void:
 	progress.stats["path_stars"] = yard_stars_total()
 	progress.stats["path_gate"] = yard_gates_open()
 	progress.stats["lake_stars"] = lake_star_total()
+	var kinds := lake_star_kinds()
+	progress.stats["lake_well"] = kinds.well
+	progress.stats["lake_giant"] = kinds.giant
+	progress.stats["lake_rare"] = kinds.rare
 	progress.stats["play_stars"] = yard_stars_total() + lake_star_total()  # quintal e lagoa juntos: o crescer pede estrelas, não o lugar
+
+
+## Estrelas do quintal e da lagoa que ainda dá para trocar. O total (`play_stars`), que abre lugares e conta para crescer,
+## nunca diminui: o que já foi trocado fica anotado à parte, em `week.star_paws`.
+func stars_to_trade() -> int:
+	var spent := 0
+	for key: String in week.star_paws:
+		spent += int(week.star_paws[key])
+	return maxi(0, yard_stars_total() + lake_star_total() - spent)
+
+
+func star_paw_price() -> int:
+	return int(Database.growth.get("star_paw", {}).get("stars", 10))
+
+
+## Quem perdeu um dia troca estrelas pela patinha que falta: só enquanto a fase pede patinhas, uma por dia.
+func star_paw_error() -> String:
+	if not food_lesson_done():
+		return "Primeiro aprenda o dia e a noite"
+	var missing := false
+	for req: Dictionary in growth_info().requirements:
+		if str(req.get("counter", "")) == "well_fed_day" and not bool(req.done):
+			missing = true
+	if not missing:
+		return "Não falta patinha agora"
+	if week.star_paws.has(str(_routine_day_number())):
+		return "Hoje você já trocou uma. Amanhã tem outra!"
+	var short := star_paw_price() - stars_to_trade()
+	return "" if short <= 0 else ("Falta 1 estrela" if short == 1 else "Faltam %d estrelas" % short)
+
+
+func buy_star_paw() -> String:
+	var error := star_paw_error()
+	if error != "":
+		return error
+	_week_touch()
+	var day := _routine_day_number()
+	week.star_paws[str(day)] = star_paw_price()
+	_count("well_fed_day")
+	_count("star_paw")
+	Events.paw_earned.emit(day)
+	_changed()
+	return ""
 
 
 ## Atalho DEV: pega peixes de verdade no mapa da lagoa (2 estrelas em cada) até ter `target`, e abre os cantos no caminho.
 func _dev_lake(counter: String, target: int) -> void:
+	if counter == "lake_rare" and progress.stat(counter) < target:
+		fishing.stars["fish_lambari"] = [1, 1, 0]
+		fishing.shiny["caught"] = {"fish_lambari": 1}
 	for place: Dictionary in LakeStars.places():
 		for id: String in place.fish:
 			_sync_path_stats()
 			if progress.stat(counter) >= target:
 				return
 			if not LakeStars.goals(id).is_empty() and lake_star_total() < 18:
-				fishing.stars[id] = [1, 1, 0]
+				fishing.stars[id] = [1, 1, int(counter == "lake_giant")]
 			_sync_path_stats()
 			while lake_place_ready() != "":
 				if open_lake_place(lake_place_ready()).is_empty():
@@ -4611,8 +4661,6 @@ func _receipt_label(auto_id: String) -> String:
 		"chapter":
 			var chapters: Array = Database.progression.get("chapters", [])
 			return str(chapters[number - 1].name) if number >= 1 and number <= chapters.size() else "Capítulo %d" % number
-		"merchant":
-			return "Nível %d da banca" % (number + 1)
 		"customer":
 			return str(Database.npcs.get(auto_id.get_slice(":", 1), {}).get("name", auto_id.get_slice(":", 1)))
 		"project":
@@ -4876,23 +4924,47 @@ func cart_day() -> int:
 	return maxi(week_day_number(), week.high_day)
 
 
-## Pedido de madeira de hoje na banca (nenhum ou um), sorteado pelo dia da carroça e pela semente do Tiro.
-## Os pratos não são mais pedidos do dia: quem pede é a banca (`merchant_asks`, `merchant_closed`).
+## Pedidos de hoje da carroça: 2 comuns + 1 especial (nessa ordem), sorteados pelo dia da carroça e pela semente
+## do Tiro entre os modelos cujos requisitos já valem, sem repetir. Faltando modelo elegível, devolve menos.
 func cart_order_ids() -> Array[String]:
-	var woods: Array[String] = []
+	var ids: Array[String] = []
 	if shop_error("week_cart") != "":
-		return woods
+		return ids
+	var commons: Array[String] = []
+	var specials: Array[String] = []
+	var woods: Array[String] = []
 	for id: String in Database.progression.cart_catalog:
-		if cart_is_wood(id) and requirement_error(Database.progression.cart_catalog[id].get("requirements", {})) == "":
-			woods.append(id)
-	if woods.is_empty():
-		return woods
-	# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
-	if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
-		return ["cart_wood_crate"]
+		var def: Dictionary = Database.progression.cart_catalog[id]
+		if requirement_error(def.get("requirements", {})) != "":
+			continue
+		if cart_is_wood(id):
+			woods.append(id)  # pedido de madeira: um por dia, no fim da lista
+		elif bool(def.get("special", false)):
+			specials.append(id)
+		else:
+			commons.append(id)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("cart:%d:%d" % [cart_day(), growth.taste_seed])
-	return [woods[rng.randi_range(0, woods.size() - 1)]]
+	for list: Array[String] in [commons, specials]:
+		for i in range(list.size() - 1, 0, -1):  # Fisher-Yates com o gerador do dia
+			var j := rng.randi_range(0, i)
+			var swap := list[i]
+			list[i] = list[j]
+			list[j] = swap
+	ids.append_array(commons.slice(0, 2))
+	ids.append_array(specials.slice(0, 1))
+	if "cart_soup" in ids and progress.current_main_quest() == "week_cart_order":
+		ids.erase("cart_soup")
+		ids.push_front("cart_soup")  # a primeira encomenda da história: o prato que ele pediu vem na frente
+	if not woods.is_empty():
+		var pick := woods[rng.randi_range(0, woods.size() - 1)]
+		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
+		if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
+			pick = "cart_wood_crate"
+			ids.insert(0, pick)  # o pedido que o passo pede aparece primeiro (a lição aponta para ele sem rolar a lista)
+		else:
+			ids.append(pick)
+	return ids
 
 
 ## Pedido de itens (madeira) da carroça: `kind: wood` e `items` no lugar de `dishes`.
@@ -5182,357 +5254,6 @@ func _pay_customer_tiers(customer: String) -> void:
 		newest = index + 1
 	if newest > 0:
 		Events.notice_requested.emit("gold", "%s: %s" % [str(Database.npcs.get(customer, {}).get("name", customer)), str(tiers[newest - 1].name)], "")
-
-
-# --- A banca do Feirante (regras puras em `MerchantRules`, números em data/merchant.json) ---------------------
-
-## O que aconteceu no último prato dado (só para a tela contar a história): prato, estrelas e por quê, moedas, o que acertou.
-var merchant_result: Dictionary = {}
-
-
-## Estrelas, nível e o que falta para o próximo (`MerchantRules.progress`). Consulta pura.
-func merchant_level() -> Dictionary:
-	return MerchantRules.progress(merchant_stars())
-
-
-## Todas as estrelas que ele já deu (o primeiro jeito, em corações, valia uns três por estrela).
-func merchant_stars() -> int:
-	return int(week.merchant.get("stars", int(week.merchant.get("hearts", 0)) / 3))
-
-
-## Os dois pedidos simples: {kind, key}. Consulta pura: sem nada guardado, os primeiros saem da semente do Tiro.
-func merchant_asks() -> Array:
-	return _merchant_filled().asks
-
-
-## A encomenda fechada da vez, ou {} antes da primeira entrega:
-## {client, size, lids: [{id, open, hint}], misses: [ids], tries, together} (id só vem quando a tampa abriu).
-func merchant_closed() -> Dictionary:
-	var closed: Dictionary = _merchant_filled().get("closed", {})
-	if closed.is_empty():
-		return {}
-	var lids: Array[Dictionary] = []
-	for id: Variant in closed.items:
-		var open: bool = id in closed.open
-		lids.append({"id": str(id) if open else "", "open": open,
-			"hint": str(Database.merchant.hints.get(str(id), "")) if not open and id in closed.hints else ""})
-	var together: bool = closed.open.size() == closed.items.size()
-	# As estrelas que ainda dá para ganhar se o próximo prato acertar.
-	var stars := MerchantRules.closed_stars(int(closed.tries) + 1, closed.items.size())
-	return {"client": str(closed.client), "size": closed.items.size(), "lids": lids, "misses": closed.misses.duplicate(),
-		"tries": int(closed.tries), "together": together, "stars": stars, "prize": MerchantRules.closed_prize(stars, bool(closed.get("easy", false)))}
-
-
-## Pratos prontos para dar: {item, qty, stars, type, ingredients, asks: [índices que ele atende], new}. O mais útil vem antes.
-func merchant_shelf() -> Array[Dictionary]:
-	var asks := merchant_asks()
-	var shelf: Array[Dictionary] = []
-	for item_id: String in inventory.counts:
-		if inventory.count(item_id) <= 0:
-			continue
-		var dish := dish_of_item(item_id)
-		if dish.is_empty():
-			continue
-		var met: Array[int] = []
-		for index in asks.size():
-			if MerchantRules.fits(asks[index], str(dish.type), dish.ingredients):
-				met.append(index)
-		shelf.append({"item": item_id, "qty": inventory.count(item_id), "stars": cart_line_stars({}, item_id), "type": str(dish.type),
-			"ingredients": dish.ingredients, "asks": met, "new": not week.merchant.get("tasted", {}).has(dish.key)})
-	shelf.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if a.asks.size() != b.asks.size(): return a.asks.size() > b.asks.size()
-		if a["new"] != b["new"]: return a["new"]
-		return str(a.item) < str(b.item))
-	return shelf
-
-
-## Ingredientes que ele já provou: id -> ele adora?; os que faltam não vêm.
-func merchant_known() -> Dictionary:
-	var known := {}
-	for id: String in week.merchant.get("knows", []):
-		known[id] = MerchantRules.loves(id)
-	return known
-
-
-func give_dish_error(item_id: String) -> String:
-	if shop_error("week_cart") != "":
-		return shop_error("week_cart")
-	if dish_of_item(item_id).is_empty():
-		return "Ele só prova prato pronto"
-	return "" if inventory.count(item_id) > 0 else "Você não tem esse prato"
-
-
-## Dá um prato ao Feirante. Paga tudo de uma vez (moedas, estrelas, pedidos, encomenda fechada, prêmio do nível);
-## `merchant_result` conta o que aconteceu, na ordem em que a tela mostra.
-func give_dish(item_id: String) -> String:
-	var reason := give_dish_error(item_id)
-	if reason != "":
-		return reason
-	var rules: Dictionary = Database.merchant
-	var state := _merchant_filled()
-	var before := MerchantRules.level_of(int(state.stars))
-	var dish := dish_of_item(item_id)
-	var stars := cart_line_stars({}, item_id)
-	var repeated: bool = state.tasted.has(dish.key)
-	var reasons := MerchantRules.rate(dish.ingredients, stars, repeated)
-	var liked := MerchantRules.total(reasons)
-	var paid := roundi(float(maxi(1, sale_price(item_id))) * (1.0 + float(rules.pay_per_level) * before))
-	var met: Array[int] = []
-	for index in state.asks.size():
-		if MerchantRules.fits(state.asks[index], str(dish.type), dish.ingredients):
-			met.append(index)
-			paid += int(rules.ask.coins)
-	if not met.is_empty():
-		reasons.append({"id": "ask", "text": "Era o pedido", "stars": met.size() * int(rules.stars.ask)})
-	var closed_now := _merchant_try_closed(state, dish.ingredients)
-	if not closed_now.is_empty():
-		if not closed_now.opened.is_empty():
-			reasons.append({"id": "found", "text": "Abriu tampa", "stars": closed_now.opened.size() * int(rules.stars.found)})
-		if bool(closed_now.solved):
-			reasons.append({"id": "solved", "text": "Encomenda", "stars": int(closed_now.gain)})
-	var gain := MerchantRules.total(reasons)
-	paid += int(closed_now.get("coins", 0))
-	_week_touch()
-	inventory.remove(item_id, 1)
-	coins += paid
-	state.stars = int(state.stars) + gain
-	state.tasted[dish.key] = int(state.tasted.get(dish.key, 0)) + 1
-	var learned: Array[String] = []
-	for id: String in DishRules.distinct(dish.ingredients):
-		if id not in state.knows:
-			state.knows.append(id)
-			learned.append(id)
-	for index in met:
-		state.recent.append("%s:%s" % [state.asks[index].kind, state.asks[index].key])
-	while state.recent.size() > int(rules.ask.keep):
-		state.recent.pop_front()
-	for index in range(met.size() - 1, -1, -1):
-		state.asks.remove_at(met[index])
-	week.merchant = state
-	_count("merchant_dish")
-	_count("trade")
-	if not met.is_empty():
-		_count("cart_delivery", met.size())
-		_count("orders")
-		_recipe_source("cart")
-		_album_event("customer_delivery")
-	if bool(closed_now.get("solved", false)):
-		_count("cart_special")
-		_count("merchant_closed")
-		if int(closed_now.stars) >= 3:
-			_count("cart_special_3stars")
-	var after := MerchantRules.level_of(int(state.stars))
-	var prizes: Array[Dictionary] = []
-	for level in range(before + 1, after + 1):
-		var rewards: Dictionary = rules.levels[level].get("rewards", {})
-		_grant_automatic("merchant:%d" % level, rewards)
-		prizes.append({"level": level, "rewards": rewards})
-	var goal := after + 1 - int(progress.stat("merchant_level"))  # nível como a pessoa lê: 1 a 10
-	if goal > 0:
-		_count("merchant_level", goal)
-	# Novos pedidos no lugar dos atendidos, já com o que abriu agora.
-	var fresh := _merchant_filled()
-	var kept: Array = fresh.asks
-	for index in met:  # cada pedido novo nasce no lugar do que saiu
-		var last: Variant = kept.pop_back()
-		kept.insert(mini(index, kept.size()), last)
-	week.merchant = fresh
-	merchant_result = {"item": item_id, "stars": stars, "gain": gain, "coins": paid, "reasons": reasons, "met": met, "closed": closed_now,
-		"learned": learned, "levels": prizes, "line": MerchantRules.line_for(liked, repeated)}
-	_changed()
-	return ""
-
-
-## Confere o prato com a encomenda fechada (muda `state`): abre tampas, anota o que não tem, dá uma dica por erro.
-func _merchant_try_closed(state: Dictionary, ingredients: Array) -> Dictionary:
-	var closed: Dictionary = state.get("closed", {})
-	if closed.is_empty():
-		return {}
-	var rules: Dictionary = Database.merchant.closed
-	var opened: Array[int] = []
-	var together := true
-	var used: Array[String] = []
-	for index in closed.items.size():
-		var secret := str(closed.items[index])
-		var here := false
-		for id: String in DishRules.distinct(ingredients):
-			if DishRules.matches_key(id, secret):
-				here = true
-				used.append(id)
-		together = together and here
-		if here and secret not in closed.open:
-			closed.open.append(secret)
-			opened.append(index)
-	var missed: Array[String] = []
-	for id: String in DishRules.distinct(ingredients):
-		if id not in used and id not in closed.misses:
-			closed.misses.append(id)
-			missed.append(id)
-	closed.tries = int(closed.tries) + 1
-	var result := {"opened": opened, "missed": missed, "solved": together, "client": str(closed.client), "items": closed.items.duplicate(),
-		"gain": 0, "coins": 0, "stars": 0, "hint": -1}
-	if together:
-		var stars := MerchantRules.closed_stars(int(closed.tries), closed.items.size())
-		result.stars = stars
-		var prize := MerchantRules.closed_prize(stars, bool(closed.get("easy", false)))
-		result.gain = int(prize.stars)
-		result.coins = int(prize.coins)
-		state.done = int(state.done) + 1
-		state.closed = {}
-	elif opened.is_empty():
-		for index in closed.items.size():
-			if closed.items[index] not in closed.open and closed.items[index] not in closed.hints:
-				closed.hints.append(closed.items[index])
-				result.hint = index
-				break
-	return result
-
-
-## O estado guardado, completo: faltando pedido ou encomenda fechada, sorteia (sempre igual para o mesmo momento do save).
-func _merchant_filled() -> Dictionary:
-	var state: Dictionary = week.merchant.duplicate(true)
-	state.stars = merchant_stars()
-	state.erase("hearts")
-	for field: String in ["done", "drawn"]:
-		state[field] = int(state.get(field, 0))
-	for field: String in ["asks", "recent", "knows", "used"]:
-		if not state.get(field) is Array: state[field] = []
-	for field: String in ["tasted", "closed"]:
-		if not state.get(field) is Dictionary: state[field] = {}
-	var first := progress.stat("cart_delivery") <= 0
-	var need_closed: bool = state.closed.is_empty() and not first
-	if state.asks.size() >= 2 and not need_closed:
-		return state
-	var pantry := _merchant_pantry()
-	if first and state.asks.is_empty() and progress.current_main_quest() == "week_cart_order":
-		state.asks.append({"kind": "type", "key": "sopinha"})  # o prato que a história pede
-	while state.asks.size() < 2:
-		state.asks.append(_merchant_draw_ask(state, pantry))
-	if need_closed:
-		state.closed = _merchant_draw_closed(state, pantry)
-	return state
-
-
-## Ele só pede o que a pessoa já consegue: semente comprada, vaca que já deu leite, peixe grande que já saiu da lagoa.
-func _merchant_reach(ingredient_id: String) -> bool:
-	for item: String in DishRules.ingredient(ingredient_id).get("items", []):
-		if inventory.count(item) > 0:
-			return true
-		if Database.crops.has(item):
-			if requirement_error(Database.crops[item].get("requirements", {})) == "":
-				return true
-		elif ingredient_id == "leite":
-			if progress.stat("produce:milk") > 0:
-				return true
-		elif ingredient_id == "peixe_grande":
-			if progress.stat("fish:" + item) > 0:
-				return true
-		else:
-			return true
-	return false
-
-
-## O que dá para cozinhar agora: ingredientes, tipos e as combinações. Antes do Inventar, só o que as receitas permitem.
-func _merchant_pantry() -> Dictionary:
-	var pantry := {"ingredients": [], "types": [], "sets": [], "free": invent_open()}
-	if bool(pantry.free):
-		for id: String in DishRules.data().ingredients:
-			if int(DishRules.ingredient(id).get("opens", 1)) <= content_day() and _merchant_reach(id):
-				pantry.ingredients.append(id)
-		for type_id: Variant in DishRules.types():
-			if dish_type_open(str(type_id)): pantry.types.append(str(type_id))
-		return pantry
-	for recipe_id: String in Database.recipes:
-		var recipe: Dictionary = Database.recipes[recipe_id]
-		if str(recipe.get("dish_type", "")) == "" or bool(recipe.get("hidden", false)) or requirement_error(recipe.get("requirements", {})) != "":
-			continue
-		var dish := dish_of_item(Database.recipe_output(recipe))
-		if dish.is_empty() or dish.ingredients.is_empty():
-			continue
-		var set_of := DishRules.distinct(dish.ingredients)
-		for id: String in set_of:
-			if id not in pantry.ingredients: pantry.ingredients.append(id)
-		if str(dish.type) not in pantry.types: pantry.types.append(str(dish.type))
-		if set_of.size() >= 2 and set_of not in pantry.sets: pantry.sets.append(set_of)
-	return pantry
-
-
-func _merchant_rng(state: Dictionary) -> RandomNumberGenerator:
-	var rng := RandomNumberGenerator.new()
-	state.drawn = int(state.drawn) + 1
-	rng.seed = hash("merchant:%d:%d" % [int(state.drawn), growth.taste_seed])
-	return rng
-
-
-## Um pedido simples novo: evita os últimos, prefere o que ele ainda não provou e nunca repete o que está ao lado.
-func _merchant_draw_ask(state: Dictionary, pantry: Dictionary) -> Dictionary:
-	var rng := _merchant_rng(state)
-	var pool: Array[Dictionary] = []
-	for id: String in pantry.ingredients:
-		pool.append({"kind": "ing", "key": id})
-	if progress.stat("cart_delivery") >= 2:
-		for id: String in pantry.types:
-			pool.append({"kind": "type", "key": id})
-		for id: String in Database.merchant.groups:
-			for ingredient_id: String in pantry.ingredients:
-				if str(DishRules.ingredient(ingredient_id).get("taste", "")) in Database.merchant.groups[id].tastes:
-					pool.append({"kind": "group", "key": id})
-					break
-	var best := {"kind": "type", "key": "papinha"}
-	var best_score := -INF
-	for ask in pool:
-		var id := "%s:%s" % [ask.kind, ask.key]
-		var score := rng.randf() * 6.0
-		if id in state.recent: score -= 8.0 + state.recent.find(id)
-		if ask.kind == "ing" and ask.key not in state.knows: score += 3.0
-		for other: Dictionary in state.asks:
-			if other.kind == ask.kind and other.key == ask.key: score -= 100.0
-			elif other.kind == ask.kind and ask.kind != "ing": score -= 6.0
-		if score > best_score:
-			best_score = score
-			best = ask
-	return best
-
-
-## Uma encomenda fechada que a pessoa consegue fazer: a próxima da lista, ou uma combinação possível.
-func _merchant_draw_closed(state: Dictionary, pantry: Dictionary) -> Dictionary:
-	var rules: Dictionary = Database.merchant.closed
-	var level := MerchantRules.level_of(int(state.stars))
-	var rng := _merchant_rng(state)
-	var items: Array = []
-	if bool(pantry.free):
-		for entry: Array in rules.list:
-			if int(entry[0]) <= level and ",".join(entry[1]) not in state.used and _merchant_can_cook(entry[1], pantry):
-				items = entry[1]
-				break
-		for attempt in 60:
-			if not items.is_empty(): break
-			var pool: Array = pantry.ingredients.duplicate()
-			var wanted: Array = []
-			while wanted.size() < (3 if level >= int(rules.three_level) else 2) and not pool.is_empty():
-				wanted.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-			if ",".join(wanted) not in state.used and _merchant_can_cook(wanted, pantry): items = wanted
-	elif not pantry.sets.is_empty():
-		var options: Array = pantry.sets.filter(func(set_of: Array) -> bool: return ",".join(set_of) not in state.used)
-		if options.is_empty(): options = pantry.sets
-		items = options[rng.randi_range(0, options.size() - 1)]
-	if items.is_empty():
-		return {}
-	state.used.append(",".join(items))
-	while state.used.size() > 12: state.used.pop_front()
-	var clients: Array = rules.clients
-	# No começo todas as tampas trazem dica; depois só a primeira (e mais uma a cada prato que não abre nada).
-	return {"client": str(clients[int(state.done) % clients.size()]), "items": items.duplicate(), "open": [], "misses": [], "tries": 0, "easy": not bool(pantry.free),
-		"hints": items.duplicate() if level == 0 else [items[0]]}
-
-
-func _merchant_can_cook(ingredients: Array, pantry: Dictionary) -> bool:
-	for id: Variant in ingredients:
-		if id not in pantry.ingredients: return false
-	for type_id: String in pantry.types:
-		if ingredients.size() <= DishRules.max_count(type_id, content_day()) and str(DishRules.evaluate(type_id, ingredients).state) not in ["invalid", "gororoba", "blocked"]:
-			return true
-	return false
 
 
 # --- Rotas (passeios e mineração) --------------------------------------------------
@@ -9671,6 +9392,11 @@ func _migrate_yard_objects() -> void:
 	# Os Juncos entraram logo depois do primeiro peixe: quem já deu o prato com peixe não volta de capítulo.
 	if progress.claimed_quests.has("week_fish_dish") and not progress.claimed_quests.has("week_reeds"):
 		progress.claimed_quests["week_reeds"] = true
+	# Pescar bem vem antes dos Juncos, e a Toca antes do banho: quem já passou não volta.
+	if progress.claimed_quests.has("week_reeds"):
+		progress.claimed_quests["week_fish_well"] = true
+	if progress.claimed_quests.has("week_bath"):
+		progress.claimed_quests["week_den"] = true
 	_sync_path_stats()
 
 
@@ -10715,14 +10441,11 @@ func start_lake_cast(piece: String = "", target: String = "") -> Dictionary:
 	if target != "" and (lake_fish_open(target) or target in wants.ids or not LakeStars.goals(target).size() > 0):
 		(wants.ids as Array).erase(target)
 		(wants.ids as Array).push_front(target)
-		if _size_star_due(target):
-			wants.large = true  # o garantido vem primeiro no plano: é ele que cresce
 	var chest: Dictionary = Database.fishing.get("chest", {})
 	var rods: Dictionary = Database.fishing.rods
 	var plan := LakeFishing.plan({
 		"level": fishing_level(), "seed": seed_value, "rod": rod, "bait": fishing.bait, "piece": piece,
-		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "want_large": wants.large,
-		"pity": fishing.since_large >= int(Database.fishing.pity_large), "tutorial": not fishing.tutorial.done,
+		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "well": _lake_well(), "tutorial": not fishing.tutorial.done,
 		"legend": _lake_legend(rng), "help": _lake_help(), "rare_wait": fishing.rare_wait, "closed": _lake_closed(),
 		"chest_ok": fishing.tutorial.done and int(rods[best].tier) >= int(rods.get(str(chest.get("from_rod", "")), {}).get("tier", 99)),
 	})
@@ -10831,7 +10554,7 @@ func lake_finish(report: Dictionary = {}, live: LakeFishing.Run = null) -> Dicti
 	var id := str(c.fish)
 	var out := {"caught": bool(data.caught), "fish": id, "legend": bool(data.legend), "cm": float(data.cm), "class": str(data["class"]),
 			"class_index": int(data.class_index), "qty": int(data.qty), "perfect": bool(data.perfect), "paws": int(data.paws),
-			"knots_lost": int(data.knots_lost), "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
+			"knots_lost": int(data.knots_lost), "q": float(data.q), "size": float(data.size), "weak": str(data.weak), "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
 			"level": fishing_level(), "level_up": false, "streak": fishing.streak, "bubbles": (data.bubbles as Array).size(),
 			"items": {}, "chest": {}, "coins": 0, "full": "", "reason": str(data.reason), "why": str(data.why), "help": lake_help_for(run), "piece": run.piece,
 			"challenge": {}, "almanac": [], "new_floats": [],
@@ -11098,23 +10821,34 @@ func _lake_almanac(out: Dictionary) -> void:
 
 # --- Estrelas da pesca (docs/plans/pesca_estrelas/README.md) ---
 
-## As três estrelas de um peixe. O que os recordes já provam (pegou, tamanho, linha inteira) vale para saves antigos.
+## As três estrelas de um peixe: pegou, pescou bem, gigante. O que os recordes já provam vale para saves antigos.
 func lake_fish_stars(id: String) -> Array[int]:
+	if LakeStars.goals(id).is_empty():
+		return []
 	var saved: Array = fishing.stars.get(id, [0, 0, 0])
 	var record := fishing.record(id)
-	var out: Array[int] = []
-	var goals := LakeStars.goals(id)
-	for i in goals.size():
-		var on := int(saved[i]) > 0
-		if not on and int(record.get("count", 0)) > 0:
-			match str(goals[i][0]):
-				"catch":
-					on = true
-				"cm":
-					on = float(record.get("best_cm", 0.0)) >= float(goals[i][1])
-				"knots":
-					on = int(record.get("perfects", 0)) > 0
-		out.append(int(on))
+	var out: Array[int] = [int(int(saved[0]) > 0), int(int(saved[1]) > 0), int(int(saved[2]) > 0)]
+	if int(record.get("count", 0)) > 0:
+		out[0] = 1
+		if int(record.get("perfects", 0)) > 0:
+			out[1] = 1
+		if float(record.get("best_cm", 0.0)) >= LakeGrowth.giant_cm(id):
+			out[2] = 1
+	return out
+
+
+## Já pegou o raro deste peixe? Vale mais estrelas, além das três.
+func lake_fish_rare(id: String) -> bool:
+	return int(fishing.shiny.get("caught", {}).get(id, 0)) > 0
+
+
+## Peixes que a pessoa já pescou bem: deles pode vir o gigante.
+func _lake_well() -> Array[String]:
+	var out: Array[String] = [LakeFishing.GOLDEN]
+	for one: Dictionary in LakeStars.places():
+		for id: String in one.fish:
+			if lake_fish_stars(id)[1] > 0:
+				out.append(id)
 	return out
 
 
@@ -11126,7 +10860,23 @@ func lake_star_total(band: String = "") -> int:
 			for id: String in one.fish:
 				for star in lake_fish_stars(id):
 					sum += star
+				if lake_fish_rare(id):
+					sum += LakeStars.rare_stars()
 	return sum
+
+
+## Quantos peixes diferentes já foram pescados bem, vieram gigantes ou raros.
+func lake_star_kinds() -> Dictionary:
+	var out := {"well": 0, "giant": 0, "rare": 0}
+	for one: Dictionary in LakeStars.places():
+		for id: String in one.fish:
+			var on := lake_fish_stars(id)
+			if on.is_empty():
+				continue
+			out.well += on[1]
+			out.giant += on[2]
+			out.rare += int(lake_fish_rare(id))
+	return out
 
 
 func lake_place_error(id: String) -> String:
@@ -11198,7 +10948,7 @@ func open_lake_place(id: String) -> Dictionary:
 
 
 ## O mapa da lagoa inteira, só para ler: {stars, need (o próximo canto), total, ready, visit,
-## places: [{id, name, band, rod, need, open, error, fish: [{id, known, open, best_cm, shiny, stars, goals: [{kind, text, on}]}]}]}
+## places: [{id, name, band, rod, need, open, error, fish: [{id, known, open, best_cm, giant_cm, rare, stars}]}]}
 func lake_star_map() -> Dictionary:
 	var out := {"stars": lake_star_total(), "need": 0, "total": 0, "ready": lake_place_ready(), "visit": lake_visit(), "places": []}
 	for one: Dictionary in LakeStars.places():
@@ -11206,13 +10956,9 @@ func lake_star_map() -> Dictionary:
 		var rows: Array = []
 		for id: String in one.fish:
 			var on := lake_fish_stars(id)
-			var goals: Array = []
-			for i in LakeStars.goals(id).size():
-				var goal: Array = LakeStars.goals(id)[i]
-				goals.append({"kind": str(goal[0]), "text": LakeStars.goal_text(goal), "on": on[i] > 0})
 			rows.append({"id": id, "known": fish_known(id), "open": lake_fish_open(id), "best_cm": float(fishing.record(id).get("best_cm", 0.0)),
-					"shiny": int(fishing.shiny.get("caught", {}).get(id, 0)), "stars": on, "goals": goals})
-			out.total += LakeStars.PER_FISH
+					"giant_cm": LakeGrowth.giant_cm(id), "best_q": float(fishing.record(id).get("best_q", 0.0)), "rare": lake_fish_rare(id), "stars": on})
+			out.total += LakeStars.PER_FISH + LakeStars.rare_stars()
 		if error != "" and out.need == 0:
 			out.need = int(one.need)
 		out.places.append({"id": str(one.id), "name": str(one.name), "band": str(one.band), "rod": str(one.get("rod", "")), "need": int(one.need), "open": error == "", "error": error, "fish": rows})
@@ -11236,33 +10982,23 @@ func _note_lake_stars(out: Dictionary, before: Array[int]) -> void:
 	fishing.stars[id] = after
 	out["stars"] = after
 	out["new_stars"] = fresh
+	if fishing.records.has(id):
+		fishing.records[id]["best_q"] = maxf(float(fishing.records[id].get("best_q", 0.0)), float(out.get("q", 0.0)))
 	if bool(out.get("shiny", false)):
 		var caught: Dictionary = fishing.shiny.get_or_add("caught", {})
 		caught[id] = int(caught.get(id, 0)) + 1
-		var prize := int(LakeStars.data().shiny.coins)
-		coins += prize
-		out.coins += prize
+		out["rare_stars"] = LakeStars.rare_stars() if int(caught[id]) == 1 else 0
 		_count("fish_shiny")
 	var band := str(LakeStars.place_of(id).band)
 	var total := 0
 	for one: Dictionary in LakeStars.places():
 		if str(one.band) == band:
-			total += LakeStars.PER_FISH * (one.fish as Array).size()
+			total += (LakeStars.PER_FISH + LakeStars.rare_stars()) * (one.fish as Array).size()
 	if LakeStars.active() and lake_star_total(band) >= total:
 		var crown: Dictionary = LakeStars.data().crown
 		if bool(_grant_automatic("lake_crown:" + band, crown).paid):
 			out.coins += int(crown.get("coins", 0))
 			out["crown"] = band
-
-
-## Já pegou este peixe `size_pity` vezes e ainda falta a estrela do tamanho? O próximo tocado no mapa vem grande.
-func _size_star_due(id: String) -> bool:
-	var goals := LakeStars.goals(id)
-	var on := lake_fish_stars(id)
-	for i in goals.size():
-		if str(goals[i][0]) == "cm" and on[i] == 0:
-			return int(fishing.record(id).get("count", 0)) >= int(LakeStars.data().get("size_pity", 3))
-	return false
 
 
 ## O peixe raro que está passando agora ("" = nenhum).
@@ -11279,7 +11015,7 @@ func _roll_lake_visit() -> String:
 	var pool: Array[String] = []
 	for one: Dictionary in LakeStars.places():
 		for id: String in one.fish:
-			if id in rules.fish and fish_known(id) >= 2 and lake_fish_open(id) and not caught.has(id) and bait_allowed(current_rod(), str(LakeFishing.species_def(id).bait)):
+			if fish_known(id) >= 2 and lake_fish_open(id) and not caught.has(id) and bait_allowed(current_rod(), str(LakeFishing.species_def(id).bait)):
 				pool.append(id)
 	if pool.is_empty():
 		return ""
@@ -11700,7 +11436,7 @@ func well_fed_days() -> int:
 	for key: String in week.days:
 		if bool(week.days[key].get("paw", false)):
 			total += 1
-	return total + secret_bonus_total()
+	return total + secret_bonus_total() + week.star_paws.size()
 
 
 ## Situação das refeições de hoje, para o HUD e a tela Hoje: dia, metade aberta, o que já foi dado
@@ -12219,6 +11955,8 @@ func paw_stamps() -> Array[Dictionary]:
 			list.append({"kind": "missed", "day": day, "item": "", "arrival": false})
 		if week.bonus_paws.has(str(day)):
 			list.append({"kind": "bonus", "day": day, "item": str(secret_config().get("stew", "")), "arrival": false})
+		if week.star_paws.has(str(day)):
+			list.append({"kind": "star", "day": day, "item": "", "arrival": false})
 	return list
 
 

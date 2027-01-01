@@ -691,9 +691,7 @@ func release_item(point: Vector2) -> void:
 			if tile == null or Rect2(tile.global_position, tile.size).grow(6.0).has_point(point):
 				tapped = true
 		elif id == "ball":
-			# Jogar para cima ou só levar a bolinha até ele: os dois valem.
-			var thrown: bool = gesture.release_velocity().y < THROW_SPEED and point.y < gesture.start.y - DragGhost.SLOP
-			if thrown or (pet_screen.call("dog_rect") as Rect2).has_point(point):
+			if gesture.release_velocity().y < THROW_SPEED and point.y < gesture.start.y - DragGhost.SLOP:
 				landed = true
 				_act(id)
 	if acted or landed: _drop_ghost()

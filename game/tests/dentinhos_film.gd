@@ -6,7 +6,8 @@ const SCENES := [
 	["week_fetch", "Missão nova, chegar à fase 3", 4.5],
 	["week_gate", "Juntar estrelas e abrir o portão", 4.0],
 	["week_reeds", "A lagoa também dá estrelas", 6.0],
-	["week_cart_special", "A encomenda surpresa do Feirante", 4.0],
+	["week_fish_well", "Pescar bem também é missão", 5.0],
+	["week_den", "Estrelas abrem a Toca", 5.0],
 	["growth", "Estrelas também fazem o Tiro crescer", 5.0],
 ]
 
@@ -80,7 +81,7 @@ func _scene(id: String, text: String, seconds: float) -> void:
 		var dish: String = load("res://scripts/state/dish_rules.gd").call("make_id", "petisco", ["ovo", "banana"], 1)
 		state.inventory.from_dict({dish: 1})
 		state.progress.stats["cart_delivery"] = 9
-		state.week.merchant = {"stars": 7, "asks": [{"kind": "ing", "key": "batata"}, {"kind": "group", "key": "doce"}],
+		state.week.merchant = {"hearts": 20, "asks": [{"kind": "ing", "key": "batata"}, {"kind": "group", "key": "doce"}],
 			"known": ["cenoura", "batata", "banana"], "closed": {"client": "nina", "items": ["ovo", "banana"], "open": [],
 			"misses": ["cenoura"], "tries": 1, "hints": ["ovo"]}}
 	state.dev_week_hour(9)

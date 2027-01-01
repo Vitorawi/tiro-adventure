@@ -410,11 +410,18 @@ func _video() -> void:
 		await _tap("BuyItem", 2.4)
 		await _tap("CloseButton", 1.0)
 	if wants("cart"):
+		for seed_value in range(1, 400):  # um dia em que sai a papinha
+			state.get("growth").taste_seed = seed_value
+			if state.call("cart_order_ids")[1] == "cart_papinha":
+				break
 		stock({"puppy_mash": 1, "carrot": 6}, 40)
 		cart()
 		await wait(1.9)
-		await _tap("Dish_puppy_mash", 0.9)
-		await _tap("DeliverOrder", 4.0)
+		var ids: Array = state.call("cart_order_ids")
+		await _tap("Order_" + str(ids[0]), 0.9)
+		await _tap("Order_" + str(ids[2]), 0.9)
+		await _tap("Order_cart_papinha", 0.9)
+		await _tap("DeliverOrder", 3.0)
 		await _tap("NotebookTab_buy", 1.2)
 		await _tap("Buy_cart_ball", 0.8)
 		await _tap("BuyItem", 2.3)

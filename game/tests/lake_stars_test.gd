@@ -1,5 +1,5 @@
 extends SceneTree
-## Estrelas da pesca no `GameState`: três desafios por peixe, cantos que abrem, baú uma vez, peixe raro, saves antigos e
+## Estrelas da pesca no `GameState`: pegou, pescou bem e gigante, cantos que abrem, baú uma vez, peixe raro, saves antigos e
 ## chave desligada. Relógio injetado e sem SaveManager.
 
 const LakePlay := preload("res://tests/helpers/lake_play.gd")
@@ -58,15 +58,15 @@ func _run() -> void:
 	var problems: Array = root.get_node("Database").call("fishing_problems")
 	check(problems.is_empty(), "1: dados " + str(problems))
 	_on(false)
-	var good := {"cm": 12.0, "quick": true, "knots_lost": 0, "calm": true, "bubbles": 2, "night": true}
-	for id: String in rules.call("data").fish:
-		good.cm = 999.0
-		check(rules.call("earned", id, good) == [true, true, true], "1: dá para acender as três em " + id)
-		check(rules.call("earned", id, {"cm": 1.0, "knots_lost": 2}) == [true, false, false], "1: pescaria simples é uma estrela em " + id)
+	for id: String in LakeFishing.catalog().fish:
+		if (rules.call("goals", id) as Array).is_empty():
+			continue
+		check(rules.call("earned", id, {"q": 0.9, "size": 1.0}) == [true, true, true], "1: dá para acender as três em " + id)
+		check(rules.call("earned", id, {"q": 0.2, "size": 0.3}) == [true, false, false], "1: pescaria simples é uma estrela em " + id)
 
 	# 2. Desligado: anota as estrelas, sem trancar peixe nem trazer raro.
 	_fresh()
-	var out := _fish("fish_lambari", {"caught": true, "perfect": false, "class": "small"})
+	var out := _fish("fish_lambari", {"caught": true, "perfect": false, "quality": 0.3})
 	check(out.error == "" and out.new_stars.has(0) and _stars("fish_lambari") == 1, "2: primeira estrela " + str(out))
 	check(out.visit == "" and state.call("lake_fish_open", "fish_piau"), "2: nada trancado")
 
@@ -81,7 +81,7 @@ func _run() -> void:
 		state.call("cancel_lake")
 	check(state.call("open_lake_place", "juncos").is_empty() and state.call("lake_place_error", "juncos") == "Faltam 4 estrelas", "3: canto fechado")
 	out = _fish("fish_lambari", {"caught": true, "perfect": true})
-	check(out.new_stars.has(0) and out.new_stars.has(1), "3: pegar e linha inteira " + str(out.new_stars))
+	check(out.new_stars.has(0) and out.new_stars.has(1), "3: pegar e pescar bem " + str(out.new_stars))
 	var had := _stars("fish_lambari")
 	out = _fish("fish_lambari", {"caught": true, "perfect": true})
 	check(not out.new_stars.has(0) and not out.new_stars.has(1), "3: estrela não repete")
@@ -103,7 +103,7 @@ func _run() -> void:
 	check(int(gift.coins) == 20 and int(state.get("coins")) == coins + 20 and gift.fish == ["fish_cara", "fish_mandi"], "4: baú " + str(gift))
 	check(state.call("open_lake_place", "juncos").is_empty() and state.call("lake_fish_open", "fish_mandi"), "4: uma vez só")
 	var map: Dictionary = state.call("lake_star_map")
-	check(map.places.size() == 7 and int(map.need) == 8 and int(map.total) == 54 and map.places[1].open and not map.places[2].open, "4: mapa")
+	check(map.places.size() == 7 and int(map.need) == 8 and int(map.total) == 90 and map.places[1].open and not map.places[2].open, "4: mapa")
 
 	# 5. O raro vem na terceira pescaria depois dos Juncos, é de um peixe conhecido e dá uma chance.
 	var visit := ""
@@ -125,8 +125,8 @@ func _run() -> void:
 	var run: Object = LakeFishing.new_run(plan)
 	run.settle(int(row.i), true, 0)
 	out = state.call("lake_finish", run.report(), run)
-	check(bool(out.shiny) and int(state.get("coins")) >= coins + 15, "5: pegou o raro " + str(out))
-	check(int(state.call("lake_star_map").places[0].fish.map(func(f: Dictionary) -> int: return f.shiny).max()) == 1 or visit in closed, "5: fica no mapa")
+	check(bool(out.shiny) and int(out.get("rare_stars", 0)) == 2, "5: pegou o raro " + str(out))
+	check(int(state.call("lake_star_map").places[0].fish.map(func(f: Dictionary) -> int: return int(bool(f.rare))).max()) == 1 or visit in closed, "5: fica no mapa")
 
 	# 6. Salvar e abrir; e um save antigo, só com recordes, já chega com as estrelas que provou.
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
@@ -135,21 +135,23 @@ func _run() -> void:
 	check(int(state.call("lake_star_total")) == total and state.call("lake_place_open", "juncos"), "6: volta igual")
 	for key: String in ["stars", "places", "shiny"]:
 		(saved.fishing as Dictionary).erase(key)
-	saved.fishing.records = {"fish_piau": {"best_cm": 30.0, "best_class": "large", "count": 2, "gigantes": 0, "perfects": 0, "first_at": 1.0}}
+	saved.fishing.records = {"fish_piau": {"best_cm": LakeGrowth.giant_cm("fish_piau") + 1.0, "best_class": "large", "count": 2, "gigantes": 0, "perfects": 0, "first_at": 1.0}}
 	state.call("from_dict", saved)
 	check(state.call("lake_fish_stars", "fish_piau") == [1, 0, 1] and state.call("lake_fish_open", "fish_piau"), "6: save antigo")
 
-	# 7. Coroa do Raso: 18 estrelas pagam uma vez.
+	# 7. Coroa do Raso: 18 estrelas e os seis raros pagam uma vez.
 	_fresh()
 	state.get("fishing").places.assign(["juncos", "toca"])
 	for id: String in ["fish_lambari", "fish_barrigudinho", "fish_tilapia", "fish_cara", "fish_mandi", "fish_piau"]:
 		state.get("fishing").stars[id] = [1, 1, 1]
+		state.get("fishing").shiny.get_or_add("caught", {})[id] = 1
 	state.get("fishing").stars["fish_lambari"] = [0, 1, 1]
 	out = _fish("fish_lambari", {"caught": true, "perfect": false, "class": "small"})
 	check(str(out.get("crown", "")) == "raso" and state.get("economy").granted.has("lake_crown:raso"), "7: mestre do Raso " + str(out))
-	check(state.get("progress").call("stat", "lake_stars") == 18, "7: contador das missões")
+	check(state.get("progress").call("stat", "lake_stars") == 30, "7: contador das missões")
 
 	# 8. As varas vêm das estrelas: 12 dão o molinete e as massas, uma vez; só a primeira parte do Meio abre.
+	state.get("fishing").shiny["caught"] = {}
 	check(state.call("lake_place_ready") == "meio" and not state.call("has_rod", "reel_rod"), "8: vara pronta")
 	gift = state.call("open_lake_place", "meio")
 	check(str(gift.rod) == "reel_rod" and state.call("has_rod", "reel_rod") and int(state.get("inventory").call("count", "bait_dough")) == 5, "8: molinete " + str(gift))

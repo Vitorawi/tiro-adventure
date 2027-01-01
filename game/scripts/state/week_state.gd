@@ -40,8 +40,6 @@ var last_trick_show_day: int = -1
 var play: Dictionary = {}
 ## Último dia civil em que cada pedido da carroça foi entregue.
 var cart_deliveries: Dictionary = {}
-## A banca do Feirante (`GameState.merchant_*`): corações, pedidos, encomenda fechada, pratos provados e gostos descobertos.
-var merchant: Dictionary = {}
 ## E12: contadores do desafio corrente e os pratos servidos no almoço de despedida.
 var story_challenge: Dictionary = {}
 var farewell: Dictionary = {}
@@ -52,12 +50,15 @@ var tutorial: Dictionary = {}
 ## F04b: patinhas extras do Ensopado Dourado (dia -> 1), último dia em que o peixe dourado mordeu e montinhos cavados
 ## com a missão secreta aberta sem achar a minhoca gorda (garantia no 4º).
 var bonus_paws: Dictionary = {}
+## Patinhas trocadas por estrelas: dia -> quantas estrelas custou. O total de estrelas nunca diminui.
+var star_paws: Dictionary = {}
 var golden_day: int = -1
 var worm_digs: int = 0
 
 
 func reset() -> void:
 	bonus_paws = {}
+	star_paws = {}
 	golden_day = -1
 	worm_digs = 0
 	routine.clear()
@@ -66,7 +67,6 @@ func reset() -> void:
 	farewell.clear()
 	play.clear()
 	cart_deliveries.clear()
-	merchant = {}
 	last_trick_show_day = -1
 	dishes = {}
 	recipe_book = {}
@@ -107,12 +107,12 @@ func to_dict() -> Dictionary:
 		"last_trick_show_day": last_trick_show_day,
 		"play": play.duplicate(true),
 		"cart_deliveries": cart_deliveries.duplicate(),
-		"merchant": merchant.duplicate(true),
 		"story_challenge": story_challenge.duplicate(),
 		"farewell": farewell.duplicate(),
 		"routine": routine.duplicate(true),
 		"tutorial": tutorial.duplicate(true),
 		"bonus_paws": bonus_paws.duplicate(),
+		"star_paws": star_paws.duplicate(),
 		"golden_day": golden_day,
 		"worm_digs": worm_digs,
 	}
@@ -133,6 +133,9 @@ func from_dict(data: Dictionary) -> void:
 	var bonus: Variant = data.get("bonus_paws", {})
 	if bonus is Dictionary:
 		bonus_paws = (bonus as Dictionary).duplicate()
+	var traded: Variant = data.get("star_paws", {})
+	if traded is Dictionary:
+		star_paws = (traded as Dictionary).duplicate()
 	var orchard: Variant = data.get("orchard_ready", {})
 	if orchard is Dictionary:
 		orchard_ready = (orchard as Dictionary).duplicate()
@@ -142,8 +145,6 @@ func from_dict(data: Dictionary) -> void:
 	var deliveries: Variant = data.get("cart_deliveries", {})
 	if deliveries is Dictionary:
 		cart_deliveries = deliveries.duplicate()
-	var bench: Variant = data.get("merchant", {})
-	merchant = bench.duplicate(true) if bench is Dictionary else {}
 	last_trick_show_day = int(data.get("last_trick_show_day", -1))
 	var play_data: Variant = data.get("play", {})
 	if play_data is Dictionary:

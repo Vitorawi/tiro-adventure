@@ -805,7 +805,7 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return _panel_target("farm")
 			if key in ["path_stage", "path_stars", "path_gate"]:
 				return {"world": "farm", "place": "week_yard"}
-			if key == "lake_stars" or key.begins_with("lake_place:"):
+			if key.begins_with("lake_"):
 				return {"world": "farm", "place": "fishing"}
 			if key == "play_stars":
 				return {"world": "farm", "place": "week_yard" if GameState.yard_open("ball") else "fishing"}
@@ -914,6 +914,9 @@ static func goal_needs_prep(id: String, goal: Dictionary) -> bool:
 			return not GameState.inventory.counts.keys().any(func(item: String) -> bool: return GameState.week_meal_in_group(item, key))
 		"week_delivered":
 			return GameState.inventory.count(key) == 0
+	if key == "cart_special":
+		return not GameState.cart_order_ids().any(func(order: String) -> bool:
+			return bool(Database.progression.cart_catalog.get(order, {}).get("special", false)) and GameState.order_error(order) == "")
 	return false
 
 

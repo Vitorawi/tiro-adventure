@@ -155,10 +155,18 @@ func _run() -> void:
 	_chapter_sixteen()
 	_add("dish_mingau_aveia+banana+leite_2", 1)
 	_add("dish_petisco_banana+leite_1", 2)
+	for day in 40:
+		if "cart_milk_porridge" in state.call("cart_order_ids"):
+			break
+		state.get("week").clock_offset += 86400.0
 	await _enter("farm")
 	load("res://scripts/ui/places.gd").call("open", "farm", "week_cart")
 	await create_timer(0.9).timeout
-	_check(main.find_child("Dish_dish_petisco_banana+leite_1", true, false) != null, "[i] o picolé está no balcão do Feirante")
+	var order := main.find_child("Order_cart_milk_porridge", true, false)
+	if order == null:
+		order = main.find_child("Order_cart_milk_treats", true, false)
+	if order == null:
+		_check(false, "[i] sem pedido de leite na carroça: " + str(state.call("cart_order_ids")))
 	await _plain("i_carroca_pedido_de_leite")
 
 	print("PRACA MILK SHOTS: ", "PASS" if failures == 0 else "FALHOU (%d)" % failures)

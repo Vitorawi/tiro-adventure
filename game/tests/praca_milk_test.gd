@@ -101,6 +101,9 @@ func _data() -> void:
 	check((db.call("dish_problems") as Array).is_empty(), "dishes.json coerente: %s" % [db.call("dish_problems")])
 	check((db.call("cooking_problems") as Array).is_empty(), "cooking.json coerente: %s" % [db.call("cooking_problems")])
 	check((db.call("invent_problems") as Array).is_empty(), "invent.json coerente: %s" % [db.call("invent_problems")])
+	var cart: Dictionary = db.get("progression").cart_catalog
+	for id in ["cart_milk_porridge", "cart_milk_treats", "cart_special_stew"]:
+		check(cart.has(id), "pedido " + id)
 	check(db.get("friends").friends.mel.wishes[0].likes == "dish:biscoito:aveia+leite", "Mel gosta do biscoitinho de leite")
 	check(db.get("friends").friends.bolota.wishes[0].likes == "dish:petisco:banana+leite", "Bolota gosta do picolé")
 
@@ -211,18 +214,30 @@ func _friends() -> void:
 	check(str(state.call("friend_like_item", "pipoca")) == "carrot_snack", "favorito comum continua sendo o item")
 
 
-## 5. O Feirante e o leite: aceita como ingrediente e adora.
+## 5. Pedidos da carroça com leite.
 func _cart() -> void:
 	_progress().claimed_quests["farm_milk"] = true
 	_inv().get("counts").clear()
-	state.get("week").merchant = {"stars": 0, "asks": [{"kind": "ing", "key": "leite"}, {"kind": "ing", "key": "peixe_grande"}]}
-	_inv().call("add", "dish_petisco_banana+leite_1", 1)
+	for id in ["cart_milk_porridge", "cart_milk_treats"]:
+		check(str(state.call("order_error", id)) != "", id + " sem prato não entrega")
+	_inv().call("add", "dish_mingau_aveia+banana+leite_2", 1)
+	check(bool(state.call("cart_order_view", "cart_milk_porridge").ready), "mingau com leite serve o mingau cremoso")
+	_inv().call("add", "dish_mingau_aveia+banana_1", 1)
+	var view: Dictionary = state.call("cart_order_view", "cart_milk_treats")
+	check(not bool(view.ready), "mingau não serve os petiscos cremosos")
+	_inv().call("add", "dish_petisco_banana+leite_1", 2)
+	check(bool(state.call("cart_order_view", "cart_milk_treats").ready), "dois petiscos com leite servem")
+	for day in 40:
+		if "cart_milk_treats" in state.call("cart_order_ids"):
+			break
+		_advance(86400.0)
+	check("cart_milk_treats" in state.call("cart_order_ids"), "o pedido de petiscos entra na carroça de algum dia")
 	var coins := int(state.get("coins"))
-	check(str(state.call("give_dish", "dish_petisco_banana+leite_1")) == "", "dá o picolé: " + str(state.call("give_dish_error", "dish_petisco_banana+leite_1")))
-	check(state.get("merchant_result").met == [0] and int(state.get("coins")) > coins, "o picolé atende algo com leite")
-	# Ensopado de peixe (receita fixa) conta como peixe grande.
-	_inv().call("add", "fish_stew", 1)
-	check(str(state.call("give_dish", "fish_stew")) == "" and not (state.get("merchant_result").met as Array).is_empty(), "o ensopado de peixe vale como peixe grande")
+	check(str(state.call("fulfill_order", "cart_milk_treats")) == "", "entrega os petiscos: " + str(state.call("order_error", "cart_milk_treats")))
+	check(int(state.get("coins")) - coins >= 90, "paga pelo menos 90: %d" % (int(state.get("coins")) - coins))
+	# Ensopado de peixe (receita fixa) conta como sopinha com peixe grande.
+	_inv().call("add", "fish_stew", 2)
+	check(bool(state.call("cart_order_view", "cart_special_stew").ready) or int(state.call("cart_order_view", "cart_special_stew").lines[0].have) >= 1, "o ensopado de peixe vale como sopinha de peixe grande")
 
 
 ## 6. Capítulo 16 de ponta a ponta com ações reais.

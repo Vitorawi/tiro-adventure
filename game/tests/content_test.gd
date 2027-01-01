@@ -354,7 +354,7 @@ func _run() -> void:
 		check(false, problem)
 	for problem: String in db.call("mission_problems"):
 		check(false, problem)
-	for problem: String in db.call("stage_problems") + db.call("merchant_problems"):
+	for problem: String in db.call("stage_problems"):
 		check(false, problem)
 	_validate_targets()
 	print("CONTENT TEST: ", "PASS" if failures == 0 else "FAIL")
@@ -404,7 +404,7 @@ func _praca_counter(key: String) -> bool:
 
 
 func _week_counter(key: String) -> bool:
-	if key in ["arrival_box", "path_stage", "path_stars", "path_gate", "lake_stars", "lake_place:juncos", "merchant_level", "play_catch", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "dish_ready", "cart_special", "cart_special_3stars", "dish_stars:2", "trick_show", "play_run", "play_air", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
+	if key in ["arrival_box", "path_stage", "path_stars", "path_gate", "lake_stars", "lake_place:juncos", "lake_place:toca", "lake_well", "lake_rare", "play_catch", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "dish_ready", "cart_special", "cart_special_3stars", "dish_stars:2", "trick_show", "play_run", "play_air", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
 		return true
 	if key.begins_with("plant:"): return db.get("crops").has(key.trim_prefix("plant:"))
 	if key.begins_with("buy:"): return db.get("progression").shop_items.has(key.trim_prefix("buy:"))

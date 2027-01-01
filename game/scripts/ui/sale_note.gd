@@ -50,7 +50,7 @@ func _init() -> void:
 	_box.name = "Rows"
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
-	pin(self, Vector2(WIDE / 2.0 - 8.0, -8), Color8(220, 70, 56))
+	OrderNote.pin(self, Vector2(WIDE / 2.0 - 8.0, -8), Color8(220, 70, 56))
 	pivot_offset = Vector2(WIDE / 2.0, 0)
 
 
@@ -269,19 +269,3 @@ class Row extends Control:
 		anim.run([get_instance_id(), "out"], 130, func(p: float) -> void:
 			position.x = x + 26.0 * p
 			modulate.a = from * (1.0 - p), HomeAnim.EASE_IN, 0.0, queue_free)
-
-
-## Cabeça do alfinete que prende a notinha.
-static func pin(host: Control, at: Vector2, color: Color) -> void:
-	var head := Panel.new()
-	head.name = "Pin"
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.position = at
-	head.size = Vector2(16, 16)
-	var style := SeedBox._pill(color, 8, Color(0.25, 0.08, 0.02, 0.55), 1)
-	style.shadow_color = Color(0.2, 0.08, 0.02, 0.35)
-	style.shadow_size = 2
-	style.shadow_offset = Vector2(1, 3)
-	head.add_theme_stylebox_override("panel", style)
-	host.add_child(head)
-	HomeUi.patch(head, Rect2(3.5, 3, 5, 4), Color(1, 1, 1, 0.75), 2)

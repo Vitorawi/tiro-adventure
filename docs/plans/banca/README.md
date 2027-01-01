@@ -30,7 +30,8 @@ vender, a patinha carimba a notinha e ela voa para a mão de quem comprou. Em Co
 cheio) ou "Ir" (falta material). Comprar: as moedas saem do contador para a mão de quem vende e o produto pula na sacola de papel. Dá para levar
 outro igual sem esperar. Kit (galinheiro, caminha) termina com a placa dourada e o Ir.
 
-**Carroça.** Desde 31/12/2026 é a banca do Feirante, com nível e encomenda surpresa: `docs/plans/feirante/README.md`.
+**Carroça.** Três bilhetes presos por alfinete (verde = já dá para entregar, dourado = especial). A cesta mostra os pratos do pedido; o que falta
+fazer aparece só como sombra. "Entregar" carimba a patinha no bilhete; se falta prato, o botão é "Cozinhar". A gorjeta do truque continua igual.
 
 O que uma missão pede vem primeiro na lista, com o rostinho de quem pediu.
 
@@ -41,7 +42,7 @@ O que uma missão pede vem primeiro na lista, com o rostinho de quem pediu.
 | A tela | `scripts/ui/market_stall.gd` (`MarketStall.make(where, aba, pacote)/current()/close_current()`; `where` = `farm`, `village` ou `cart`) |
 | Cartão | `scripts/ui/page_card.gd` (`PageCard.dress({...})`) |
 | Notinha da venda | `scripts/ui/sale_note.gd` (`SaleNote.fill(linhas, foco, altura)`; sinais `less/out/holding`; quem mexe na cesta é a banca, em `_remove`) |
-| Pedidos do Feirante | `scripts/ui/merchant_board.gd` (`MerchantBoard`) e `scripts/ui/dish_card.gd` |
+| Bilhete da carroça | `scripts/ui/order_note.gd` (`OrderNote extends PageCard`) |
 | Páginas de cartões | `scripts/ui/card_pager.gd` (`CardPager.fill(lista)`, `turn`, `show_id`; sinais `tapped/held/turned`). Reutilizável em outra tela |
 | Portas de entrada | `SellUi.build(mundo)` e `OrdersUi.build_cart()`; a `Sheet.open` reconhece a tela e abre em cheio |
 | Falas | `data/stage.json` |

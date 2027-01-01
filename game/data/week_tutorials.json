@@ -676,17 +676,18 @@
     {
       "id": "cart",
       "day": 3,
-      "title": "Pratos para o Feirante",
+      "title": "Carroça e encomendas",
       "format": "hand",
-      "text": "O Feirante prova qualquer prato que você cozinhou. Se tem o que ele pediu, ganha mais estrelas, e as estrelas sobem o seu nível.",
+      "text": "No portão, o Feirante pede pratos prontos. Cozinhe o que ele pede, toque em Entregar e ganhe mais com mais estrelas.",
       "steps": [
         {
-          "target": "Dish_cook",
-          "say": "Cozinhe um prato e traga aqui!"
+          "target": "Locked_DeliverOrder",
+          "say": "Cozinhe um pedido e traga aqui!"
         },
         {
           "target": "DeliverOrder",
-          "say": "Escolha um prato e dê para ele!"
+          "say": "Toque em Entregar.",
+          "mute": true
         },
         {
           "target": "NotebookTab_buy",

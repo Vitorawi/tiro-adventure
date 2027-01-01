@@ -12,6 +12,7 @@ const DAY := preload(DIR + "day.webp")
 const NIGHT := preload(DIR + "night.webp")
 const SHADER := preload("res://assets/shaders/day_night.gdshader")
 const BOWLS := {"done": "bowl_full", "stored": "bowl_stored"}
+const STAR := preload("res://assets/sprites/ui/missions/star.png")
 const SHEET := 262.0
 const BOWL := Vector2(90.0, 67.5)  # o recorte da tigela; a base dela fica a 95% da altura
 const PAW := 80.0
@@ -37,6 +38,7 @@ var _split := 0.5
 var _zoom := 0.0  # 1 = a varanda ocupa a página toda (na aula, antes da folha); 0 = só a parte de cima
 var _order: Array = []
 var _signature := ""
+var _trading := false  # a fila das patinhas virou o "trocar estrelas por uma patinha"
 var _entered := false
 var _clock := 0.0
 var _act := 0.0         # em que ponto do teatrinho da fome ele está
@@ -133,7 +135,7 @@ func refresh() -> void:
 	var info := GameState.meal_info()
 	var states: Array = _order.map(func(period: String) -> String: return MealUi.period_state(period))
 	var paws := goal()
-	var next := str([states, info.period, info.paw, MealUi.asking_period(), GameState.stored_meals(), _storable(), paws, size, _shown, _paw_on, _sheet_on, _hours_on, lesson])
+	var next := str([states, info.period, info.paw, MealUi.asking_period(), GameState.stored_meals(), _storable(), paws, GameState.star_paw_error(), GameState.stars_to_trade(), _trading, size, _shown, _paw_on, _sheet_on, _hours_on, lesson])
 	if next == _signature:
 		return
 	_signature = next
@@ -563,7 +565,12 @@ func _build_paws(rect: Rect2) -> void:
 	row.name = "GrowthLink"
 	row.position = rect.position
 	_sheet.add_child(row)
-	row.pressed.connect(func() -> void: GrowthUi.open("days"))
+	row.pressed.connect(func() -> void:
+		if _trading: _set_trading(false)
+		else: GrowthUi.open("days"))
+	if _trading:
+		_build_trade(row, rect.size)
+		return
 	var words := "Patinhas para virar %s" % paws.next if str(paws.next) != "" else "Patinhas para crescer"
 	var title := HomeUi.text(row, "", Rect2(12.0, 6.0, rect.size.x - 76.0, 22.0), 16, Palette.WOOD_INK, Palette.WOOD_INK, 0, "PawGoal")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -572,7 +579,15 @@ func _build_paws(rect: Rect2) -> void:
 	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var count := int(paws.need)
 	var side := minf(42.0, (rect.size.x - 24.0) / count - 4.0)
-	var step := (rect.size.x - 24.0 - side) / maxf(1.0, count - 1)
+	var room := rect.size.x - 24.0
+	if lesson == "" and GameState.star_paw_error() == "":
+		room -= 116.0
+		var trade := GrowthPage.go_button(row, Rect2(rect.size.x - 116.0, 33.0, 106.0, 40.0), "        Trocar", false, 17)
+		trade.name = "TradePaw"
+		GrowthPage.art(trade, STAR, Rect2(9.0, 9.0, 21.0, 21.0), "Star")
+		trade.pressed.connect(_set_trading.bind(true))
+	side = minf(side, room / count - 4.0)
+	var step := minf(side + 14.0, (room - side) / maxf(1.0, count - 1)) if room < rect.size.x - 24.0 else (room - side) / maxf(1.0, count - 1)
 	var line := Control.new()
 	line.name = "PawCard"
 	line.position = Vector2(12.0, 32.0)
@@ -583,6 +598,39 @@ func _build_paws(rect: Rect2) -> void:
 		var paw := GrowthPage.art(line, load(DIR + ("paw_gold.png" if won else "paw_empty.png")), Rect2(i * step, 0.0, side, side), "Paw_%d" % i)
 		paw.pivot_offset = paw.size / 2.0
 		paw.set_meta("won", won)
+
+
+func _set_trading(on: bool) -> void:
+	_trading = on
+	refresh()
+
+
+## Perdeu um dia? As estrelas pagam a patinha. Diz o que acontece antes de gastar: nada do que elas abriram se fecha.
+func _build_trade(row: Button, area: Vector2) -> void:
+	row.name = "TradeCard"
+	var price := GameState.star_paw_price()
+	GrowthPage.art(row, STAR, Rect2(12.0, 8.0, 32.0, 32.0), "Star")
+	HomeUi.text(row, str(price), Rect2(6.0, 40.0, 44.0, 24.0), 20, Palette.WOOD_INK, Palette.WOOD_INK, 0, "TradePrice")
+	HomeUi.text(row, "=", Rect2(48.0, 22.0, 18.0, 30.0), 24, Palette.WOOD_INK, Palette.WOOD_INK, 0, "TradeEqual")
+	GrowthPage.art(row, load(DIR + "paw_gold.png"), Rect2(68.0, 16.0, 46.0, 46.0), "TradeArt")
+	var words := area.x - 124.0 - 104.0
+	var line := HomeUi.text(row, "", Rect2(122.0, 4.0, words, area.y - 12.0), 15, Palette.WOOD_INK, Palette.WOOD_INK, 0, "TradeText")
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	HomeText.fit(line, "Você tem %d para trocar" % GameState.stars_to_trade(), words, [16, 15, 14, 13] as Array[int], 3)
+	var go := GrowthPage.go_button(row, Rect2(area.x - 100.0, 18.0, 90.0, 42.0), "Trocar", true, 19)
+	go.name = "ConfirmTrade"
+	go.pressed.connect(func() -> void:
+		var error := GameState.buy_star_paw()
+		_set_trading(false)
+		if error != "":
+			Events.toast_requested.emit(error)
+			return
+		Haptics.success()
+		var paws := goal()
+		var paw := _sheet.find_child("Paw_%d" % (int(paws.get("have", 1)) - 1), true, false) as Control
+		if paw != null:
+			_anim.run(&"traded", 520, func(p: float) -> void:
+				if is_instance_valid(paw): paw.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.45, 0.75, 1.0], [0.3, 1.5, 0.92, 1.0], p))))
 
 
 # --- Entrada e aula --------------------------------------------------------------------------------------------

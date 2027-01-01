@@ -3,7 +3,6 @@ extends RefCounted
 const LakePlay := preload("res://tests/helpers/lake_play.gd")
 ## Percurso usado pelo teste da semana e como abertura da campanha. Só o tempo é injetado.
 
-const MerchantPlayer := preload("res://tests/helpers/merchant_player.gd")
 const TrickRound := preload("res://tests/helpers/trick_round.gd")
 
 var state: Node
@@ -157,41 +156,47 @@ func banana(para: String) -> void:
 	ok(error, "Colher banana para " + para)
 
 
-## Cozinha o prato do plano (`MerchantPlayer.plans`): junta o que falta e usa a receita pronta ou o Inventar.
-func cook_plan(plan: Dictionary) -> String:
-	for item: String in plan.needs:
-		var qty := int(plan.needs[item])
-		match item:
-			"egg": eggs(qty)
-			"banana", "apple":
-				while state.inventory.count(item) < qty:
-					fruit(item)
-			"fish_tilapia": state.inventory.add(item, qty)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
-	return recipe(str(plan.recipe)) if plan.has("recipe") else dish(str(plan.type), plan.needs)
+## Cozinha UM prato que atende a linha `{type?, with?}` de um pedido da carroça (o robô usa receitas e pratos que já faz).
+func cart_dish(line: Dictionary) -> String:
+	var type := str(line.get("type", ""))
+	var key := str(line.get("with", ""))
+	if key == "peixe":
+		state.inventory.add("fish_tilapia", 1)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
+		return recipe("fish_mash")
+	if type == "mingau":
+		banana("o mingau")
+		return recipe("banana_mash")
+	if type == "biscoito":
+		return recipe("week_oat_biscuit")
+	if type == "petisco":
+		banana("o petisco")
+		return dish("petisco", {"banana": 1})
+	if type == "sopinha" and key == "ovo":
+		eggs(1)
+		return dish("sopinha", {"carrot": 1, "potato": 1, "egg": 1})
+	if type == "sopinha":
+		return recipe("vegetable_soup")
+	if key == "ovo" or (type == "papinha" and key == "ovo"):
+		eggs(1)
+		return recipe("egg_mash")
+	if type == "papinha" and key == "abobora":
+		return dish("papinha", {"pumpkin": 1, "potato": 1})
+	return recipe("puppy_mash")
 
 
-## Uma fruta do pomar; se ainda não rebrotou, espera.
-func fruit(item: String) -> void:
-	make_space({item: 1})
-	action("pomar")
-	var error: String = state.harvest_orchard(item)
-	if error != "":
-		wait_for_work(1500.0)
-		action("pomar")
-		error = state.harvest_orchard(item)
-	ok(error, "Colher " + item)
-
-
-## Cozinha e dá pratos ao Feirante: `special` = acerta a encomenda fechada; senão, um pedido simples por prato.
+## Cozinha e entrega os pedidos da carroça de hoje: `special` = só o especial; `limit` = quantos entregar.
 func cart(special: bool, limit: int = 1) -> void:
-	for i in limit:
-		var options: Array[Dictionary] = MerchantPlayer.plans(state, special)
-		if options.is_empty():
-			verify.call(false, "Existe prato para o Feirante")
-			return
-		var item := cook_plan(options[0])
+	var delivered := 0
+	for id: String in state.cart_order_ids():
+		var def: Dictionary = db.progression.cart_catalog[id]
+		if bool(def.special) != special or delivered >= limit:
+			continue
+		for line: Dictionary in def.dishes:
+			for i in int(line.get("count", 1)):
+				cart_dish(line)
 		action("carroça")
-		ok(state.give_dish(item), "Dar ao Feirante " + item)
+		ok(state.fulfill_order(id), "Encomenda " + id)
+		delivered += 1
 
 
 func serve(item: String) -> void:
@@ -439,8 +444,8 @@ func first_cart() -> void:
 	recipe("vegetable_soup")
 	verify.call(state.goal_value(asked) >= 1, "A sopinha pronta cumpre o primeiro objetivo da encomenda")
 	action("carroça")
-	ok(state.give_dish("vegetable_soup"), "Primeira encomenda do Feirante")
-	verify.call(state.progress.stat("cart_delivery") >= 1 and state.goal_value(asked) >= 1, "Entregue, o prato pedido segue feito")
+	ok(state.fulfill_order("cart_soup"), "Primeira encomenda do Feirante")
+	verify.call(state.progress.stat("cart_delivery") == 1 and state.goal_value(asked) >= 1, "Entregue, o prato pedido segue feito")
 	claim("week_cart_order")
 
 
@@ -488,6 +493,7 @@ func lake(day: int) -> void:
 	verify.call(state.progress.stat("fish") == 2, "Duas pescarias reais")
 	claim("week_fish")
 	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
+	claim("week_fish_well")
 	claim("week_reeds")
 	# A papinha de peixe do fogão pede tilápia; a pescaria do teste sorteia qualquer peixe.
 	state.inventory.add("fish_tilapia", 1)
@@ -535,6 +541,8 @@ func day_five() -> void:
 	cart(true)
 	verify.call(state.progress.stat("cart_special") >= 1, "Uma encomenda especial da carroça")
 	claim("week_cart_special")
+	state.call("_dev_lake", "lake_place:toca", 1)
+	claim("week_den")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")

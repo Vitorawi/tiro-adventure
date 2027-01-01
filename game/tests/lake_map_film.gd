@@ -84,16 +84,15 @@ func _until(phase: String, seconds: float) -> void:
 			thaw.thaw(game.get("scene"))
 
 
-func _settle_now(id: String) -> void:
+func _settle_now(id: String, caught := true, quality := 0.9) -> void:
 	var run: Object = game.get("run")
 	var target := -1
 	for i: int in run.plan.front.raso + run.plan.front.meio + run.plan.front.fundo:
 		if str(run.plan.fish[i].id) == id and (target < 0 or bool(run.plan.fish[i].get("shiny", false))):
 			target = i
-	run.plan.fish[target].cm = LakeStars.goals(id)[2][1] + 1.5
 	state.call("lake_hook", target)
 	run.perfect_hook = true
-	run.settle(target, true, 0)
+	run.settle(target, caught, 0, quality)
 	game.get("scene").mode = "lake"
 	game.set("phase", "over")
 	game.set("outcome", state.call("lake_finish", run.report(), run))
@@ -134,17 +133,10 @@ func _run() -> void:
 	game = maker.get("current")
 	map = game.get("map")
 	await _wait(1.6)
-	# 1. A vara trancada diz quantas estrelas faltam; a linha desce com o dedo e quem está perto acende.
-	await _tap("rod:reel_rod")
-	await _wait(2.2)
-	await _tap("rod:bamboo_rod")
-	await _wait(1.3)
-	await _drag(-130.0, 1.2)
-	await _wait(0.8)
-	await _drag(150.0, 1.0)
-	await _wait(0.7)
-	# 2. Pescar ali, de verdade, com o robô.
-	await _tap("cast")
+	# 1. O cartão do peixe e a briga de verdade, com o robô.
+	await _tap("fish:fish_lambari")
+	await _wait(2.0)
+	await _tap("go")
 	await _wait(0.4)
 	var hand := Touch.new()
 	hand.scene = game.get("scene")
@@ -156,36 +148,46 @@ func _run() -> void:
 	thaw = player
 	await _until("card", 70.0)
 	game.set("robot", Callable())
-	await _wait(3.4)
-	_click("ResultMap")
-	thaw = null
-	await _wait(4.0)
-	# 3. Com 12 estrelas vem a vara de molinete: a linha chega ao Meio.
-	state.get("fishing").places.assign(["juncos", "toca"])
-	for id: String in ["fish_lambari", "fish_barrigudinho", "fish_tilapia"]:
-		state.get("fishing").stars[id] = [1, 1, 1]
-	state.get("fishing").stars["fish_cara"] = [0, 1, 1]
-	map.call("enter", {})
-	await _wait(0.2)
-	await _tap("fish:fish_cara")
-	await _wait(1.7)
-	await _tap("go")
-	await _wait(0.6)
-	_settle_now("fish_cara")
-	await _wait(3.4)
-	_click("ResultMap")
-	await _wait(9.5)
-	await _drag(-110.0, 1.0)
-	await _wait(0.6)
-	await _tap("cast")
-	await _wait(2.4)
-	_settle_now(str(game.get("target")))
 	await _wait(3.6)
 	_click("ResultMap")
-	await _wait(3.4)
-	# 4. Trocar de vara é trocar de água.
-	await _tap("rod:bamboo_rod")
-	await _wait(1.8)
-	await _tap("rod:reel_rod")
-	await _wait(2.4)
+	await _wait(3.5)
+	# 2. Já pescou bem: agora o gigante está valendo.
+	await _tap("fish:fish_lambari")
+	await _wait(1.6)
+	await _tap("go")
+	await _wait(0.4)
+	game.set("robot", func(run: Object) -> void:
+		player.think(run))
+	await _until("card", 70.0)
+	game.set("robot", Callable())
+	thaw = null
+	await _wait(3.6)
+	_click("ResultMap")
+	await _wait(4.0)
+	# 3. O raro: duas estrelas.
+	state.get("fishing").places.assign(["juncos", "toca"])
+	state.get("fishing").shiny["visit"] = "fish_lambari"
+	map.call("enter", {})
+	await _wait(1.6)
+	await _tap("fish:fish_lambari")
+	await _wait(2.2)
+	await _tap("go")
+	await _wait(0.8)
+	_settle_now("fish_lambari")
+	await _wait(4.4)
+	_click("ResultMap")
+	await _wait(4.5)
+	# 4. Um escapou, e o almanaque pelo cartão.
+	await _tap("fish:fish_lambari")
+	await _wait(1.0)
+	await _tap("go")
+	await _wait(0.8)
+	_settle_now("fish_lambari", false, 0.4)
+	await _wait(3.0)
+	_click("ResultMap")
+	await _wait(2.5)
+	await _tap("fish:fish_lambari")
+	await _wait(1.0)
+	await _tap("more")
+	await _wait(3.0)
 	quit()

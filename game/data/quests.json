@@ -670,17 +670,46 @@
     },
     "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
   },
+  "bloblo_rare": {
+    "npc": "bloblo",
+    "name": "Brilho na água",
+    "dialogue": "Às vezes passa um peixe de outra cor na lagoa. É raro e vale mais 2 estrelas. Pegue um!",
+    "bye": "Que coisa mais linda!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "lake_rare",
+        "target": 1,
+        "label": "Pegar um peixe raro"
+      }
+    ],
+    "rewards": {
+      "coins": 30
+    },
+    "kind": "line",
+    "line": "lake",
+    "order": 35,
+    "requirements": {
+      "quests": [
+        "week_den"
+      ]
+    },
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    }
+  },
   "bloblo_big_tilapia": {
     "npc": "bloblo",
-    "name": "Tilápia das grandes",
-    "dialogue": "Quero ver uma tilápia das grandes! Chame a maior e capriche.",
+    "name": "A tilápia gigante",
+    "dialogue": "Quem pesca bem a tilápia atrai a maior de todas. Quero ver a gigante!",
     "bye": "Que peixão!",
     "goals": [
       {
         "type": "stat",
-        "key": "fish_size:large:fish_tilapia",
+        "key": "fish_size:giant:fish_tilapia",
         "target": 1,
-        "label": "Pegar uma tilápia Grande"
+        "label": "Pegar a tilápia gigante"
       }
     ],
     "rewards": {
@@ -690,7 +719,7 @@
       }
     },
     "kind": "line",
-    "line": "bloblo",
+    "line": "lake",
     "order": 28,
     "requirements": {
       "quests": [
@@ -760,7 +789,7 @@
   "bloblo_special": {
     "npc": "bloblo",
     "name": "Orgulho da vovó",
-    "dialogue": "Acerte uma encomenda surpresa em poucos pratos e me deixa orgulhosa!",
+    "dialogue": "O Feirante trouxe um pedido especial! Se entregar com três estrelas, a vovó fica toda orgulhosa.",
     "bye": "Que orgulho, meu bem!",
     "goals": [
       {
@@ -768,7 +797,7 @@
         "key": "cart_special_3stars",
         "target": 1,
         "fresh": true,
-        "label": "Acertar em poucos pratos"
+        "label": "Pedido de 3 estrelas"
       }
     ],
     "rewards": {
@@ -3163,7 +3192,7 @@
         "type": "stat",
         "key": "wish",
         "target": 1,
-        "label": "Dar o que o Tiro pede"
+        "label": "Atender a um desejo"
       }
     ],
     "rewards": {},
@@ -3535,6 +3564,28 @@
       "place": "fishing"
     }
   },
+  "week_fish_well": {
+    "npc": "bloblo",
+    "name": "No capricho",
+    "dialogue": "Agora pesque com calma: quem pesca bem vê o peixe crescer na linha e ganha a 2ª estrela!",
+    "bye": "Isso é pescar bem!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "lake_well",
+        "target": 1,
+        "label": "Pescar bem um peixe"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 6,
+    "order": 22,
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    }
+  },
   "week_reeds": {
     "npc": "bloblo",
     "name": "Atrás dos juncos",
@@ -3758,21 +3809,16 @@
   },
   "week_cart_special": {
     "npc": "merchant",
-    "name": "Encomenda surpresa",
-    "dialogue": "Tenho uma encomenda surpresa! Me traz pratos que a gente descobre o que é.",
+    "name": "Encomenda especial",
+    "dialogue": "Hoje tenho um pedido especial: é maior e paga muito melhor. Veja o que ele pede, cozinhe e me traga!",
     "bye": "Capricho! Volte sempre.",
     "goals": [
       {
         "type": "stat",
         "key": "cart_special",
         "target": 1,
-        "label": "Acertar a encomenda"
-      },
-      {
-        "type": "stat",
-        "key": "merchant_level",
-        "target": 2,
-        "label": "Chegar ao nível 2"
+        "label": "Levar o pedido especial",
+        "prep": "Fazer o pedido especial"
       }
     ],
     "rewards": {},
@@ -3781,9 +3827,37 @@
     "order": 10,
     "go": {
       "world": "farm",
-      "place": "week_cart"
+      "place": "order:special"
     },
     "npc_world": "farm"
+  },
+  "week_den": {
+    "npc": "bloblo",
+    "name": "A Toca",
+    "dialogue": "No fundinho do Raso tem uma toca com um peixe esperto. Ela abre com 8 estrelas!",
+    "bye": "Você já conhece a lagoa!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "lake_stars",
+        "target": 8,
+        "label": "Ganhar 8 estrelas"
+      },
+      {
+        "type": "stat",
+        "key": "lake_place:toca",
+        "target": 1,
+        "label": "Abrir a Toca"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 9,
+    "order": 15,
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    }
   },
   "week_bath": {
     "npc": "lais",

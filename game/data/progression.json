@@ -34,7 +34,8 @@
       "path_stars": "estrelas do quintal",
       "play_stars": "estrelas",
       "lake_stars": "estrelas da lagoa",
-      "merchant_level": "nível com o Feirante",
+      "lake_well": "peixes bem pescados",
+      "lake_rare": "peixes raros",
       "path_gate": "portão do quintal",
       "sold:village": "produtos vendidos ao Feirante",
       "sold:farm": "produtos vendidos no Sítio",
@@ -3472,7 +3473,7 @@
       "requirements": {
         "story_day": 11
       },
-      "description": "Um mordedor para o Tiro!",
+      "description": "Um mordedor para dar ao Tiro pelo painel Para crescer.",
       "destination": {
         "growth": true
       },

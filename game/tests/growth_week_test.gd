@@ -198,7 +198,7 @@ func _second_phase() -> void:
 	play_times(8)
 	check(not row("stars").done, "brincar de bolinha não vale estrela")
 	state.call("_dev_path", "play_stars", 25)
-	check(row("stars").done, "25 estrelas do quintal")
+	check(row("stars").done, "25 estrelas somando quintal e lagoa")
 	state.get("progress").stats["trick:sit"] = 8
 	state.get("progress").stats["trick_learned"] = 3
 	check(not bool(state.call("growth_info").ready), "falta o mordedor")

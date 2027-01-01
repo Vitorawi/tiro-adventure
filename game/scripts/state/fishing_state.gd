@@ -105,7 +105,7 @@ func from_dict(data: Dictionary) -> void:
 	for id: String in loaded:
 		var entry: Dictionary = loaded[id]
 		records[id] = {
-			"best_cm": float(entry.get("best_cm", 0.0)), "best_class": str(entry.get("best_class", "")),
+			"best_cm": float(entry.get("best_cm", 0.0)), "best_q": float(entry.get("best_q", 0.0)), "best_class": str(entry.get("best_class", "")),
 			"count": maxi(0, int(entry.get("count", 0))), "gigantes": maxi(0, int(entry.get("gigantes", 0))),
 			"perfects": maxi(0, int(entry.get("perfects", 0))), "first_at": float(entry.get("first_at", 0.0)),
 		}

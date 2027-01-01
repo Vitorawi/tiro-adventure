@@ -247,55 +247,132 @@ func recipe(id: String, stars: int = 1, together: bool = false) -> String:
 	return super.recipe(id, stars, together)
 
 
-func cook_plan(plan: Dictionary) -> String:
-	var item := super.cook_plan(plan)
+func cart_dish(line: Dictionary) -> String:
+	var item := super.cart_dish(line)
 	if item != "":
 		held[item] = int(held.get(item, 0)) + 1
 	return item
 
 
-## O que a história exige (um pedido simples no capítulo 4, a encomenda fechada no 9), com as estrelas do perfil.
+## Pedido que a história exige (comum no capítulo 4, especial no 9): cozinha e entrega; se o dia da carroça virar no
+## meio do preparo (ovos levam 30 minutos), recomeça com os pedidos do dia novo, aproveitando os pratos reservados.
 func cart(special: bool, limit: int = 1) -> void:
 	cart_mode = true
-	super.cart(special, limit)
+	var delivered := 0
+	for attempt in 4:
+		var key: int = state.cart_day()
+		var again := false
+		var ids: Array[String] = state.cart_order_ids()
+		ids.sort_custom(func(x: String, y: String) -> bool: return order_effort(x) < order_effort(y))  # o mais fácil primeiro
+		for id: String in ids:
+			var def: Dictionary = db.progression.cart_catalog[id]
+			if not def.has("dishes"):
+				continue
+			if bool(def.special) != special or delivered >= limit or state.cart_order_delivered(id):
+				continue
+			for line: Dictionary in def.dishes:
+				for i in int(line.get("count", 1)):
+					cart_dish(line)
+			if state.cart_day() != key:
+				again = true
+				break
+			action("carroça")
+			ok(state.fulfill_order(id), "Encomenda " + id)
+			cart_done += 1
+			delivered += 1
+		if not again:
+			break
 	cart_mode = false
-	cart_done += limit
 	held.clear()
 
 
-## A cada visita, até dois pratos para o Feirante com o que já está na mochila: a encomenda fechada antes, depois os pedidos.
-func daily_cart() -> void:
-	if state.shop_error("week_cart") != "" or in_service or done_chapter < 3:
+## Entrega os pedidos da carroça de HOJE que o robô consegue cozinhar na hora. `story` = o pedido que a história exige
+## (comum no capítulo 4, especial no 9) e falha de verdade se não sair; os demais são opcionais e só valem se o dia da
+## carroça não virou no meio do preparo (pratos de 30 minutos de ovos mandam o robô para casa).
+func daily_cart(story_special: bool = false) -> void:
+	if state.shop_error("week_cart") != "" or in_service:
 		return
-	for i in 2:
-		var plan := {}
-		for closed: bool in [true, false]:
-			for option: Dictionary in MerchantPlayer.plans(state, closed):
-				if in_stock(option.needs):
-					plan = option
-					break
-			if not plan.is_empty():
-				break
-		if plan.is_empty():
-			return
+	var key: int = state.cart_day()
+	var ids: Array[String] = state.cart_order_ids()
+	for id: String in ids:
+		if state.cart_day() != key or state.cart_order_delivered(id):
+			continue
+		var def: Dictionary = db.progression.cart_catalog[id]
+		if not def.has("dishes"):
+			continue  # pedido de madeira (Praça e mata): quem entrega é o robô da Praça
+		if int(def.get("requirements", {}).get("story_day", 0)) > done_chapter or done_chapter < 3:
+			continue
+		if not in_stock(def):
+			continue
 		cart_mode = true
-		var item := cook_plan(plan)
+		for line: Dictionary in def.dishes:
+			for i in int(line.get("count", 1)):
+				if state.cart_day() != key:
+					break
+				cart_dish(line)
 		cart_mode = false
+		if state.cart_day() != key:
+			held.clear()
+			return
 		action("carroça")
-		var error: String = state.give_dish(item)
+		var error: String = state.fulfill_order(id)
 		if error != "":
-			errors.append("Feirante " + item + " · " + error)
+			errors.append("Encomenda " + id + " · " + error)
 		else:
 			cart_done += 1
 		held.clear()
 
 
-## O prato só sai se tudo já está na mochila (o robô não espera plantação, pescaria nem ovos só por isso).
-func in_stock(needs: Dictionary) -> bool:
-	for item: String in needs:
-		if relaxed and state.usable_plot_indices().size() > 0 and MerchantPlayer.EFFORT.get(item, 90.0) <= 1.5:
-			continue  # esperando as patinhas o robô está livre: planta o que faltar
-		if state.inventory.count(item) - int(held.get(item, 0)) < int(needs[item]):
+## Ingredientes de um prato do pedido (a receita que o robô sabe fazer para a linha); {} = o robô não faz sem pescar.
+func line_needs(line: Dictionary) -> Dictionary:
+	var type := str(line.get("type", ""))
+	var key := str(line.get("with", ""))
+	if key == "peixe":
+		return {"fish_tilapia": 1, "potato": 1}
+	if type == "mingau":
+		return {"oat": 1, "banana": 1}
+	if type == "biscoito":
+		return {"oat": 1, "carrot": 1}
+	if type == "petisco":
+		return {"banana": 1}
+	if type == "sopinha" and key == "ovo":
+		return {"carrot": 1, "potato": 1, "egg": 1}
+	if type == "sopinha":
+		return {"carrot": 2, "potato": 1}
+	if key == "ovo":
+		return {"egg": 1, "potato": 1}
+	if type == "papinha" and key == "abobora":
+		return {"pumpkin": 1, "potato": 1}
+	return {"carrot": 1, "potato": 1}
+
+
+## Esforço de um pedido para quem escolhe o mais fácil: ovos e peixe esperam (30 min e pescaria), banana depende do pomar.
+func order_effort(id: String) -> float:
+	var total := 0.0
+	for line: Dictionary in db.progression.cart_catalog[id].get("dishes", []):
+		var weight := 1.0
+		var per := line_needs(line)
+		if per.has("egg") or per.has("fish_tilapia"):
+			weight = 4.0
+		elif per.has("banana"):
+			weight = 2.0
+		total += weight * float(line.get("count", 1))
+	return total
+
+
+## O pedido só sai se tudo já está na mochila (o robô não espera plantação, pescaria nem ovos só por um pedido opcional).
+func in_stock(def: Dictionary) -> bool:
+	var need := {}
+	for line: Dictionary in def.dishes:
+		var count := int(line.get("count", 1))
+		var batches := ceili(float(count) / 3.0) if str(line.get("type", "")) == "biscoito" else count
+		var per := line_needs(line)
+		for item: String in per:
+			need[item] = int(need.get(item, 0)) + int(per[item]) * batches
+	for item: String in need:
+		if relaxed and item != "fish_tilapia":
+			continue  # esperando as patinhas o robô está livre: planta e cozinha o que faltar (peixe só se já pescou)
+		if state.inventory.count(item) - int(held.get(item, 0)) < int(need[item]):
 			return false
 	return true
 
@@ -584,6 +661,7 @@ func chapter_six() -> void:
 	catch_fish()
 	claim("week_fish")
 	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
+	claim("week_fish_well")
 	claim("week_reeds")
 	state.inventory.add("fish_tilapia", 1)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
 	serve(recipe("fish_mash"))
@@ -611,8 +689,10 @@ func chapter_eight() -> void:
 
 
 func chapter_nine() -> void:
-	cart(true)  # a encomenda fechada
+	cart(true)  # o especial escolhido é o mais fácil do dia (os pedidos de ovos esperam 30 minutos)
 	claim("week_cart_special")
+	state.call("_dev_lake", "lake_place:toca", 1)
+	claim("week_den")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")

@@ -7,7 +7,7 @@ extends RefCounted
 ## certo, como o `CookPanel.open` entende), type, ingredient, novel (inventar um prato), done ("give" = dar ao Tiro,
 ## "take" = levar para alguém, "" = cozinhar já basta), go (destino do botão do bilhete pronto)}.
 ## `food` diz que comida serve: {items} · {dish: chave} · {type, with} · {group} (prato-chave) · {fresh, pool} (ainda não
-## comido na fase) · {ask} (pedido do Feirante) · {closed, open, misses, size} (encomenda fechada: pode ser este) · {taste} · {novel} (só inventando) · {} (qualquer prato).
+## comido na fase) · {taste} · {novel} (só inventando) · {} (qualquer prato).
 
 const GIVE := {"feed": true, "screen": "pet"}
 ## Quantos bilhetes de cada fonte cabem no varal sem virar bagunça.
@@ -85,10 +85,6 @@ static func serves(order: Dictionary, item: String, with_stars: bool = false) ->
 		return DishRules.is_meal(str(dish.type)) and not GameState.growth.phase_dishes.has(str(dish.key)) and (pool.is_empty() or str(dish.type) in pool)
 	if food.has("taste"):
 		return GameState._novel_food_matches(item, str(food.taste))
-	if food.has("ask"):
-		return MerchantRules.fits(food.ask, str(dish.type), dish.ingredients)
-	if food.has("closed"):
-		return _may_solve(food, dish.ingredients)
 	if food.has("type") or food.has("with"):
 		return GameState.cart_line_stars({"type": food.get("type", ""), "with": food.get("with", "")}, item) > 0
 	return true
@@ -215,53 +211,24 @@ static func _wish() -> Array[Dictionary]:
 	return result
 
 
-## O Feirante no varal: os dois pedidos simples e a encomenda fechada. Nela o bilhete mostra só o que já se descobriu, e um
-## prato "serve" quando ainda pode ser o certo: tem tudo o que já abriu e nada do que o cliente não quer.
+## Uma linha do pedido da carroça = um bilhete ("Sopinha com peixe"); a entrega é lá, com tudo junto.
 static func _cart() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if GameState.shop_error("week_cart") != "" or GameState.merchant_intro_due():
-		return result
-	var go := {"world": "farm", "place": "week_cart"}
-	var first := GameState.progress.stat("cart_delivery") <= 0
-	var asks: Array = GameState.merchant_asks()
-	for i in asks.size():
-		var ask: Dictionary = asks[i]
-		var text := MerchantRules.ask_text(ask)
-		var type := str(ask.key) if str(ask.kind) == "type" else ""
-		var order := _order("cart:%d" % i, "merchant", text.left(1).to_upper() + text.substr(1), 1, 0, {"ask": ask},
-			{"type": type, "ingredient": str(ask.key) if str(ask.kind) == "ing" else "", "done": "take", "go": go})
-		order.have = mini(1, owned(order))
-		if first and i == 0 and int(order.have) < 1:
-			continue  # o passo da história já pede este mesmo prato
-		result.append(order)
-	var closed := GameState.merchant_closed()
-	if not closed.is_empty():
-		var open: Array[String] = []
-		var words := PackedStringArray()
-		for lid: Dictionary in closed.lids:
-			if bool(lid.open):
-				open.append(str(lid.id))
-				words.append(str(DishRules.ingredient(str(lid.id)).get("name", lid.id)))
-		var who := str(closed.client)
-		var text := "Surpresa " + ("da vovó" if who == "bloblo" else "da " + str(Database.npcs[who].name))
-		if not words.is_empty():
-			text = " + ".join(words) + (" + ?" if words.size() < int(closed.size) else "")
-		var order := _order("cart:closed", who, text, 1, 0, {"closed": true, "open": open, "misses": closed.misses, "size": int(closed.size)},
-			{"ingredient": open[0] if not open.is_empty() else "", "done": "take", "go": go, "picture": MarketStall.art("lid.png")})
-		order.have = mini(1, owned(order))
-		result.append(order)
+	for id: String in GameState.cart_order_ids():
+		if GameState.cart_is_wood(id) or GameState.cart_order_delivered(id):
+			continue
+		var lines: Array = GameState.cart_order_view(id).get("lines", [])
+		for i in lines.size():
+			var line: Dictionary = lines[i]
+			var food := {}
+			if str(line.type) != "": food["type"] = str(line.type)
+			if str(line.with) != "": food["with"] = str(line.with)
+			var text := str(DishRules.type_def(str(line.type)).get("name", "Prato"))
+			if str(line.with) != "":
+				text += " com " + str(line.with_name).to_lower()
+			result.append(_order("cart:%s:%d" % [id, i], "merchant", text, int(line.count), int(line.have), food,
+				{"type": str(line.type), "ingredient": str(line.with), "done": "take", "go": {"world": "farm", "place": "week_cart"}}))
 	return result
-
-
-static func _may_solve(food: Dictionary, ingredients: Array) -> bool:
-	var used := DishRules.distinct(ingredients)
-	if used.size() < int(food.size):
-		return false
-	for id: String in food.open:
-		if not used.any(func(mine: String) -> bool: return DishRules.matches_key(mine, id)):
-			return false
-	# Sobrar um ingrediente recusado não estraga (o cliente só precisa achar o que quer), mas os que faltam têm de ser novos.
-	return used.filter(func(mine: String) -> bool: return mine not in (food.misses as Array)).size() >= int(food.size)
 
 
 ## O que falta para o Tiro crescer e passa pelo fogão: comidas pelo nome e pratos-chave antes de "8 pratos diferentes".

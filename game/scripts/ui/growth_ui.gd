@@ -328,7 +328,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 					view.hint = "Cada caminho novo conta"
 				"well_fed_day":
 					view.action = "Ver"
-					view.hint = "De dia e de noite"
+					view.hint = "De dia e de noite" if GameState.star_paw_error() != "" else "Dá para trocar %d estrelas" % GameState.star_paw_price()
 				"play":
 					view.action = "Brincar"
 					view.hint = "Cuidar → Brincar"

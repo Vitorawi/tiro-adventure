@@ -5,10 +5,13 @@ import json
 from pathlib import Path
 from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]; UI = ROOT / "game/assets/sprites/ui"; LAKE = UI / "lake"; META = ROOT / "game/data/lake_art.json"
-TURN = {"lambari": 95, "tilapia": 150, "barrigudinho": 120, "cara": 135, "mandi": 150, "piau": 70}  # giro da cor (0 a 255)
+TURN = {"lambari": 95, "tilapia": 150, "barrigudinho": 120, "cara": 135, "mandi": 150, "piau": 70, "curimbata": 0, "matrinxa": 110, "tucunare": 130, "aruana": 140,
+        "pirarara": 165, "carp": 170, "pacu": 125, "tambaqui": 140, "cascudo": 130, "traira": 95, "pintado": 190, "poraque": 110}  # giro da cor (0 a 255)
 raw = META.read_text(); meta = json.loads(raw); new = {}
 
 def hue(img, turn):
+    if turn == 0:  # o curimbatá é cinza: girar a cor não aparece, então ele fica rosa
+        out = Image.merge("RGB", [c.point(lambda v, m=m: min(255, round(v * m))) for c, m in zip(img.convert("RGB").split(), (1.22, 0.74, 1.12))]); out.putalpha(img.getchannel("A")); return out
     a = img.getchannel("A"); h, s, v = img.convert("RGB").convert("HSV").split()
     h = h.point(lambda q: (q + turn) % 256); s = s.point(lambda q: min(255, int(q * 1.25 + 26))); v = v.point(lambda q: min(255, int(q * 1.06)))
     out = Image.merge("HSV", (h, s, v)).convert("RGB").convert("RGBA"); out.putalpha(a); return out

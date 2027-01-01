@@ -1,6 +1,6 @@
 class_name LakeStars
 extends RefCounted
-## As estrelas da pesca: três desafios por peixe, os cantos que elas abrem e o peixe raro (`data/lake_stars.json`).
+## As estrelas da pesca: pegou, pescou bem e gigante, os cantos que elas abrem e o peixe raro (`data/lake_stars.json`).
 ## Só regras puras; quem guarda e paga é o GameState. Plano: docs/plans/pesca_estrelas/README.md.
 
 const PATH := "res://data/lake_stars.json"
@@ -20,12 +20,9 @@ static func active() -> bool:
 	return bool(data().get("active", false))
 
 
+## As três estrelas de todo peixe: pegou, pescou bem (qualquer tamanho) e gigante. Vazio = peixe fora do mapa.
 static func goals(fish_id: String) -> Array:
-	return data().fish.get(fish_id, [])
-
-
-static func goal_text(goal: Array) -> String:
-	return str(data().goal_kinds[str(goal[0])]).replace("{n}", str(int(goal[1])) if goal.size() > 1 else "")
+	return data().goals if not place_of(fish_id).is_empty() else []
 
 
 static func places() -> Array:
@@ -58,34 +55,17 @@ static func place_of(fish_id: String) -> Dictionary:
 	return {}
 
 
-## `catch_result`: {cm, quick, knots_lost, calm, bubbles, night} de um peixe que foi pego.
-static func meets(goal: Array, catch_result: Dictionary) -> bool:
-	match str(goal[0]):
-		"catch":
-			return true
-		"cm":
-			return float(catch_result.get("cm", 0.0)) >= float(goal[1])
-		"quick":
-			return bool(catch_result.get("quick", false))
-		"knots":
-			return int(catch_result.get("knots_lost", 99)) == 0
-		"calm":
-			return bool(catch_result.get("calm", false))
-		"bubbles":
-			return int(catch_result.get("bubbles", 0)) >= int(goal[1])
-		"night":
-			return bool(catch_result.get("night", false))
-		"ace":
-			return bool(catch_result.get("quick", false)) and int(catch_result.get("knots_lost", 99)) == 0
-	return false
-
-
-## Quais das três estrelas esta pescaria acende: [bool, bool, bool]. Um peixe bom pode acender as três de uma vez.
+## Quais das três estrelas esta pescaria acende. `catch_result`: {q, size} de um peixe que foi pego.
 static func earned(fish_id: String, catch_result: Dictionary) -> Array[bool]:
-	var out: Array[bool] = []
-	for goal: Array in goals(fish_id):
-		out.append(meets(goal, catch_result))
-	return out
+	if goals(fish_id).is_empty():
+		return []
+	var well := float(catch_result.get("q", 0.0)) >= float(data().growth.well)
+	return [true, well, float(catch_result.get("size", 0.0)) >= float(data().growth.giant)]
+
+
+## Quanto vale o peixe raro (a mesma espécie de outra cor), além das três.
+static func rare_stars() -> int:
+	return int(data().shiny.stars)
 
 
 static func problems(catalog: Dictionary) -> Array[String]:
@@ -110,15 +90,6 @@ static func problems(catalog: Dictionary) -> Array[String]:
 			continue
 		if placed.count(id) != 1:
 			out.append("lake_stars: %s precisa de um canto" % id)
-		var list := goals(id)
-		if list.size() != PER_FISH or str(list[0][0]) != "catch":
-			out.append("lake_stars: %s precisa de três desafios, começando por pegar" % id)
-			continue
-		for goal: Array in list:
-			if not cfg.goal_kinds.has(str(goal[0])):
-				out.append("lake_stars: desafio desconhecido em " + id)
-			elif goal_text(goal).length() > 26:
-				out.append("lake_stars: texto longo em " + id)
-			elif str(goal[0]) == "cm" and (float(goal[1]) <= float(fish[id].cm[0]) or float(goal[1]) >= float(fish[id].cm[1])):
-				out.append("lake_stars: tamanho impossível em " + id)
+		if not cfg.growth.even.has(id):
+			out.append("lake_stars: %s sem o acerto do crescimento" % id)
 	return out
