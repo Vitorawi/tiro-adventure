@@ -24,13 +24,28 @@ func _run() -> void:
 	state.get("progress").claimed_quests["bloblo_more_crops"] = true
 	state.get("progress").claimed_quests["bloblo_sell_surplus"] = true
 	state.call("_changed")
-	check(state.get("finds").worlds.farm.pending == 0, "primeiro espera vinte segundos")
-	state.call("dev_advance_time", 21.0)
-	check(state.get("finds").worlds.farm.pending == 1, "primeiro achado pronto")
+	state.call("dev_advance_time", 3600.0)
+	check(state.get("finds").worlds.farm.pending == 0, "o primeiro montinho espera a missão que ensina o faro")
+	state.call("dev_complete_quest", "week_plots")
+	check(state.get("progress").current_main_quest() == "bloblo_dig", "depois da horta a história ensina o faro")
+	state.call("update_finds")
+	check(state.get("finds").worlds.farm.pending == 1, "com a missão aberta o montinho aparece na hora")
 	var reward: Dictionary = state.call("dig", "farm")
 	check(reward.label == "Mudas de morango", "primeiro são mudas")
 	check(state.get("progress").unlocks.has("crop:strawberry"), "desbloqueia morango")
-	check(int(state.get("progress").stat("find")) == 1, "o montinho conta para o pedido da vovó (são dois)")
+	check(int(state.get("progress").stat("find")) == 1, "o montinho conta para o pedido da vovó")
+	state.call("_changed")
+	check(state.get("progress").claimed_quests.has("bloblo_dig") and state.get("progress").current_main_quest() == "week_silo", "um montinho conclui o faro e a história segue")
+	# Quem já tinha cavado antes: a missão pede um novo e ele vem sem espera.
+	var early: Dictionary = state.call("to_dict")
+	state.get("progress").claimed_quests.erase("bloblo_dig")
+	state.call("from_dict", state.call("to_dict").duplicate(true))
+	check(int(state.get("finds").worlds.farm.pending) == 1 and state.get("progress").current_main_quest() == "bloblo_dig", "quem já cavou ganha outro montinho na hora")
+	# Quem já passou do silo não volta de passo.
+	state.get("progress").claimed_quests["week_silo"] = true
+	state.call("from_dict", state.call("to_dict").duplicate(true))
+	check(state.get("progress").claimed_quests.has("bloblo_dig"), "save adiantado não volta ao faro")
+	state.call("from_dict", early)
 	state.call("dev_advance_time", 7200.0)
 	check(state.get("finds").worlds.farm.pending == 1, "duas horas dão só um montinho")
 	reward = state.call("dig", "farm")

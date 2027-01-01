@@ -207,19 +207,24 @@ func update_finds() -> bool:
 		var quest_item := _quest_find_item(world)
 		if quest_item == "" and requirement_error(def.get("requirements", {})) != "":
 			continue
+		# O primeiro montinho espera a missão que ensina o faro; com ela aberta, ele aparece na hora.
+		var teach := str(def.get("teach", ""))
+		var teaching := teach != "" and not progress.claimed_quests.has(teach) and quest_unlocked(teach)
 		if not finds.worlds.has(world):
 			finds.worlds[world] = {"next_at": now() + float(Database.finds.settings.first_delay), "pending": 0, "spot": 0, "dug": 0, "seed": 0}
 			changed = true
 		var entry: Dictionary = finds.worlds[world]
 		if int(entry.pending) >= mini(1, int(def.get("max_pending", 1))): continue
-		var bonus := quest_item == "" and float(entry.next_at) > now() and int(entry.dug) > 0 and tiro_animated() and finds.bonus_used < int(Database.mood.animated.dig_extra_per_period) and requirement_error(Database.worlds.get(world, {}).get("requirements", {})) == ""
-		if quest_item == "" and float(entry.next_at) > now() and not bonus: continue
+		if teach != "" and not teaching and int(entry.dug) == 0 and not progress.claimed_quests.has(teach): continue
+		var bonus := quest_item == "" and not teaching and float(entry.next_at) > now() and int(entry.dug) > 0 and tiro_animated() and finds.bonus_used < int(Database.mood.animated.dig_extra_per_period) and requirement_error(Database.worlds.get(world, {}).get("requirements", {})) == ""
+		if quest_item == "" and not teaching and float(entry.next_at) > now() and not bonus: continue
 		var spots: Array = Database.room(str(Database.worlds.get(world, {}).get("room", world))).get("dig_spots", [])
 		if spots.is_empty():
 			continue
 		if bonus: finds.bonus_used += 1
 		entry.seed = int(entry.next_at) + (7919 * finds.bonus_used if bonus else 0)
-		entry.spot = Loot.amount([0, spots.size() - 1], int(entry.seed))
+		# Na missão que ensina, sempre o mesmo lugar: aberto, sem árvore nem placa por cima.
+		entry.spot = int(def.get("teach_spot", 0)) % spots.size() if teaching else Loot.amount([0, spots.size() - 1], int(entry.seed))
 		entry.pending = 1
 		entry["animated_bonus"] = bonus
 		if not bonus: entry.next_at = now() + float(def.interval)
@@ -9899,6 +9904,7 @@ func _migrate_yard_objects() -> void:
 func _migrate_box_steps() -> void:
 	var claimed: Dictionary = progress.claimed_quests
 	for rule: Array in [
+			[["week_silo", "lais_photo", "week_fridge", "week_soup", "lais_first_wish"], ["bloblo_dig"]],
 			[["week_cart_order", "week_coop", "week_hen", "week_eggs", "week_egg_dish"], ["week_invent"]],
 			[["week_sit", "week_bridge", "week_fish", "week_fish_dish"], ["week_fetch"]],
 			[["week_orchard", "week_fruit_dish"], ["week_fetch"]],

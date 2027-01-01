@@ -5,6 +5,8 @@
   },
   "worlds": {
     "farm": {
+      "teach": "bloblo_dig",
+      "teach_spot": 2,
       "quest_find": {"quest": "guide_treasure", "item": "map_piece_1"},
       "interval": 480,
       "max_pending": 1,

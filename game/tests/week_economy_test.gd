@@ -115,7 +115,7 @@ func _depots() -> void:
 # --- Pedidos da vovó: a linha da primeira semana, na ordem --------------------------------------------------------
 
 const LINE := [
-	["bloblo_more_crops", 2], ["bloblo_sell_surplus", 2], ["bloblo_dig", 2], ["bloblo_stars", 3], ["bloblo_stew", 3],
+	["bloblo_more_crops", 2], ["bloblo_sell_surplus", 2], ["bloblo_stars", 3], ["bloblo_stew", 3],
 	["bloblo_eggs", 4], ["bloblo_cart", 5], ["bloblo_three_fish", 6], ["bloblo_fruit", 7],
 	["farm_deed", 8], ["bloblo_special", 9],
 ]
@@ -176,10 +176,6 @@ func _bloblo_line() -> void:
 				state.get("inventory").add("carrot", 6)
 				for i in 6:
 					check(state.call("sell", "carrot", 1, "farm") == "", "vende cenoura %d" % i)
-			"bloblo_dig":
-				for i in 2:
-					state.call("dev_spawn_finds")
-					check(not (state.call("dig", "farm") as Dictionary).is_empty(), "cava %d" % i)
 			"bloblo_stars":
 				state.get("inventory").add("carrot", 2)
 				state.get("inventory").add("potato", 1)

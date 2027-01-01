@@ -494,25 +494,22 @@
     "npc": "bloblo",
     "name": "O faro do Tiro",
     "dialogue": "Olha o Tiro farejando! Toque no montinho que brilha e ele cava.",
-    "bye": "Que faro bom!",
+    "bye": "Que faro bom! Farejou, é só cavar.",
     "goals": [
       {
         "type": "stat",
         "key": "find",
-        "target": 2,
+        "target": 1,
         "fresh": true,
-        "label": "Cavar com o Tiro"
+        "label": "Cavar onde ele farejou"
       }
     ],
     "rewards": {
       "coins": 5
     },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 16,
-    "requirements": {
-      "chapter": 2
-    }
+    "kind": "main",
+    "chapter": 2,
+    "order": 3
   },
   "bloblo_stars": {
     "npc": "bloblo",
@@ -2872,7 +2869,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 2,
-    "order": 3,
+    "order": 4,
     "go": {
       "world": "farm",
       "place": "buy:silo"
@@ -2894,7 +2891,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 2,
-    "order": 4,
+    "order": 5,
     "go": {
       "notebook": "album"
     }
@@ -3231,7 +3228,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 2,
-    "order": 5,
+    "order": 6,
     "go": {
       "world": "house",
       "place": "buy:fridge"
@@ -3255,7 +3252,7 @@
     },
     "kind": "main",
     "chapter": 2,
-    "order": 6,
+    "order": 7,
     "go": {
       "world": "house",
       "place": "recipe:vegetable_soup",
