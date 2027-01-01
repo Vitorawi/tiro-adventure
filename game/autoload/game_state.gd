@@ -2063,6 +2063,10 @@ func _sync_path_stats() -> void:
 	progress.stats["path_stars"] = yard_stars_total()
 	progress.stats["path_gate"] = yard_gates_open()
 	progress.stats["lake_stars"] = lake_star_total()
+	var kinds := lake_star_kinds()
+	progress.stats["lake_well"] = kinds.well
+	progress.stats["lake_giant"] = kinds.giant
+	progress.stats["lake_rare"] = kinds.rare
 	progress.stats["play_stars"] = yard_stars_total() + lake_star_total()  # quintal e lagoa juntos: o crescer pede estrelas, não o lugar
 
 
@@ -2111,13 +2115,16 @@ func buy_star_paw() -> String:
 
 ## Atalho DEV: pega peixes de verdade no mapa da lagoa (2 estrelas em cada) até ter `target`, e abre os cantos no caminho.
 func _dev_lake(counter: String, target: int) -> void:
+	if counter == "lake_rare" and progress.stat(counter) < target:
+		fishing.stars["fish_lambari"] = [1, 1, 0]
+		fishing.shiny["caught"] = {"fish_lambari": 1}
 	for place: Dictionary in LakeStars.places():
 		for id: String in place.fish:
 			_sync_path_stats()
 			if progress.stat(counter) >= target:
 				return
 			if not LakeStars.goals(id).is_empty() and lake_star_total() < 18:
-				fishing.stars[id] = [1, 1, 0]
+				fishing.stars[id] = [1, 1, int(counter == "lake_giant")]
 			_sync_path_stats()
 			while lake_place_ready() != "":
 				if open_lake_place(lake_place_ready()).is_empty():
@@ -9385,6 +9392,11 @@ func _migrate_yard_objects() -> void:
 	# Os Juncos entraram logo depois do primeiro peixe: quem já deu o prato com peixe não volta de capítulo.
 	if progress.claimed_quests.has("week_fish_dish") and not progress.claimed_quests.has("week_reeds"):
 		progress.claimed_quests["week_reeds"] = true
+	# Pescar bem vem antes dos Juncos, e a Toca antes do banho: quem já passou não volta.
+	if progress.claimed_quests.has("week_reeds"):
+		progress.claimed_quests["week_fish_well"] = true
+	if progress.claimed_quests.has("week_bath"):
+		progress.claimed_quests["week_den"] = true
 	_sync_path_stats()
 
 
@@ -10851,6 +10863,20 @@ func lake_star_total(band: String = "") -> int:
 				if lake_fish_rare(id):
 					sum += LakeStars.rare_stars()
 	return sum
+
+
+## Quantos peixes diferentes já foram pescados bem, vieram gigantes ou raros.
+func lake_star_kinds() -> Dictionary:
+	var out := {"well": 0, "giant": 0, "rare": 0}
+	for one: Dictionary in LakeStars.places():
+		for id: String in one.fish:
+			var on := lake_fish_stars(id)
+			if on.is_empty():
+				continue
+			out.well += on[1]
+			out.giant += on[2]
+			out.rare += int(lake_fish_rare(id))
+	return out
 
 
 func lake_place_error(id: String) -> String:

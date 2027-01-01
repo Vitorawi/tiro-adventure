@@ -582,9 +582,9 @@ func _build_paws(rect: Rect2) -> void:
 	var room := rect.size.x - 24.0
 	if lesson == "" and GameState.star_paw_error() == "":
 		room -= 116.0
-		var trade := GrowthPage.go_button(row, Rect2(rect.size.x - 116.0, 33.0, 106.0, 40.0), "     Trocar", false, 17)
+		var trade := GrowthPage.go_button(row, Rect2(rect.size.x - 116.0, 33.0, 106.0, 40.0), "        Trocar", false, 17)
 		trade.name = "TradePaw"
-		GrowthPage.art(trade, STAR, Rect2(9.0, 9.0, 26.0, 26.0), "Star")
+		GrowthPage.art(trade, STAR, Rect2(9.0, 9.0, 21.0, 21.0), "Star")
 		trade.pressed.connect(_set_trading.bind(true))
 	side = minf(side, room / count - 4.0)
 	var step := minf(side + 14.0, (room - side) / maxf(1.0, count - 1)) if room < rect.size.x - 24.0 else (room - side) / maxf(1.0, count - 1)

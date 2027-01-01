@@ -805,7 +805,7 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return _panel_target("farm")
 			if key in ["path_stage", "path_stars", "path_gate"]:
 				return {"world": "farm", "place": "week_yard"}
-			if key == "lake_stars" or key.begins_with("lake_place:"):
+			if key.begins_with("lake_"):
 				return {"world": "farm", "place": "fishing"}
 			if key == "play_stars":
 				return {"world": "farm", "place": "week_yard" if GameState.yard_open("ball") else "fishing"}

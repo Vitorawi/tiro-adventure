@@ -6,7 +6,8 @@ const SCENES := [
 	["week_fetch", "Missão nova, chegar à fase 3", 4.5],
 	["week_gate", "Juntar estrelas e abrir o portão", 4.0],
 	["week_reeds", "A lagoa também dá estrelas", 6.0],
-	["week_cart_special", "A encomenda surpresa do Feirante", 4.0],
+	["week_fish_well", "Pescar bem também é missão", 5.0],
+	["week_den", "Estrelas abrem a Toca", 5.0],
 	["growth", "Estrelas também fazem o Tiro crescer", 5.0],
 ]
 

@@ -324,7 +324,7 @@ func _prices() -> void:
 
 const LINE := [
 	["bloblo_more_crops", 2], ["bloblo_sell_surplus", 2], ["bloblo_dig", 2], ["bloblo_stars", 3], ["bloblo_stew", 3],
-	["bloblo_eggs", 4], ["bloblo_cart", 5], ["bloblo_three_fish", 6], ["bloblo_big_tilapia", 6], ["bloblo_fruit", 7],
+	["bloblo_eggs", 4], ["bloblo_cart", 5], ["bloblo_three_fish", 6], ["bloblo_fruit", 7],
 	["farm_deed", 8], ["bloblo_special", 9], ["bloblo_chew_ring", 11],
 ]
 
@@ -425,7 +425,7 @@ func _bloblo_line() -> void:
 				for key: String in ["fish:fish_lambari", "fish:fish_cara", "fish:fish_tilapia"]:
 					state.call("_count", key)
 			"bloblo_big_tilapia":
-				state.call("_count", "fish_size:large:fish_tilapia")
+				state.call("_count", "fish_size:giant:fish_tilapia")
 			"bloblo_fruit":
 				state.get("inventory").add("apple", 3)
 				state.get("inventory").add("banana", 3)

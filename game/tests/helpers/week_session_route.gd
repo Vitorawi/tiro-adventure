@@ -661,6 +661,7 @@ func chapter_six() -> void:
 	catch_fish()
 	claim("week_fish")
 	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
+	claim("week_fish_well")
 	claim("week_reeds")
 	state.inventory.add("fish_tilapia", 1)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
 	serve(recipe("fish_mash"))
@@ -690,6 +691,8 @@ func chapter_eight() -> void:
 func chapter_nine() -> void:
 	cart(true)  # o especial escolhido é o mais fácil do dia (os pedidos de ovos esperam 30 minutos)
 	claim("week_cart_special")
+	state.call("_dev_lake", "lake_place:toca", 1)
+	claim("week_den")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")

@@ -670,17 +670,46 @@
     },
     "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
   },
+  "bloblo_rare": {
+    "npc": "bloblo",
+    "name": "Brilho na água",
+    "dialogue": "Às vezes passa um peixe de outra cor na lagoa. É raro e vale mais 2 estrelas. Pegue um!",
+    "bye": "Que coisa mais linda!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "lake_rare",
+        "target": 1,
+        "label": "Pegar um peixe raro"
+      }
+    ],
+    "rewards": {
+      "coins": 30
+    },
+    "kind": "line",
+    "line": "lake",
+    "order": 35,
+    "requirements": {
+      "quests": [
+        "week_den"
+      ]
+    },
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    }
+  },
   "bloblo_big_tilapia": {
     "npc": "bloblo",
-    "name": "Tilápia das grandes",
-    "dialogue": "Quero ver uma tilápia das grandes! Chame a maior e capriche.",
+    "name": "A tilápia gigante",
+    "dialogue": "Quem pesca bem a tilápia atrai a maior de todas. Quero ver a gigante!",
     "bye": "Que peixão!",
     "goals": [
       {
         "type": "stat",
-        "key": "fish_size:large:fish_tilapia",
+        "key": "fish_size:giant:fish_tilapia",
         "target": 1,
-        "label": "Pegar uma tilápia Grande"
+        "label": "Pegar a tilápia gigante"
       }
     ],
     "rewards": {
@@ -690,7 +719,7 @@
       }
     },
     "kind": "line",
-    "line": "bloblo",
+    "line": "lake",
     "order": 28,
     "requirements": {
       "quests": [
@@ -3535,6 +3564,28 @@
       "place": "fishing"
     }
   },
+  "week_fish_well": {
+    "npc": "bloblo",
+    "name": "No capricho",
+    "dialogue": "Agora pesque com calma: quem pesca bem vê o peixe crescer na linha e ganha a 2ª estrela!",
+    "bye": "Isso é pescar bem!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "lake_well",
+        "target": 1,
+        "label": "Pescar bem um peixe"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 6,
+    "order": 22,
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    }
+  },
   "week_reeds": {
     "npc": "bloblo",
     "name": "Atrás dos juncos",
@@ -3779,6 +3830,34 @@
       "place": "order:special"
     },
     "npc_world": "farm"
+  },
+  "week_den": {
+    "npc": "bloblo",
+    "name": "A Toca",
+    "dialogue": "No fundinho do Raso tem uma toca com um peixe esperto. Ela abre com 8 estrelas!",
+    "bye": "Você já conhece a lagoa!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "lake_stars",
+        "target": 8,
+        "label": "Ganhar 8 estrelas"
+      },
+      {
+        "type": "stat",
+        "key": "lake_place:toca",
+        "target": 1,
+        "label": "Abrir a Toca"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 9,
+    "order": 15,
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    }
   },
   "week_bath": {
     "npc": "lais",

@@ -493,6 +493,7 @@ func lake(day: int) -> void:
 	verify.call(state.progress.stat("fish") == 2, "Duas pescarias reais")
 	claim("week_fish")
 	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
+	claim("week_fish_well")
 	claim("week_reeds")
 	# A papinha de peixe do fogão pede tilápia; a pescaria do teste sorteia qualquer peixe.
 	state.inventory.add("fish_tilapia", 1)
@@ -540,6 +541,8 @@ func day_five() -> void:
 	cart(true)
 	verify.call(state.progress.stat("cart_special") >= 1, "Uma encomenda especial da carroça")
 	claim("week_cart_special")
+	state.call("_dev_lake", "lake_place:toca", 1)
+	claim("week_den")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")

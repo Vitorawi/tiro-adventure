@@ -149,7 +149,27 @@ func _run() -> void:
 	await _open("guardado")
 	_at(7, 19)
 	await _open("passou")
-	_at(8, 3)
+	state.call("_dev_lake", "lake_stars", 12)
+	_at(8, 12)
+	state.get("progress").stats["well_fed_day"] = 1  # perdeu dois dias
+	state.get("growth").done = {}
+	await _open("trocar")
+	if _wants("trocando"):
+		_hide_cards()
+		load("res://scripts/ui/meal_ui.gd").call("open_today")
+		await create_timer(1.3).timeout
+		var button := main.find_child("TradePaw", true, false) as Button
+		if button == null:
+			_fail("trocando: sem o botão: %s, estrelas %d, patinhas %s" % [state.call("star_paw_error"), state.call("stars_to_trade"), state.get("progress").stats.get("well_fed_day")])
+		else:
+			button.pressed.emit()
+			await create_timer(0.4).timeout
+			await _save("trocando")
+			(main.find_child("ConfirmTrade", true, false) as Button).pressed.emit()
+			await create_timer(0.7).timeout
+			await _save("trocou")
+		(main.find_child("TodayScreen", true, false) as Control).call("close", true)
+	_at(9, 3)
 	await _open("madrugada")
 	print("day_page_shots: %d falha(s)" % failures)
 	quit(0 if failures == 0 else 1)

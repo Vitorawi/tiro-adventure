@@ -226,6 +226,7 @@ func _announce_stage() -> void:
 func _announce_yard() -> void:
 	state.dev_content_day(9)
 	state.progress.claimed_quests["week_cart_special"] = true
+	state.progress.claimed_quests["week_den"] = true
 	state.news.clear()
 	state._changed()
 	await wait(0.3)
