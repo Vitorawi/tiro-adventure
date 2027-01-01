@@ -760,6 +760,15 @@
           "say": "Agora leve para a caixa!"
         },
         {
+          "target": "@inv_take",
+          "say": "Ficou pronto! Toque para pegar."
+        },
+        {
+          "target": "@inv_fire",
+          "say": "Está no fogo! Volte daqui a pouco.",
+          "advance": "tap"
+        },
+        {
           "target": "@inv_cook",
           "say": "Toque em Cozinhar junto.",
           "mute": true
@@ -836,6 +845,14 @@
           "box": {
             "phase": "fill",
             "min": 1
+          }
+        },
+        {
+          "target": "@box_invent",
+          "say": "Seu prato está no fogo. Vá ver!",
+          "box": {
+            "phase": "fill",
+            "fire": true
           }
         },
         {

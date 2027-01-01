@@ -910,6 +910,8 @@ func _collect() -> void:
 	_chef.react("happy" if asked else "sniff_1")
 	_say("Prontinho!" if asked else "Guardei na Mochila!")
 	flush()
+	if from_box and picks.is_empty():
+		_aim_next()
 
 
 # --- Varal --------------------------------------------------------------------------------
@@ -1729,7 +1731,14 @@ func _invent_view() -> Dictionary:
 		return view
 	if picks.is_empty() and from_box:
 		var box := GameState.box_view()
-		if GameState.box_made().size() >= (box.types as Array).size():
+		var away := _box_away()
+		var all_made: bool = GameState.box_made().size() >= (box.types as Array).size()
+		if not away.is_empty() and (_has_ready() or _is_full() or all_made):
+			var done := _has_ready()
+			view.merge({"name": "Ficou pronto!" if done else "Está no fogo!", "fit": ["ok", "Pegue o prato"] if done else ["wait", "Volte daqui a pouco"], "units": _box_units(),
+				"main": {"text": "Pegar", "kind": "claim", "run": _collect, "node": "CollectButton"} if done else {"text": "Voltar à caixa", "kind": "go", "run": _to_box, "node": "BoxWait"}}, true)
+			return view
+		if all_made:
 			view.merge({"name": "Os três prontos!", "fit": ["ok", "Tudo cabe na caixa"], "main": {"text": "Levar ao Feirante", "kind": "claim", "run": _to_box, "node": "BoxBack"}})
 			view.units = _box_units()
 			return view
@@ -1941,7 +1950,7 @@ func _play_cook(output: String, fresh: bool, gororoba: bool, ingredients: Array)
 		_refresh_everything(true)
 		if from_box and goal == "":
 			_chef.react("party")
-			_say("Os três prontos!")
+			if _box_away().is_empty(): _say("Os três prontos!")
 	elif not invent_mode:
 		_next_order()
 
@@ -2038,6 +2047,7 @@ func _together_invented() -> void:
 		Events.toast_requested.emit(error)
 		return
 	var info := GameState.dish_preview(type, _picked_items())
+	var boxed := _box_type() != ""
 	start_together({"name": str(info.name), "output": str(info.output), "items": _picked_items(),
 		"check": func() -> String: return GameState.cook_invented_error(chosen, type),
 		"cook": func(stars: int, together: bool) -> String: return GameState.cook_invented(chosen, type, stars, together),
@@ -2046,7 +2056,8 @@ func _together_invented() -> void:
 			picks.clear()
 			type_id = ""
 			_type_kept = false
-			_pot.empty(),
+			_pot.empty()
+			if boxed or from_box: _aim_next.call_deferred(),
 		"mastery_key": str(info.get("mastery_key", ""))})
 
 
@@ -2127,6 +2138,20 @@ func _aim_box(id: String, from: Vector2 = Vector2.INF) -> void:
 	_pot._tint()
 
 
+## Depois do Cozinhar junto ou de pegar um pronto, a panela já mira no próximo prato da caixa.
+func _aim_next() -> void:
+	if closing or _busy or not invent_mode or not picks.is_empty():
+		return
+	flush()
+	_aim_box(goal if _box_type() != "" else "")
+	_refresh_everything(true)
+
+
+## Os pratos da caixa que ainda estão no fogão (ou prontos nele).
+func _box_away() -> Array:
+	return GameState.box_made().values().filter(func(dish: Dictionary) -> bool: return str(dish.where) == "stove").map(func(dish: Dictionary) -> String: return str(dish.item))
+
+
 func _take_wrong(ingredient: String) -> void:
 	for i in range(_pot.bites.size() - 1, -1, -1):
 		if _pot.bites[i].id == ingredient:
@@ -2187,8 +2212,9 @@ func _box_units() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var made := GameState.box_made()
 	for type: String in made:
-		result.append({"id": "", "icon": KitchenOrders.item_icon(str(made[type].item)), "need": 1, "state": "ok",
-			"label": "no fogo" if str(made[type].where) == "stove" else str(DishRules.type_def(type).name)})
+		var fire: bool = str(made[type].where) == "stove" and not _queue.slots.any(func(slot: KitchenQueue.Slot) -> bool: return slot.state() == "ready" and str(slot.info.output) == str(made[type].item))
+		result.append({"id": "", "icon": KitchenOrders.item_icon(str(made[type].item)), "need": 1, "state": "ok", "mark": not fire,
+			"label": "no fogo" if fire else str(DishRules.type_def(type).name)})
 	return result
 
 
@@ -2398,13 +2424,16 @@ func _place_say() -> void:
 # --- Para o guia e os avisos ------------------------------------------------------------------
 
 ## Onde a lição aponta: "inv_slot" (o primeiro ingrediente), "inv_milk", "inv_picker" (mais um que combina), "inv_cook" (Junto).
-## Vindo da caixa do Feirante: "inv_box" (um dourado, que cabe nela) e "inv_back" (levar os pratos para ele).
+## Vindo da caixa do Feirante: "inv_box" (um dourado, que cabe nela), "inv_take" (o prato dela ficou pronto no fogo),
+## "inv_fire" (fila cheia: é esperar) e "inv_back" (levar os pratos para ele).
 func tutorial_rect(id: String) -> Rect2:
 	if id == "inv_back" and from_box and not _busy and not closing and not skills_mode:
 		if str(_card.main_button.name) == "BoxBack" and _card.main_button.visible:
 			return _card.main_button.get_global_rect()
 		var ready := orders.any(func(order: Dictionary) -> bool: return order.food.has("box") and KitchenOrders.ready(order))
 		return (_tabs["out"].button as Control).get_global_rect() if ready and _tabs.has("out") else Rect2()
+	if id in ["inv_take", "inv_fire"]:
+		return _box_fire(id)
 	if not invent_mode or skills_mode or _busy or closing:
 		return Rect2()
 	var state := judge(type_id, picks) if type_id != "" and not picks.is_empty() else ""
@@ -2418,7 +2447,7 @@ func tutorial_rect(id: String) -> Rect2:
 		"inv_milk":
 			if "leite" not in picks: wanted = ["leite"]
 		"inv_box":
-			if _box_type() != "" and state != "now": wanted = hint.want
+			if _box_type() != "" and state != "now" and not _is_full(): wanted = hint.want
 		"inv_picker":
 			if not picks.is_empty() and state != "now": wanted = hint.want + hint.good + _pantry()
 	for ingredient: String in wanted:
@@ -2428,6 +2457,16 @@ func tutorial_rect(id: String) -> Rect2:
 		var more: Array = picks + [ingredient]
 		if _types().any(func(type: String) -> bool: return judge(type, more) != "no"):
 			return _pager.card(item).get_global_rect()
+	return Rect2()
+
+
+func _box_fire(id: String) -> Rect2:
+	if _busy or closing or skills_mode or not _queue.visible or (id == "inv_fire" and (not _is_full() or _has_ready())):
+		return Rect2()
+	var made := _box_away()
+	for slot: KitchenQueue.Slot in _queue.slots:
+		if slot.state() == ("ready" if id == "inv_take" else "busy") and str(slot.info.output) in made:
+			return slot.get_global_rect()
 	return Rect2()
 
 
