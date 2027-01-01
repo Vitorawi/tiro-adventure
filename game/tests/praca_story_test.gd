@@ -148,6 +148,7 @@ func _integrity() -> void:
 ## 2. Fim do capítulo 11 entrega a coleira; Praça, Vila e Natureza continuam fechadas.
 func _end_of_eleven() -> void:
 	check(_progress().call("chapter_index") == 11 and _progress().call("current_main_quest") == "teeth_3_ring", "começa no capítulo 11")
+	state.call("_dev_box", "box_level", 4)  # o mordedor vem com a caixa do Feirante no nível 4
 	state.call("_changed")  # já entregue e servido: os dois passos completam sozinhos
 	check(state.progress.claimed_quests.has("teeth_3_ring"), "recebe o mordedor")
 	check(state.progress.claimed_quests.has("growth_3_teething"), "recebe o Dentinhos")
