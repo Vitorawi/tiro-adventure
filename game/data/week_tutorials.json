@@ -451,7 +451,7 @@
         },
         {
           "target": "@inv_picker",
-          "say": "Agora mais um."
+          "say": "Agora mais um que combine."
         },
         {
           "target": "@inv_cook",
@@ -674,31 +674,289 @@
       "quest": "week_fetch"
     },
     {
-      "id": "cart",
+      "id": "box_tip",
       "day": 3,
-      "title": "Carroça e encomendas",
+      "title": "A dica da caixa",
       "format": "hand",
-      "text": "No portão, o Feirante pede pratos prontos. Cozinhe o que ele pede, toque em Entregar e ganhe mais com mais estrelas.",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "text": "A dica mostra um ingrediente que dá certo. Cada uma tira 1 estrela da caixa.",
       "steps": [
         {
-          "target": "Locked_DeliverOrder",
-          "say": "Cozinhe um pedido e traga aqui!"
+          "target": "@box_tip",
+          "say": "Assim não fecha. Peça uma dica!",
+          "box": {
+            "phase": "fill",
+            "stuck": true
+          }
         },
         {
-          "target": "DeliverOrder",
-          "say": "Toque em Entregar.",
+          "target": "@box_tip",
+          "say": "Travou? A dica custa 1 estrela.",
+          "box": {
+            "phase": "fill",
+            "after": true,
+            "still": 20
+          }
+        }
+      ],
+      "done": "box_tip",
+      "after_quest": "cart_meet"
+    },
+    {
+      "id": "box_gift",
+      "day": 3,
+      "title": "O presente da caixa",
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "text": "Caixa de 6 estrelas sempre traz um presente surpresa.",
+      "steps": [
+        {
+          "target": "@box_gift",
+          "say": "Caixa de 6! Toque no presente.",
+          "box": {
+            "phase": "gift"
+          }
+        }
+      ],
+      "done": "box_gift",
+      "after_quest": "cart_meet"
+    },
+    {
+      "id": "box_known",
+      "day": 3,
+      "title": "Prato repetido",
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "text": "Prato que eles já conhecem tira 2 estrelas da caixa. Prato novo não tira nada.",
+      "steps": [
+        {
+          "target": "@box_stars",
+          "say": "Esse eles já conhecem: vale menos.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "known": true
+          }
+        }
+      ],
+      "once": true,
+      "after_quest": "cart_meet"
+    },
+    {
+      "id": "cart",
+      "day": 3,
+      "title": "A caixa do Feirante",
+      "format": "hand",
+      "text": "Ponha 3 pratos na caixa, cada um de um tipo, usando só os ingredientes que ele deixou. Prato novo vale mais. Com 6 estrelas a caixa traz um presente!",
+      "steps": [
+        {
+          "target": "@inv_back",
+          "say": "Agora leve para a caixa!"
+        },
+        {
+          "target": "@inv_cook",
+          "say": "Toque em Cozinhar junto.",
           "mute": true
         },
         {
-          "target": "NotebookTab_buy",
-          "say": "Aqui eu também vendo!"
+          "target": "@inv_box",
+          "say": "Os dourados são os da caixa!"
+        },
+        {
+          "target": "@box_close",
+          "say": "Tudo pronto. Feche a caixa!",
+          "box": {
+            "phase": "full"
+          }
+        },
+        {
+          "target": "@box_slots",
+          "say": "Esta caixa leva 3 pratos!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_tray",
+          "say": "E só pode usar o que está aqui.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_stars",
+          "say": "Ela vale 6 estrelas!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_tray",
+          "say": "Viu? O que você usou saiu daqui.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 1
+          }
+        },
+        {
+          "target": "@box_slot",
+          "say": "Só mais um e a caixa fecha!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 2
+          }
+        },
+        {
+          "target": "@box_ready",
+          "say": "Esse cabe! Puxe para a caixa.",
+          "gesture": "box",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_ready",
+          "say": "Esse também cabe!",
+          "gesture": "box",
+          "box": {
+            "phase": "fill",
+            "min": 1
+          }
+        },
+        {
+          "target": "@box_invent",
+          "say": "Toque aqui e invente um prato!",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_invent",
+          "say": "Falta outro tipo. Vamos inventar?",
+          "box": {
+            "phase": "fill",
+            "min": 1
+          }
         }
       ],
       "resume": {
         "world": "farm",
         "place": "week_cart"
       },
-      "quest": "week_cart_order"
+      "quest": "week_cart_order",
+      "npc": "merchant",
+      "done": "box_closed",
+      "box": true
+    },
+    {
+      "id": "box_level",
+      "day": 3,
+      "title": "O nível da caixa",
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "text": "As estrelas das caixas sobem o nível. Cada nível fica mais difícil e traz coisa nova.",
+      "steps": [
+        {
+          "target": "@box_level",
+          "say": "Suas estrelas sobem o nível!",
+          "advance": "tap",
+          "box": {
+            "phase": "result"
+          }
+        }
+      ],
+      "once": true,
+      "after": "box_closed",
+      "after_quest": "week_cart_order"
+    },
+    {
+      "id": "box_buy",
+      "day": 3,
+      "title": "Comprar do Feirante",
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "text": "Em Comprar ele vende coisas que só ele tem.",
+      "steps": [
+        {
+          "target": "@box_buy",
+          "say": "Aqui eu também vendo!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        }
+      ],
+      "once": true,
+      "after": "box_closed",
+      "after_quest": "week_cart_order"
+    },
+    {
+      "id": "box_ring",
+      "day": 11,
+      "title": "O mordedor",
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "text": "No nível 4 da caixa o Feirante traz o mordedor.",
+      "steps": [
+        {
+          "target": "@box_level",
+          "say": "No nível 4 eu trago o mordedor!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        }
+      ],
+      "once": true,
+      "quest": "teeth_3_ring"
+    },
+    {
+      "id": "box_one",
+      "day": 3,
+      "title": "Um de cada",
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "text": "Em algumas caixas cada ingrediente só pode entrar uma vez.",
+      "steps": [
+        {
+          "target": "@box_tray",
+          "say": "Aqui cada um só entra uma vez!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "one": true
+          }
+        }
+      ],
+      "once": true,
+      "after": "box_closed",
+      "after_quest": "week_cart_order"
     },
     {
       "id": "show",
@@ -1039,7 +1297,16 @@
         {
           "target": "@inv_milk",
           "say": "O leite! Só um por prato."
-        }, {"target": "@inv_picker", "say": "Agora mais um."}, {"target": "@inv_cook", "say": "Toque em Cozinhar junto.", "mute": true}
+        },
+        {
+          "target": "@inv_picker",
+          "say": "Agora mais um."
+        },
+        {
+          "target": "@inv_cook",
+          "say": "Toque em Cozinhar junto.",
+          "mute": true
+        }
       ],
       "done": "cook_with:leite",
       "min_value": 1,

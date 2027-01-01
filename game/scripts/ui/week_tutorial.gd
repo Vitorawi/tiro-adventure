@@ -36,6 +36,8 @@ var _press_at := Vector2.INF
 var _elapsed := 0.0
 var _resume_pending := true
 var _idle_since: Dictionary = {}
+var _box_sign := ""   # como a caixa do Feirante estava e desde quando (a dica só se oferece a quem parou)
+var _box_since := 0
 
 
 static func enrolled() -> bool:
@@ -136,7 +138,7 @@ func _count_time(delta: float) -> void:
 	var on_strip := _voice_owner == self and strip != null and strip.has_voice() and strip.voice_fits() and strip.is_visible_in_tree()
 	if on_strip:
 		_spoken += delta
-	if not _reading() or not (on_strip or _hint.visible) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if not _reading() or not (on_strip or _hint.visible or _host_reads()) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
 	_left -= delta
 	if _left <= 0.0:
@@ -255,7 +257,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), PlayBox.current(), WalkBox.current(), BagPage.overlay(), AlbumBook.current(), NotebookScreen.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [BoxGuide.board(get_tree()), FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), PlayBox.current(), WalkBox.current(), BagPage.overlay(), AlbumBook.current(), NotebookScreen.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), PenScreen.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
@@ -337,10 +339,8 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		return _locate_garden()
 	if lesson.id == "name" and GameState.progress.stat("yard:ball") > 0:
 		return {"step": 2, "target": "YardName"} if _target("YardName").has_area() else {}
-	if lesson.id == "cart" and GameState.progress.stat("cart_delivery") > 0:
-		var shop_tab := main.find_child("NotebookTab_buy", true, false)
-		if shop_tab != null and not bool(shop_tab.get_meta("selected", false)) and _control_rect("NotebookTab_buy").has_area():
-			return {"step": 2, "target": "NotebookTab_buy"}
+	if lesson.get("box", false):
+		return _locate_box(lesson)
 	if lesson.id == "coop" and GameState.has_upgrade("chicken_coop") and not _target("KitAssemblyGo").has_area():
 		if int(record("coop").get("step", -1)) >= 2:
 			finish("coop")
@@ -379,7 +379,7 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		var target := str(stages[i].target)
 		if target in tapped:
 			continue  # já tocou ali uma vez: o foco não volta
-		if target == "YardName" or (lesson.id == "cart" and target == "NotebookTab_buy"):
+		if target == "YardName":
 			continue
 		# Botão de aba cuja tela já está aberta: o passo já foi cumprido, nunca prende o guia (ex.: "Abra a Mochila" com ela aberta).
 		if TAB_SCREENS.has(target) and str(main.get("_current_screen")) == str(TAB_SCREENS[target]):
@@ -418,6 +418,31 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		if _target(target).has_area():
 			return {"step": i, "target": target}
 	return {}
+
+
+## A caixa do Feirante: o passo sai do estado dela, não de uma ordem fixa (`BoxGuide`).
+func _locate_box(lesson: Dictionary) -> Dictionary:
+	var board := BoxGuide.board(get_tree())
+	var box := {}
+	if board != null:
+		box = (board.call("guide_state") as Dictionary).duplicate()
+		box.after = GameState.progress.stat("box_closed") > 0
+	var sign := var_to_str(box)
+	if sign != _box_sign:
+		_box_sign = sign
+		_box_since = Time.get_ticks_msec()
+	var still := (Time.get_ticks_msec() - _box_since) / 1000.0
+	var at := BoxGuide.step_for(lesson, box, record(lesson.id).get("read", []), still,
+		func(target: String) -> bool: return _target(target).has_area())
+	return {"step": at, "target": str(lesson.steps[at].target)} if at >= 0 else {}
+
+
+func _box_target(id: String) -> Rect2:
+	var board := BoxGuide.board(get_tree())
+	if board == null or _minigame():
+		return Rect2()
+	_seen_node = board
+	return Rect2() if _behind_layer(board) else board.call("tutorial_rect", "@" + id)
 
 
 ## A primeira horta: a cenoura, a batata logo em seguida (ela demora mais) e, quando algo ficar pronto, colher.
@@ -507,7 +532,7 @@ func _layout_week(target: Rect2) -> void:
 	else:
 		_hush(main)
 		var host := _host_on_screen()
-		if host != null and not _reading():
+		if host != null and (not _reading() or _shown.get("box", false)):
 			_hint.hide()
 			host.call("guide_say", _say())  # na banca, na carroça e na bancada quem fala é quem está na cena
 			return
@@ -516,12 +541,20 @@ func _layout_week(target: Rect2) -> void:
 
 ## A tela aberta que já tem alguém falando num balão próprio (banca, carroça, bancada, caixa de sementes): a lição usa essa voz.
 func _host_on_screen() -> Control:
+	var board := BoxGuide.board(get_tree())
+	if board != null and not _behind_layer(board):
+		return board
 	if MarketStall.current() != null:
 		return MarketStall.current()
 	if SeedBox.current() != null:
 		return SeedBox.current()
 	var bench := CookPanel.current()
 	return bench if bench != null and bench.can_guide() else null
+
+
+## Fala de leitura dita pelo próprio Feirante, no balão dele.
+func _host_reads() -> bool:
+	return bool(_shown.get("box", false)) and _host_on_screen() != null
 
 
 func _quiet_host() -> void:
@@ -602,6 +635,9 @@ func _show_gesture(rect: Rect2) -> void:
 				_guide_hand(center, center + Vector2(18, -60))
 			else:
 				_guide_hand(center - Vector2(36, 0), center + Vector2(42, 0))
+		"box":
+			var place := _target("@box_slot")
+			_guide_hand(center, place.get_center() if place.has_area() else center + Vector2(0, -160))
 		"up": _guide_hand(center + Vector2(0, 42), center - Vector2(0, 36))
 		"scrub":
 			var back: Vector2 = (main.find_child("PetScreen", true, false).call("back_rect") as Rect2).get_center()
@@ -646,6 +682,8 @@ func _control_rect(node_name: String, scope: Node = null) -> Rect2:
 
 
 func _special_target(id: String, behind: bool) -> Rect2:
+	if id.begins_with("box_"):
+		return _box_target(id)
 	if id == "ir":
 		var strip := _strip_of(main)
 		return strip.go_rect(_quest) if strip != null else Rect2()
@@ -810,6 +848,18 @@ func _card_closed(skipped: bool, lesson: Dictionary) -> void:
 
 
 func _accept_balloon() -> void:
+	if _shown.get("box", false) and not _shown.get("once", false):
+		var data := record(active)
+		var read: Array = data.get("read", [])
+		if not step in read:
+			read.append(step)
+		data.read = read
+		GameState.week.tutorial[active] = data
+		active = ""
+		_reset_hand()
+		Events.week_tutorial_changed.emit()
+		_pick()  # a fala seguinte entra na hora, sem ele voltar à frase de sempre no meio
+		return
 	if _shown.get("sequence", false) and _shown.has("steps"):
 		_next_sequence_step()
 		return
@@ -823,7 +873,8 @@ func _input(event: InputEvent) -> void:
 	if click == null or click.button_index != MOUSE_BUTTON_LEFT or not visible or not _reading():
 		return
 	if click.pressed:
-		_press_at = click.position if _anchor_rect.has_point(click.position) else Vector2.INF
+		# Na caixa do Feirante qualquer toque passa a fala: quem já entendeu não espera.
+		_press_at = click.position if _anchor_rect.has_point(click.position) or _host_reads() else Vector2.INF
 	elif _press_at.is_finite():
 		if click.position.distance_to(_press_at) < 12.0:
 			_accept_tapped.call_deferred(active, step)
@@ -880,7 +931,7 @@ func _selector_open() -> bool:
 
 
 func _sheet_open() -> bool:
-	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or WalkBox.current() != null or MarketStall.current() != null or BagPage.overlay() != null or MissionTalk.current() != null
+	return main.get_node("Sheet").call("is_open") or BoxGuide.board(get_tree()) != null or FramePanel.current() != null or WalkBox.current() != null or MarketStall.current() != null or BagPage.overlay() != null or MissionTalk.current() != null
 
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.
