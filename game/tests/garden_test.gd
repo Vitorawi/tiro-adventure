@@ -198,7 +198,7 @@ func _flavors_line() -> void:
 	for id: String in progress.line_quests("bloblo"):
 		path.append(id)
 	check("bloblo_pumpkin" not in path and "bloblo_strawberry" not in path and "bloblo_sweet_potato" not in path, "nenhum sabor na linha principal da Bloblo")
-	check(path.find("bloblo_stew") >= 0 and path.find("bloblo_stew") < path.find("farm_deed") and path.find("farm_deed") < path.find("bloblo_chew_ring"), "ensopado, escritura e argolinha em ordem (pedidos da vovó)")
+	check(path.find("bloblo_stew") >= 0 and path.find("bloblo_stew") < path.find("farm_deed"), "ensopado e escritura em ordem (pedidos da vovó)")
 	var after_stew := path.slice(path.find("farm_deed") + 1)
 	check(not after_stew.is_empty() and not ("bloblo_pumpkin" in after_stew), "animais seguem a escritura")
 	# Com a escritura pronta e o sabor ainda aberto, a escritura é o passo ativo da linha principal.

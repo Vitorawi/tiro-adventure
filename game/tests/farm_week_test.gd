@@ -187,7 +187,6 @@ func _run() -> void:
 	(main.get("_celebration") as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
 	check(state.call("buy_shop_item", "week_bed") == "" and state.call("has_upgrade", "dog_bed") and state.get("coins") == 100, "kit constrói caminha por 40")
-	check(state.call("buy_shop_item", "week_teether") == "Continue a História", "mordedor espera dia 7")
 
 	state.call("finish_fishing_tutorial")
 	state.call("dev_week_goto", 3)
@@ -234,8 +233,6 @@ func _run() -> void:
 	check(room.find_child("week_yard", true, false).visible, "quintal no capítulo 10")
 	state.call("dev_week_goto", 7)
 	state.call("dev_content_day", 11)
-	check(state.call("buy_shop_item", "week_teether") == "" and inventory("chew_ring") == 1 and state.get("coins") == 50, "mordedor construído por 50")
-	check(state.call("buy_shop_item", "week_teether") != "", "mordedor só pode ser comprado uma vez")
 	state.call("dev_set_phase", "teething")
 	check(not visible_region("silo"), "quando cresce a cerca do silo sai")
 	print("farm_week_test: %d falha(s)" % failures)

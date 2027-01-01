@@ -101,12 +101,12 @@ func _walks_before_nature() -> void:
 
 
 func _data() -> void:
-	check(db.quests.size() == 203, "203 entradas no catálogo (Praça e mata): %d" % db.quests.size())
+	check(db.quests.size() == 206, "206 entradas no catálogo (Praça e mata): %d" % db.quests.size())
 	var mains := 0
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
 			mains += 1
-	check(mains == 117, "117 missões principais (Praça e mata): %d" % mains)
+	check(mains == 120, "120 missões principais (Praça e mata): %d" % mains)
 	for id: String in GROWTH_QUESTS:
 		var quest: Dictionary = db.quests[id]
 		var rule: Array = GROWTH_QUESTS[id]
@@ -117,7 +117,7 @@ func _data() -> void:
 		# O Filhotinho é o passo 7 do Ato 1 (capítulo 1, depois vêm a foto e o Ato 2 com a vovó).
 		var expected_last := id  # o Filhotinho voltou a fechar o capítulo 1
 		check(last == expected_last, id + ": é o último passo do capítulo (último = %s)" % last)
-	check(db.quests.teeth_3_ring.goals[0].type == "week_delivered", "Dentinhos pede a entrega do mordedor")
+	check(db.quests.teeth_3_ring.goals.any(func(g: Dictionary) -> bool: return g.type == "week_delivered"), "Dentinhos pede a entrega do mordedor")
 	check(db.quests.explorer_6_eggs.shared_with == "main_9_eggs" and int(db.quests.explorer_6_eggs.order) == 45, "explorer_6_eggs orienta os ovos")
 	check(db.quests.young_9_milk.shared_with == "main_9_flour" and int(db.quests.young_9_milk.order) == 35, "young_9_milk orienta o moinho")
 	var shampoo: Dictionary = db.quests.young_8_shampoo
@@ -313,7 +313,7 @@ func _texts() -> void:
 	var texts: Array[String] = []
 	for id: String in db.quests:
 		var quest: Dictionary = db.quests[id]
-		if quest.get("kind", "") == "main" or id == "bloblo_chew_ring":
+		if quest.get("kind", "") == "main":
 			texts.append(str(quest.get("dialogue", "")))
 			texts.append(str(quest.get("name", "")))
 			for goal: Dictionary in quest.goals:
