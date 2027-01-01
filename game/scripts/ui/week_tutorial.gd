@@ -554,6 +554,9 @@ func _host_on_screen() -> Control:
 	var board := BoxGuide.board(get_tree())
 	if board != null and not _behind_layer(board):
 		return board
+	var kitchen := CookPanel.current() as KitchenPanel
+	if kitchen != null and kitchen.from_box and not kitchen.closing:
+		return kitchen  # a banca continua aberta por trás dela
 	if MarketStall.current() != null:
 		return MarketStall.current()
 	if SeedBox.current() != null:

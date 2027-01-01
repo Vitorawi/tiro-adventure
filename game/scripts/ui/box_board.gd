@@ -1695,7 +1695,11 @@ func _coast(delta: float) -> void:
 
 func guide_state() -> Dictionary:
 	var inside: Dictionary = _view.get("inside", {})
-	return {"phase": phase, "filled": inside.size(), "stuck": str(_view.get("stuck", "")) != "", "one": bool(_view.get("one", false)),
+	var made := GameState.box_made()
+	# "fire": tudo o que falta já está no fogão (ou pronto nele, esperando alguém pegar).
+	var away: Array = (_view.get("types", []) as Array).filter(func(type: String) -> bool: return not inside.has(type))
+	var fire: bool = not away.is_empty() and away.all(func(type: String) -> bool: return made.has(type) and str(made[type].where) == "stove")
+	return {"phase": phase, "fire": fire, "filled": inside.size(), "stuck": str(_view.get("stuck", "")) != "", "one": bool(_view.get("one", false)),
 		"known": inside.values().any(func(dish: Dictionary) -> bool: return bool(dish.old))}
 
 
@@ -1726,7 +1730,8 @@ func tutorial_rect(id: String) -> Rect2:
 				spot = Rect2(_value.position, _value.size)
 		"@box_invent":
 			if fill:
-				spot = Rect2(_shelf_box.position + _invent.position, _invent.size)
+				# a mãozinha toca embaixo do nome, sem cobrir "Inventar"
+				spot = Rect2(_shelf_box.position + _invent.position + Vector2(0, _invent.size.y * 0.64), _invent.size * Vector2(1, 0.36))
 		"@box_tip":
 			if fill and _tip.visible:
 				spot = Rect2(_deal.position + _tip.position, _tip.size)

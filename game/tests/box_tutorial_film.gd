@@ -12,6 +12,7 @@ var dishes := 3
 var heard: Array[String] = []
 var shots := 0
 var film := false
+var scene := ""  # só uma lição de depois: stuck, known, one, buy, ring
 var dot: Panel
 
 
@@ -20,6 +21,7 @@ func _initialize() -> void:
 		if arg.begins_with("--out="): out = arg.trim_prefix("--out=")
 		if arg.begins_with("--dishes="): dishes = int(arg.trim_prefix("--dishes="))
 		if arg == "--film": film = true
+		if arg.begins_with("--scene="): scene = arg.trim_prefix("--scene=")
 	_run.call_deferred()
 
 
@@ -128,9 +130,9 @@ func _run() -> void:
 	state.call("reset")
 	state.progress.seen["intro"] = true
 	state.call("dev_set_phase", "puppy")
-	_claim_before("week_cart_order")
+	_claim_before({"": "week_cart_order", "ring": "teeth_3_ring"}.get(scene, "week_bridge"))
 	for lesson: Dictionary in db.week_tutorials:
-		if not lesson.get("box", false):
+		if not lesson.get("box", false) or scene != "" and lesson.id != {"stuck": "box_tip", "known": "box_known", "one": "box_one", "buy": "box_buy", "ring": "box_ring"}.get(scene):
 			state.week.tutorial[lesson.id] = {"done": true}
 	state.week.tutorial["arrival"] = {"done": true}
 	state.coins = 60
@@ -140,6 +142,9 @@ func _run() -> void:
 	state.progress.stats["talk:merchant"] = 1
 	state.progress.seen["npc_intro:merchant"] = true
 	state.call("_mark_all_seen")
+	state.call("dev_grant_upgrade", "stove")
+	for item: String in ["zucchini", "oat", "tomato", "sweet_potato"]:
+		if db.items.has(item): state.inventory.add(item, 5)
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	if out != "": RenderingServer.render_loop_enabled = false
@@ -152,21 +157,42 @@ func _run() -> void:
 	main.call("_on_world_requested", "farm", "")
 	main.call("show_screen", &"map")
 	await wait(1.6)
+	if scene != "": _prepare()
 	load("res://scripts/ui/places.gd").call("open", "farm", "week_cart")
-	_cook(dishes)
+	if scene == "": _cook(dishes)
 	await wait(0.3)
 	if board() == null:
 		return _end("a caixa não abriu")
+	if scene != "":
+		await _late()
+		return
 	var closed_at := -1.0
 	var clock := 0.0
 	var quiet := 0.0
 	var last := ""
-	while clock < 90.0:
+	while clock < (170.0 if dishes < 3 else 90.0):
 		await wait(0.2)
 		clock += 0.2
 		var id := str(guide.get("active")) if guide.visible else ""
 		var step := int(guide.get("step"))
 		var key := "%s/%d" % [id, step]
+		if await _cooking():
+			quiet = 0.0
+			last = ""
+			continue
+		if board() == null or not board().is_visible_in_tree():
+			quiet += 0.2
+			if id != "" and str(guide.get("_anchor_name")) != "":
+				quiet = 0.0
+				if key != last:
+					last = key
+					clock += await _kitchen(id, step)
+					last = ""
+			elif quiet > 2.0 and (state.call("station", "stove").queue as Array).any(func(entry: Dictionary) -> bool: return float(entry.ready_at) > float(state.call("now"))):
+				_pass_time()  # já sabe que é esperar: o guia fica quieto
+			elif quiet > 12.0:
+				return _end("guia mudo na cozinha")
+			continue
 		var now: Dictionary = board().call("guide_state")
 		if int(state.progress.stat("box_closed")) > 0 and closed_at < 0.0:
 			closed_at = clock
@@ -207,12 +233,73 @@ func _run() -> void:
 		elif stage.get("gesture", "") == "box":
 			await drag(spot.get_center(), (board().call("tutorial_rect", "@box_slots") as Rect2).get_center())
 			last = ""
-		elif stage.target == "@box_invent":
-			_cook(1)  # até a cozinha responder "inv_box": o prato aparece pronto
-			last = ""
 		else:
 			await tap(spot.get_center())
 	_end("" if int(state.progress.stat("box_closed")) > 0 else "a caixa não fechou")
+
+
+## As lições de depois da primeira caixa: monta a caixa no ponto certo e confere a fala e onde ela aponta.
+func _prepare() -> void:
+	var rules: GDScript = load("res://scripts/state/box_rules.gd")
+	state.progress.stats["box_closed"] = 3
+	state.week.box["n"] = 3
+	state.week.box["stars"] = int(rules.call("stars_at", 5)) if scene == "one" else 7
+	var order: Dictionary = state.call("_box_order")
+	if scene not in ["stuck", "known"]: return
+	for type: String in order.types:
+		for found: Dictionary in rules.call("possible", type, order.limits, int(order.day)):
+			var dish: Array = found.it
+			var stuck: bool = str(rules.call("stuck", order, {type: dish}, int(order.day))) != ""
+			if stuck != (scene == "stuck"): continue
+			var item: String = load("res://scripts/state/dish_rules.gd").call("make_id", type, dish, 1)
+			db.call("ensure_dish", item)
+			state.inventory.add(item, 1)
+			if scene == "known": state.week.box.get_or_add("seen", {})[rules.call("key", type, dish)] = 1
+			state.week.box["inside"][type] = item
+			return
+
+
+func _late() -> void:
+	var clock := 0.0
+	while clock < 24.0 and not guide.visible:
+		await wait(0.2)
+		clock += 0.2
+	await wait(1.2)
+	var id := str(guide.get("active"))
+	print("%s: %.1f s, %s/%d, balão: %s, caixa %s" % [scene, clock, id, guide.get("step"), board().get("_said"), board().call("guide_state")])
+	await shot(scene)
+	quit(0 if id != "" else 1)
+
+
+## O Cozinhar junto abriu: aqui só interessa a caixa, então o robô usa o Pular dele.
+func _cooking() -> bool:
+	var game: Control = load("res://scripts/ui/cook_together.gd").call("current")
+	if game == null: return false
+	await wait(1.4 if film else 0.3)
+	game.call("skip")
+	await wait(0.4)
+	return true
+
+
+## Na cozinha: toca onde a lição aponta. "Está no fogo" = passa o tempo.
+func _kitchen(id: String, step: int) -> float:
+	var lesson: Dictionary = db.week_tutorials.filter(func(one: Dictionary) -> bool: return one.id == id)[0]
+	var stage: Dictionary = lesson.steps[step]
+	heard.append("cozinha %s/%d  %s  %s" % [id, step, stage.target, stage.say])
+	await wait(1.3 if film else 0.7)
+	await shot("cozinha_%d_%s" % [step, str(stage.target).trim_prefix("@")])
+	if int(guide.get("step")) != step: return 1.3
+	await tap((guide.call("_target", str(stage.target)) as Rect2).get_center())
+	if stage.target == "@inv_fire":
+		await wait(0.8)
+		_pass_time()
+	await wait(0.5)
+	return 2.0
+
+
+func _pass_time() -> void:
+	for entry: Dictionary in state.call("station", "stove").queue: entry.ready_at = 0.0
+	root.get_node("Events").state_changed.emit()
 
 
 func _end(problem: String) -> void:
