@@ -107,6 +107,7 @@ func _run() -> void:
 	await wait(0.6)
 	state.call("dev_set_phase", "puppy")
 	state.call("dev_jump_to_chapter", 4)
+	state.call("dev_grant_upgrade", "stove")
 	state.coins = 140
 	if level > 1:
 		state.call("_dev_box", "box_level", level)
@@ -128,6 +129,20 @@ func _run() -> void:
 	await wait(1.6)
 	print("fase ", board().call("guide_state"))
 	if wants("abre"): await shot("1_abre")
+	if "comprar" in only:
+		await tap(node("NotebookTab_buy").get_global_rect().get_center())
+		await wait(1.2)
+		await shot("c1_comprar")
+		print("fase ", board().call("guide_state") if board() != null else "sem caixa")
+		var first := node("BuyGrid").find_child("Buy_*", true, false) as Control
+		await tap(first.get_global_rect().get_center())
+		await wait(1.0)
+		await shot("c2_escolhido")
+		await tap(node("NotebookTab_box").get_global_rect().get_center())
+		await wait(1.2)
+		await shot("c3_volta")
+		quit()
+		return
 	if "cozinha" in only:
 		await _kitchen()
 		quit()
@@ -216,14 +231,13 @@ func _kitchen() -> void:
 		await wait(3.6)
 		print("depois: objetivo ", panel.get("goal"), " feito ", (state.call("box_made") as Dictionary).keys())
 		if round_index == 0: await shot("k6_proximo")
+		for entry: Dictionary in state.call("station", "stove").queue: entry.ready_at = 0.0
+		await wait(1.0)
+		if round_index == 0: await shot("k6b_pronto_no_fogo")
+		panel.call("_collect")
+		await wait(1.4)
 	await wait(0.6)
 	await shot("k7_tres_prontos")
-	for entry: Dictionary in state.call("station", "stove").queue: entry.ready_at = 0.0
-	panel.call("flush")
-	await wait(0.5)
-	panel.call("_collect")
-	await wait(1.6)
-	await shot("k8_pegos")
 	var back: Rect2 = panel.call("tutorial_rect", "inv_back")
 	print("inv_back ", back)
 	await tap(back.get_center())

@@ -1755,6 +1755,9 @@ func _invent_view() -> Dictionary:
 			"main": {"text": "Completa, Tiro!", "kind": "go", "run": complete, "node": "IdeaButton"}})
 		if _box_type() != "":
 			view["fit"] = _box_fit()
+			if str(view.fit[0]) == "no" and str(GameState.box_fit(type_id, picks).why) != "type":
+				var wrong := str(GameState.box_fit(type_id, picks).who)
+				view.main = {"text": "Tirar %s" % BoxBoard.the(wrong).substr(2), "kind": "go", "run": _take_wrong.bind(wrong), "node": "TakeWrong"}
 		return view
 	else:
 		var type_name := str(DishRules.type_def(type_id).name)
@@ -2122,6 +2125,13 @@ func _aim_box(id: String, from: Vector2 = Vector2.INF) -> void:
 				if run == _run and bite in _pot.bites:
 					_pot.land(bite))
 	_pot._tint()
+
+
+func _take_wrong(ingredient: String) -> void:
+	for i in range(_pot.bites.size() - 1, -1, -1):
+		if _pot.bites[i].id == ingredient:
+			take_out(_pot.bites[i])
+			return
 
 
 ## Este prato entra na caixa como novidade?

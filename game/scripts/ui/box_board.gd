@@ -978,7 +978,7 @@ func _ask_kitchen(type: String) -> void:
 # --- Cheia: a tampa ---------------------------------------------------------------------
 
 const LID_WAIT := 184.0
-const LID_ON := -4.0
+const LID_ON := -12.0
 
 ## Voltou da cozinha: o que ficou pronto entra na prateleira à vista.
 func back_from_kitchen() -> void:
@@ -1045,6 +1045,9 @@ func _shut(few: bool) -> void:
 	_ok.visible = false
 	_tip.visible = false
 	_few.visible = false
+	for type: String in _slots:  # selo e check não podem espiar por baixo da tampa
+		for part: String in ["tag", "check"]:
+			_act(_slots[type][part], "bye", 160, func(node: Control, p: float) -> void: node.modulate.a = 1.0 - p)
 	_lid.visible = true
 	_lid.modulate.a = 1.0
 	_lid.scale = Vector2.ONE
@@ -1134,7 +1137,7 @@ func _carry(sent: Dictionary) -> void:
 # --- Presente e resultado ----------------------------------------------------------------
 
 func _add_rays(host: Control, center: Vector2, side: float) -> void:
-	var rays := _pic(host, load("res://assets/sprites/ui/fx/rays.png") as Texture2D, Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side)), "Rays")
+	var rays := _pic(host, load("res://assets/sprites/ui/missions/rays.png") as Texture2D, Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side)), "Rays")
 	rays.pivot_offset = Vector2(side, side) / 2.0
 	rays.modulate = Color(1, 0.95, 0.7, 0.55)
 	_rays.append(rays)
@@ -1147,7 +1150,7 @@ func _show_gift(done: Callable) -> void:
 	_man_y = float(_gap.down) - MAN.y
 	bar_asked.emit(false)
 	var y: float = float(_gap.crate) + 158.0
-	_add_rays(_stage, Vector2(180, y + 62), 300.0)
+	_add_rays(_stage, Vector2(180, y + 62), 420.0)
 	_gift_button = _tap(_stage, Rect2(115, y, 130, 130), "OpenGift", _open_gift.bind(done))
 	_pic(_gift_button, art("gift.png"), Rect2(0, 0, 130, 130), "Gift")
 	_gift_button.pivot_offset = Vector2(65, 130)
@@ -1266,7 +1269,6 @@ func _result_dishes(card: Control, sent: Dictionary) -> void:
 
 
 func _result_level(card: Control, sent: Dictionary) -> void:
-	_add_rays(card, Vector2(172, 120), 210.0)
 	_plaque(card, "Nível %d!" % int(sent.after.level), Rect2(52, 98, 240, 46), 24, "bar")
 	var gains: Array[Dictionary] = []
 	var rewards: Dictionary = sent.rewards
@@ -1431,9 +1433,12 @@ func _place_balloon() -> void:
 	if _said == "":
 		return
 	var wide := 176.0
-	var fitted := HomeText.fit(_speech, _said, wide - 22.0, [16, 15, 14, 13] as Array[int], 3)
-	var tall := maxf(46.0, HomeText.height_of(int(fitted.lines), int(fitted.px)) + 18.0)
-	_balloon.position = Vector2(176, float(_gap.speech))
+	var fitted := HomeText.fit(_speech, _said, wide - 22.0, [16, 15, 14] as Array[int], 2)
+	if int(fitted.lines) > 2:
+		fitted = HomeText.fit(_speech, _said, wide - 22.0, [15, 14, 13] as Array[int], 3)
+	var tall := maxf(46.0, HomeText.height_of(int(fitted.lines), int(fitted.px)) + 16.0)
+	# Quem pediu a caixa e a Dica ficam logo embaixo: fala comprida sobe, nunca desce em cima deles.
+	_balloon.position = Vector2(176, minf(float(_gap.speech), float(_gap.crate) - 64.0 - tall) if phase not in ["send", "gift", "result"] else float(_gap.speech))
 	_balloon.size = Vector2(wide, tall)
 	_balloon.pivot_offset = Vector2(0, tall * 0.6)
 	MarketStall.fit_paper(_balloon_art, Rect2(Vector2.ZERO, _balloon.size))
