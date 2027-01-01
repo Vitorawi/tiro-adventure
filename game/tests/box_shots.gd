@@ -128,6 +128,10 @@ func _run() -> void:
 	await wait(1.6)
 	print("fase ", board().call("guide_state"))
 	if wants("abre"): await shot("1_abre")
+	if "cozinha" in only:
+		await _kitchen()
+		quit()
+		return
 	var dishes := cook_all()
 	await wait(0.7)
 	if wants("pronto"): await shot("2_pratos_prontos")
@@ -161,3 +165,72 @@ func _run() -> void:
 	print("fase ", board().call("guide_state"), " estrelas ", state.call("box_stars"))
 	if wants("outra"): await shot("10_outra_caixa")
 	quit(0)
+
+
+func kitchen() -> Control:
+	return main.find_child("CookPanel", true, false) as Control if main.find_child("CookPanel", true, false) != null else load("res://scripts/ui/cook_panel.gd").call("current")
+
+
+## Da caixa à cozinha e de volta: o bilhete, os dourados, o veredito, cozinhar, os três prontos.
+func _kitchen() -> void:
+	await tap_rect("@box_invent")
+	await wait(1.6)
+	var panel := kitchen()
+	print("cozinha ", panel != null, " objetivo ", panel.get("goal"), " bilhetes ", (panel.get("orders") as Array).map(func(o: Dictionary) -> String: return o.id))
+	await shot("k1_panela_vazia")
+	await _golds(panel)
+	# um que não cabe
+	var left: Dictionary = state.call("box_left", panel.call("_box_type"))
+	for id: String in panel.call("_pantry"):
+		if not left.has(id) and int(panel.call("left_of", id)) > 0:
+			panel.call("put", id)
+			break
+	await wait(1.0)
+	await shot("k2_nao_cabe")
+	panel.call("take_out", panel.get("_pot").bites[0])
+	await wait(0.6)
+	for round_index in 3:
+		var type: String = panel.call("_box_type")
+		if type == "": break
+		var order: Dictionary = state.call("_box_order")
+		var inside := {}
+		var made: Dictionary = state.call("box_made")
+		for other: String in made: inside[other] = made[other].it
+		var plan: Array = load("res://scripts/state/box_rules.gd").call("plan", order, inside, {}, state.week.box.get("seen", {}), int(order.day))
+		var dish: Dictionary = plan.filter(func(d: Dictionary) -> bool: return d.t == type)[0]
+		for i in dish.it.size():
+			await _golds(panel)
+			var aim: Rect2 = panel.call("tutorial_rect", "inv_box")
+			if aim.size == Vector2.ZERO: print("SEM inv_box")
+			panel.call("put", dish.it[i])
+			await wait(0.8)
+			if round_index == 0 and i == 0: await shot("k3_um")
+		await wait(0.5)
+		if round_index == 0: await shot("k4_cabe")
+		print("veredito ", panel.call("_box_fit"), " prato ", dish)
+		var button: Control = panel.get("_card").main_button
+		await tap(button.get_global_rect().get_center())
+		await wait(1.3)
+		var fresh := main.find_child("NewDish", true, false) as Control
+		if round_index == 0: await shot("k5_novo")
+		await wait(3.6)
+		print("depois: objetivo ", panel.get("goal"), " feito ", (state.call("box_made") as Dictionary).keys())
+		if round_index == 0: await shot("k6_proximo")
+	await wait(0.6)
+	await shot("k7_tres_prontos")
+	for entry: Dictionary in state.call("station", "stove").queue: entry.ready_at = 0.0
+	panel.call("flush")
+	await wait(0.5)
+	panel.call("_collect")
+	await wait(1.6)
+	await shot("k8_pegos")
+	var back: Rect2 = panel.call("tutorial_rect", "inv_back")
+	print("inv_back ", back)
+	await tap(back.get_center())
+	await wait(1.6)
+	print("voltou ", board() != null and board().is_visible_in_tree(), " ", board().call("guide_state"), " prateleira ", (state.call("box_shelf") as Array).map(func(d: Dictionary) -> Array: return [d.item, d.barred]))
+	await shot("k9_de_volta")
+
+
+func _golds(panel: Control) -> void:
+	print("dourados ", panel.call("_hints"), " panela ", panel.get("picks"), " cartão ", panel.get("_card").get("_fit_seen"))

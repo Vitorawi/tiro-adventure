@@ -85,6 +85,11 @@ static func serves(order: Dictionary, item: String, with_stars: bool = false) ->
 		return DishRules.is_meal(str(dish.type)) and not GameState.growth.phase_dishes.has(str(dish.key)) and (pool.is_empty() or str(dish.type) in pool)
 	if food.has("taste"):
 		return GameState._novel_food_matches(item, str(food.taste))
+	if food.has("box"):
+		if str(dish.type) != str(food.box):
+			return false
+		var fit := GameState.box_fit(str(dish.type), dish.ingredients)
+		return bool(fit.fits) and not bool(fit.old) and str(fit.why) not in ["jam", "again"]
 	if food.has("type") or food.has("with"):
 		return GameState.cart_line_stars({"type": food.get("type", ""), "with": food.get("with", "")}, item) > 0
 	return true
@@ -211,23 +216,18 @@ static func _wish() -> Array[Dictionary]:
 	return result
 
 
-## Uma linha do pedido da carroça = um bilhete ("Sopinha com peixe"); a entrega é lá, com tudo junto.
+## A caixa do Feirante: um bilhete por tipo de prato que falta nela. O prato pronto que cabe já vale; é só levar.
 static func _cart() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	for id: String in GameState.cart_order_ids():
-		if GameState.cart_is_wood(id) or GameState.cart_order_delivered(id):
+	var view := GameState.box_view()
+	if view.is_empty():
+		return result
+	var made := GameState.box_made()
+	for type: String in view.types:
+		if (view.inside as Dictionary).has(type):
 			continue
-		var lines: Array = GameState.cart_order_view(id).get("lines", [])
-		for i in lines.size():
-			var line: Dictionary = lines[i]
-			var food := {}
-			if str(line.type) != "": food["type"] = str(line.type)
-			if str(line.with) != "": food["with"] = str(line.with)
-			var text := str(DishRules.type_def(str(line.type)).get("name", "Prato"))
-			if str(line.with) != "":
-				text += " com " + str(line.with_name).to_lower()
-			result.append(_order("cart:%s:%d" % [id, i], "merchant", text, int(line.count), int(line.have), food,
-				{"type": str(line.type), "ingredient": str(line.with), "done": "take", "go": {"world": "farm", "place": "week_cart"}}))
+		result.append(_order("box:" + type, "merchant", str(DishRules.type_def(type).get("name", "Prato")), 1, int(str(made.get(type, {}).get("where", "")) == "bag"),
+			{"box": type}, {"type": type, "done": "take", "go": {"world": "farm", "place": "week_cart"}}))
 	return result
 
 

@@ -5190,6 +5190,94 @@ func box_keeps(item_id: String) -> bool:
 	return false
 
 
+var _box_memo: Dictionary = {}
+
+
+## Os lugares da caixa contando o que já está feito: dentro dela, na geladeira ("bag") ou no fogão ("stove").
+## Só vale prato novo para o Feirante que ainda deixa fechar os outros. {tipo: {item, it, where}}. Para a cozinha.
+func box_made() -> Dictionary:
+	if not box_open():
+		return {}
+	var order := _box_order()
+	var day := int(order.day)
+	var key := hash([week.box, inventory.counts, station("stove").queue, day])
+	if _box_memo.get("key", 0) == key:
+		return _box_memo.made
+	var inside := _box_inside()
+	var made := {}
+	for type: String in inside:
+		made[type] = {"item": str(week.box.inside[type]), "it": inside[type], "where": "box"}
+	var seen: Dictionary = week.box.get("seen", {})
+	var ready: Array[Dictionary] = []
+	for dish: Dictionary in box_shelf():
+		if not dish.old and (dish.barred as Dictionary).is_empty():
+			ready.append({"item": str(dish.item), "type": str(dish.type), "it": dish.it, "where": "bag"})
+	for entry: Dictionary in station("stove").queue:
+		var item := Database.entry_output(entry)
+		var dish := dish_of_item(item)
+		if not dish.is_empty() and not dish.ingredients.is_empty() and not seen.has(BoxRules.key(str(dish.type), dish.ingredients)):
+			ready.append({"item": item, "type": str(dish.type), "it": dish.ingredients, "where": "stove"})
+	for dish: Dictionary in ready:
+		if inside.has(dish.type) or not BoxRules.barred(order, inside, dish.type, dish.it).is_empty():
+			continue
+		inside[dish.type] = dish.it
+		if BoxRules.plan(order, inside, {}, seen, day) == null:
+			inside.erase(dish.type)
+			continue
+		made[dish.type] = {"item": dish.item, "it": dish.it, "where": dish.where}
+	_box_memo = {"key": key, "made": made, "fits": {}}
+	return made
+
+
+## O que a caixa ainda aceita num prato deste tipo, descontando os outros lugares (com o que já está feito).
+func box_left(type: String) -> Dictionary:
+	if not box_open():
+		return {}
+	var left: Dictionary = _box_order().limits
+	var made := box_made()
+	for other: String in made:
+		if other != type:
+			left = BoxRules.minus(left, made[other].it)
+	return left
+
+
+## O que o Feirante diria de um prato, antes de cozinhar: {fits, why, who, old}. `why`: "type" (não pediu), "much" (já usou o
+## `who`), "never" (a caixa não leva `who`), "swap" (troca um feito), "jam" (o tipo `who` fica sem jeito), "again" (outro
+## vai repetir) ou "" (certinho).
+func box_fit(type: String, ingredients: Array) -> Dictionary:
+	if not box_open() or type not in (_box_order().types as Array):
+		return {"fits": false, "why": "type", "who": type, "old": false}
+	var made := box_made()
+	var memo := "%s|%s" % [type, ingredients]
+	if _box_memo.fits.has(memo):
+		return _box_memo.fits[memo]
+	var order := _box_order()
+	var day := int(order.day)
+	var seen: Dictionary = week.box.get("seen", {})
+	var old: bool = seen.has(BoxRules.key(type, ingredients))
+	var result := {"fits": true, "why": "", "who": "", "old": old}
+	var left := box_left(type)
+	var used := BoxRules.counts(ingredients)
+	for id: String in used:
+		if int(used[id]) > int(left.get(id, 0)):
+			result.merge({"fits": false, "why": "much" if (order.limits as Dictionary).has(id) else "never", "who": id}, true)
+			break
+	if result.fits:
+		var inside := {}
+		for other: String in made:
+			inside[other] = made[other].it
+		inside[type] = ingredients
+		var jam := BoxRules.stuck(order, inside, day)
+		if jam != "":
+			result.merge({"why": "jam", "who": jam}, true)
+		elif not old and BoxRules.plan(order, inside, {}, seen, day) == null:
+			result.why = "again"
+		elif made.has(type):
+			result.why = "swap"
+	_box_memo.fits[memo] = result
+	return result
+
+
 func box_tip_price() -> int:
 	var worth := BoxRules.worth(int(week.box.get("paid", 0)), 0)
 	return int(Database.merchant_box.tip_cost) if worth > 1 else 0
