@@ -9,7 +9,12 @@ const SIZE := Vector2(46.0, 82.0)
 const TIP := Vector2(27.0, 3.0)  ## a ponta do dedo dentro do desenho
 const LATE := 0.65  ## espera depois que o passo começa
 const BACK := 2.4  ## espera depois que a pessoa solta o dedo
-const ROOM := 62.0  ## altura que a mão precisa abaixo do ponto; sem ela (abas), a mão vem de cima, apontando para baixo
+const EDGE := 4.0  ## folga da mão até a borda da tela
+const REST := Vector2(8, 16)  ## "tap": o quanto a mão recua entre um toque e outro
+## Perto de uma borda a mão entra na diagonal, para aparecer inteira. Ordem de preferência (o lado vem do ponto).
+const LEANS := [0.0, 0.7, 1.0, 2.3, 1.3, 2.0]
+## Contorno do desenho, de 0 a 1 (o dedo fica à direita em cima; os cantos da imagem são vazios).
+const OUTLINE: Array[Vector2] = [Vector2(0.52, 0), Vector2(0.9, 0), Vector2(0.06, 0.4), Vector2(0.98, 0.4), Vector2(0, 0.55), Vector2(1, 0.68), Vector2(0.06, 0.76), Vector2(0.26, 1), Vector2(0.9, 1)]
 
 ## Quadros de cada gesto: duração, momentos, deslocamento (x, y), escala e transparência.
 const TAP := [1.5, [0.0, 0.2, 0.42, 0.62, 0.9, 1.0],
@@ -31,6 +36,7 @@ var _width := 52.0
 var _wait := 0.0
 var _clock := 0.0
 var _held := false
+var _tilt := 0.0  ## inclinação que está valendo; só muda quando a mão deixa de caber
 var _lean := 0.0  ## "tap": inclinação da mão (radianos), para ela entrar pelo lado e não tapar o que está embaixo
 
 
@@ -85,6 +91,7 @@ func rest() -> void:
 func restart(late: float = LATE) -> void:
 	_wait = late
 	_clock = 0.0
+	_tilt = _lean if kind == "tap" else 0.0
 	hide()
 
 
@@ -127,13 +134,46 @@ func _process(delta: float) -> void:
 	if not from.is_finite() or not to.is_finite():
 		if visible: hide()
 		return
-	rotation = (_lean if _lean != 0.0 else (PI if from.y + ROOM > get_viewport_rect().size.y else 0.0)) if kind == "tap" else 0.0
+	_tilt = fit_lean(_spots(from, to), get_viewport_rect().size, SIZE, TIP, _tilt, REST if kind == "tap" else Vector2.ZERO)
+	rotation = _tilt
 	if Motion.reduced:
 		_pose(from, 1.0, 1.0)
 	else:
 		_clock += delta
 		_draw_gesture(from, to)
 	if not visible: show()
+
+
+## Por onde a ponta do dedo passa neste gesto, na tela.
+func _spots(from: Vector2, to: Vector2) -> PackedVector2Array:
+	match kind:
+		"pat": return [from + Vector2(-_width, 0), from + Vector2(_width, 5)]
+		"rub": return [from, to + Vector2(-46, -30), to + Vector2(46, 34)]
+		"drag": return [from, to]
+	return [from]
+
+
+## A inclinação (radianos) em que a mão, com a ponta em todos esses pontos, aparece inteira na tela. `now` continua
+## valendo enquanto couber, para a mão não ficar virando no meio do gesto. Se nenhuma couber, a que menos sai.
+static func fit_lean(spots: PackedVector2Array, screen: Vector2, hand: Vector2, tip: Vector2, now := 0.0, rest := Vector2.ZERO) -> float:
+	var side := 1.0 if spots[0].x >= screen.x * 0.5 else -1.0
+	var options: Array[float] = [now]
+	for lean: float in LEANS:
+		options.append_array([lean * side, -lean * side])
+	var best := now
+	var least := INF
+	for lean: float in options:
+		var out := 0.0
+		for edge in OUTLINE:
+			for spot: Vector2 in spots:
+				var p := spot + (edge * hand - tip).rotated(lean)
+				if edge.y > 0.3: p += rest.rotated(lean)
+				out += maxf(0.0, EDGE - p.x) + maxf(0.0, p.x - screen.x + EDGE) + maxf(0.0, EDGE - p.y) + maxf(0.0, p.y - screen.y + EDGE)
+		if out < least - 0.01:
+			least = out
+			best = lean
+			if out <= 0.0: break
+	return best
 
 
 static func _point(value: Variant) -> Vector2:

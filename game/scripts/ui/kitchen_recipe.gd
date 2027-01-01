@@ -60,6 +60,9 @@ var _main_run := func() -> void: pass
 var _side_run := func() -> void: pass
 
 
+var _mood: Panel
+
+
 func _init() -> void:
 	size = BOX
 	custom_minimum_size = BOX
@@ -76,6 +79,9 @@ func _init() -> void:
 	_row.name = "Ingredients"
 	main_button = _button("QueueButton", func() -> void: _main_run.call())
 	side_button = _button("TogetherButton", func() -> void: _side_run.call())
+	_mood = HomeUi.patch(self, Rect2(8, -15, 90, 22), Color("fff7e8"), 11)
+	_mood.name = "DishTaste"
+	_mood.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff7e8"), 11, WOOD, 2))
 	_ring = HomeUi.patch(self, Rect2(BOX.x - 29.0, -10, 37, 37), Color.WHITE, 19)
 	_ring.name = "Asker"
 	_ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -103,7 +109,7 @@ func dress(view: Dictionary, animate: bool = false) -> void:
 	_side_run = side.get("run", func() -> void: pass)
 	var units: Array = view.get("units", [])
 	var key := str([view.get("name"), view.get("sub"), view.get("have"), view.get("stars"), view.get("gold"), main.get("text"), main.get("kind"), main.get("node"), side.get("kind"),
-		units.map(func(unit: Dictionary) -> String: return "%s%s%s%s" % [unit.get("id"), unit.need, unit.label, unit.state]), view.get("face")])
+		units.map(func(unit: Dictionary) -> String: return "%s%s%s%s" % [unit.get("id"), unit.need, unit.label, unit.state]), view.get("face"), view.get("taste")])
 	if key == _key:
 		return
 	_key = key
@@ -133,6 +139,7 @@ func dress(view: Dictionary, animate: bool = false) -> void:
 	_name.position = Vector2(8, top)
 	_name.size = Vector2(wide, tall)
 	_dress_sub(view, top + tall)
+	_dress_taste(view.get("taste", []))
 	_dress_units(units, animate and changed)
 	# Os nomes trocam de dono (Cozinhar/Inventar/Junto sozinho): libera antes de dar.
 	main_button.name = "MainAction"
@@ -155,6 +162,25 @@ func _clear(node: Control) -> void:
 	for old: Node in node.get_children():
 		node.remove_child(old)
 		old.queue_free()
+
+
+## Etiqueta em cima do cartão: o rostinho e se o Tiro já comeu e gostou ([rostinho, frase]).
+func _dress_taste(taste: Array) -> void:
+	_clear(_mood)
+	_mood.visible = not taste.is_empty()
+	if taste.is_empty():
+		return
+	var face := str(taste[0])
+	var left := 27.0 if face != "" else 9.0
+	var wide := HomeText.width_of(str(taste[1]), 12) + left + 9.0
+	_mood.position = Vector2(8, -15)
+	_mood.size = Vector2(wide, 22)
+	_mood.set_meta("taste", face)
+	if face != "":
+		_mood.add_child(UiKit.taste_face(face, 24))
+		(_mood.get_child(0) as Control).position = Vector2(1, -1)
+	var words := HomeUi.text(_mood, str(taste[1]), Rect2(left, 0, 1, 22), 12, INK if face != "" else SOFT, INK, 0, "Text")
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 
 ## Linha de baixo do nome: ícone, texto, estrelas ou "tem N", tudo centralizado.

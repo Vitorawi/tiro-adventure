@@ -12,6 +12,8 @@ func _scenarios() -> void:
 	await _by_day()
 	await _list()
 	await _new_dish()
+	await _fixed_type()
+	await _tasted()
 	await _full_queue()
 	await _shell()
 
@@ -144,6 +146,64 @@ func _new_dish() -> void:
 	check(_queue_size() == 1 and str(state.call("station", "stove").queue[0].recipe) == "puppy_mash", "cenoura com batata é a papinha da vovó")
 	check(int(state.call("recipe_stars", "puppy_mash")) == 1, "e ela ganha 1 estrela")
 	await wait(4.6)
+
+
+## Escolheu o tipo: ele fica, a caixa só mostra o que serve, o que não serve volta; tocar de novo solta.
+func _fixed_type() -> void:
+	_day(11)
+	_add({"carrot": 3, "corn": 2, "potato": 2, "egg": 2, "apple": 2, "oat": 2, "fish_tilapia": 1})
+	await _open("invent")
+	var all := (panel().call("_shown") as Array).size()
+	panel().call("_on_chip", "mingau")
+	await wait(0.4)
+	var shown: Array = panel().call("_shown")
+	check(shown.size() < all and "maca" in shown and not "cenoura" in shown and not "ovo" in shown, "mingau só mostra o que vai no mingau %s" % [shown])
+	await shot("tipo_mingau")
+	await _put(["maca", "maca"])
+	check(str(panel().get("type_id")) == "mingau", "o tipo escolhido não muda")
+	await _put(["cenoura"])
+	check(not "cenoura" in (panel().get("picks") as Array) and str(panel().get("type_id")) == "mingau", "o que não serve não entra")
+	for i in 6:
+		panel().call("idea")
+		await wait(0.5)
+		if str(panel().get("type_id")) != "mingau": break
+	check(str(panel().get("type_id")) == "mingau", "a ideia do Tiro respeita o tipo")
+	await wait(1.0)
+	panel().call("_on_chip", "sopinha")
+	await wait(0.5)
+	check(str(panel().get("type_id")) == "sopinha" and not "maca" in (panel().get("picks") as Array), "trocar de tipo devolve o que não serve %s" % [panel().get("picks")])
+	await shot("tipo_sopinha")
+	panel().call("_on_chip", "sopinha")
+	await wait(0.5)
+	check(str(panel().get("chosen_type")) == "" and (panel().call("_shown") as Array).size() == all, "tocar de novo solta o tipo")
+
+
+## Cada prato diz se o Tiro já comeu e se gostou, no cartão e na receita.
+func _tasted() -> void:
+	_day(11)
+	_add({"carrot": 6, "potato": 6, "corn": 3})
+	var dishes := ["carrot_snack", "puppy_mash", "mashed_potato"]
+	var tastes: Dictionary = state.get("growth").get("tastes")
+	tastes.clear()
+	(state.get("week").get("recipe_book") as Dictionary).erase("tasted")
+	for id: String in dishes: state.get("progress").stats.erase("feed:" + id)
+	check(str(state.call("dish_taste", "puppy_mash")) == "", "nunca comeu")
+	tastes["carrot_snack"] = "loved"
+	tastes["puppy_mash"] = "grimace"
+	await _open("carrot_snack")
+	check(str(_card("carrot_snack").get_meta("taste")) == "favorite" and str(_card("puppy_mash").get_meta("taste")) == "grimace", "o cartão mostra o rostinho")
+	check(_mood() == "Comeu e ama!", "a receita diz que ele ama (%s)" % _mood())
+	await shot("gosto_ama")
+	await _open("puppy_mash")
+	check(_mood() == "Comeu e não gostou", "a receita diz que não gostou (%s)" % _mood())
+	await shot("gosto_nao")
+	tastes.erase("puppy_mash")
+	await _open("puppy_mash")
+	check(_mood() == "Ainda não comeu", "a receita diz que falta comer (%s)" % _mood())
+
+
+func _mood() -> String:
+	return str((find("DishTaste").get_child(-1) as Label).text)
 
 
 ## Fila cheia: nada se gasta e a panela continua como estava. Espaço trancado abre a compra.

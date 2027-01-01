@@ -38,6 +38,8 @@ var from_box := false  # veio da caixa do Feirante: Sair (ou "Levar") devolve a 
 var skills_mode := false  # a tela das habilidades no lugar dos pratos
 
 var _type_kept := false
+## O tipo que a pessoa escolheu (ou que o pedido manda): fica fixo, e a caixa só mostra o que serve para ele. "" = livre.
+var chosen_type := ""
 var _few := false
 var _v := Vector2(WIDE, 780)
 var _edge := 210.0  # beirada da mesa
@@ -316,6 +318,7 @@ func _open_focus(focus: String) -> void:
 		goal = want
 		type_id = str(order_of(want).get("type", ""))
 		_type_kept = type_id != ""
+		chosen_type = type_id
 		return
 	if want.begins_with("invent") and GameState.invent_open():
 		invent_mode = true
@@ -977,6 +980,8 @@ func pick_order(id: String) -> void:
 		_go_tab(true, true)
 		picks.clear()
 		type_id = str(order.type)
+		chosen_type = type_id
+		_want_item = ""
 		_pot.empty()
 		_chef.react("point")
 		_say(_for_whom(order))
@@ -1009,10 +1014,10 @@ func _refresh_cards() -> void:
 	var list: Array[Dictionary] = []
 	if invent_mode:
 		var hint := _hints()
-		for ingredient: String in _pantry():
+		for ingredient: String in _shown():
 			var item := DishRules.main_item(ingredient)
 			var count := left_of(ingredient)
-			list.append({"id": item, "icon": ingredient_art(item), "name": str(DishRules.ingredient(ingredient).name), "count": count, "faded": count <= 0,
+			list.append({"id": item, "icon": ingredient_art(item), "name": str(DishRules.ingredient(ingredient).name), "count": count, "faded": count <= 0 or not _fits(ingredient),
 				"want": ingredient in hint.want, "good": count > 0 and ingredient in hint.good, "tint": _tint_of([ingredient])})
 	else:
 		for entry: Dictionary in _dishes():
@@ -1022,6 +1027,7 @@ func _refresh_cards() -> void:
 					missing.append(ingredient_art(item))
 			var asked := _wanted_by(entry)
 			list.append({"id": str(entry.id), "icon": KitchenOrders.item_icon(str(entry.output)), "name": str(entry.name), "stars": int(entry.stars),
+				"taste": BookModel.taste_words(GameState.dish_taste(str(entry.output)))[0],
 				"faded": not missing.is_empty() or bool(entry.locked), "missing": missing, "selected": str(entry.id) == selected,
 				"face": KitchenOrders.face(str(asked.who)) if not asked.is_empty() else null, "tint": _tint_of(KitchenOrders.dish_of(str(entry.output)).get("ingredients", []))})
 	_pager.fill(list, _pager_key != _list_key_now())
@@ -1033,7 +1039,7 @@ var _pager_key := ""
 
 
 func _list_key_now() -> String:
-	return "invent" if invent_mode else "cook:" + category
+	return "invent:" + chosen_type if invent_mode else "cook:" + category
 
 
 func _tint_of(ingredients: Array) -> Color:
@@ -1150,7 +1156,7 @@ func _refresh_chips() -> void:
 			chip.dress(id == category, "")
 			continue
 		var mark := ""
-		if not picks.is_empty():
+		if not picks.is_empty() and chosen_type in ["", id]:
 			match judge(id, picks):
 				"now": mark = "old" if _known(id, picks) else "new"
 				"no": mark = "dark"
@@ -1179,17 +1185,60 @@ func _on_chip(id: String) -> void:
 		if not list.is_empty() and not list.any(func(entry: Dictionary) -> bool: return str(entry.id) == selected):
 			_select(str(list[0].id))
 		return
-	if judge(id, picks) == "no":
-		Motion.shake(_chip_nodes[id])
-		var most := DishRules.max_count(id, GameState.content_day())
-		_say("%s leva só %d" % [str(DishRules.type_def(id).name), most] if picks.size() > most else "Assim não dá!")
-		_chef.react("oops")
-		return
-	type_id = id
-	_type_kept = true
-	_refresh_chips()
+	_choose("" if chosen_type == id else id)
+	_refresh_cards()
+	_pager.enter()
+	_pot.set_holes(space())
 	_refresh_card(true)
 	Events.week_tutorial_changed.emit()
+
+
+## Fixa o tipo do prato ("" = solta). O que já estava na panela e não serve para ele volta para a caixa.
+func _choose(id: String) -> void:
+	chosen_type = id
+	_want_item = ""
+	_type_kept = id != ""
+	if id != "":
+		type_id = id
+		var keep: Array = []
+		var out: Array = []
+		for bite: KitchenPot.Bite in _pot.bites:
+			if judge(id, keep + [bite.id]) != "no":
+				keep.append(bite.id)
+			else:
+				out.append(bite)
+		for bite: KitchenPot.Bite in out:
+			_return(bite)
+	else:
+		type_id = _best_type() if not picks.is_empty() else ""
+
+
+## Depois de cozinhar: a caixa do Feirante (ou o pedido) ainda manda no tipo; sem pedido, fica livre de novo.
+func _reset_choice() -> void:
+	picks.clear()
+	_type_kept = false
+	var order := order_of(goal)
+	chosen_type = str(order.get("type", "")) if not order.is_empty() and _needs(order) else ""
+	type_id = chosen_type
+
+
+## Os ingredientes da caixa: todos, ou só os que servem para o tipo escolhido.
+func _shown() -> Array[String]:
+	return _pantry().filter(func(id: String) -> bool: return chosen_type == "" or id in picks or judge_allows(chosen_type, id))
+
+
+static func judge_allows(type: String, ingredient: String) -> bool:
+	return (DishRules.type_def(type).get("allow", []) as Array).any(func(rule: Dictionary) -> bool: return DishRules._matches(rule, ingredient))
+
+
+## Com o que já está na panela, este ingrediente ainda deixa sair o prato escolhido?
+func _fits(ingredient: String) -> bool:
+	return chosen_type == "" or picks.size() >= space() or judge(chosen_type, picks + [ingredient]) != "no"
+
+
+## Os tipos que valem agora: só o escolhido, ou todos os abertos.
+func _live_types() -> Array[String]:
+	return [chosen_type] if chosen_type != "" else _types()
 
 
 # --- Inventar ------------------------------------------------------------------------------
@@ -1227,10 +1276,10 @@ func left_of(ingredient: String) -> int:
 	return stock_of(ingredient) - picks.count(ingredient)
 
 
-## Lugares da panela: o máximo que algum tipo aberto aceita.
+## Lugares da panela: o máximo que o tipo escolhido (ou algum tipo aberto) aceita.
 func space() -> int:
 	var most := 1
-	for id: String in _types():
+	for id: String in _live_types():
 		most = maxi(most, DishRules.max_count(id, GameState.content_day()))
 	return mini(3, most)
 
@@ -1244,7 +1293,7 @@ static func judge(type: String, list: Array) -> String:
 	if list.size() > most:
 		return "no"
 	for ingredient: String in list:
-		if not (def.get("allow", []) as Array).any(func(rule: Dictionary) -> bool: return DishRules._matches(rule, ingredient)):
+		if not judge_allows(type, ingredient):
 			return "no"
 		var limit := int(DishRules.ingredient(ingredient).get("max_per_dish", 0))
 		if limit > 0 and list.count(ingredient) > limit:
@@ -1289,8 +1338,10 @@ func _goal_types() -> Array[String]:
 	return result
 
 
-## O tipo que a panela mostra: o que o pedido quer, o que a pessoa tocou, um prato novo, um já conhecido ou o que falta pouco.
+## O tipo que a panela mostra: sempre o escolhido; sem escolha, o que o pedido quer, a ideia do Tiro, um prato novo, um já conhecido ou o que falta pouco.
 func _best_type() -> String:
+	if chosen_type != "":
+		return chosen_type
 	for id: String in _goal_types():
 		if judge(id, picks) != "no": return id
 	if _type_kept and type_id != "" and judge(type_id, picks) != "no":
@@ -1346,7 +1397,7 @@ func _hints() -> Dictionary:
 			if ingredient in picks or left_of(ingredient) <= 0 or (goal.begins_with("box:") and not fits.has(ingredient)):
 				continue
 			var more: Array = picks + [ingredient]
-			if DishRules.duples_of(more).size() > before and _types().any(func(type: String) -> bool: return judge(type, more) != "no"):
+			if DishRules.duples_of(more).size() > before and _live_types().any(func(type: String) -> bool: return judge(type, more) != "no"):
 				result.good.append(ingredient)
 	return result
 
@@ -1373,6 +1424,12 @@ func put(ingredient: String, from: Vector2 = Vector2.INF) -> void:
 	if limit > 0 and picks.count(ingredient) >= limit:
 		if card != null: card.wiggle()
 		_say("Só %s %s por prato" % ["um" if limit == 1 else str(limit), str(DishRules.ingredient(ingredient).name).to_lower()])
+		return
+	if not _fits(ingredient):
+		if card != null: card.wiggle()
+		_chef.react("oops")
+		var need := str(lack(chosen_type, picks)[1])
+		_say("Falta %s!" % str(WORDS[need][0]) if need != "" and WORDS.has(need) else "Aqui não vai!")
 		return
 	_want_item = ""
 	var pairs := DishRules.duples_of(picks).size()
@@ -1404,18 +1461,25 @@ func put(ingredient: String, from: Vector2 = Vector2.INF) -> void:
 
 
 func take_out(bite: KitchenPot.Bite) -> void:
-	var index := _pot.bites.find(bite)
-	if _busy or index < 0 or index >= picks.size():
+	if _busy or not _return(bite):
 		return
-	var at := _pot.position + _pot.bite_point(bite)
-	picks.remove_at(index)
-	_pot.take(bite)
 	type_id = _best_type()
-	_fx.splash(at, _pot.color(), 5)
-	_fx.toss(bite.image, at, _card_point(DishRules.main_item(bite.id)) - Vector2(0, 14), {"ms": 330.0, "end": 0.9})
 	Haptics.tap()
 	_refresh_cards()
 	_refresh_card(true)
+
+
+## Da panela de volta para a caixa.
+func _return(bite: KitchenPot.Bite) -> bool:
+	var index := _pot.bites.find(bite)
+	if index < 0 or index >= picks.size():
+		return false
+	var at := _pot.position + _pot.bite_point(bite)
+	picks.remove_at(index)
+	_pot.take(bite)
+	_fx.splash(at, _pot.color(), 5)
+	_fx.toss(bite.image, at, _card_point(DishRules.main_item(bite.id)) - Vector2(0, 14), {"ms": 330.0, "end": 0.9})
+	return true
 
 
 func _on_pot_input(event: InputEvent) -> void:
@@ -1463,6 +1527,7 @@ func _fill_from_key(key: String, from: Vector2 = Vector2.INF) -> void:
 	picks.clear()
 	type_id = str(info.type)
 	_type_kept = true
+	chosen_type = type_id
 	var lacking := ""
 	for ingredient: String in info.ingredients:
 		if left_of(ingredient) <= 0:
@@ -1508,10 +1573,10 @@ func idea() -> void:
 				for c in range(b + 1, some.size()):
 					lists.append([some[a], some[b], some[c]])
 		for list: Array in lists:
-			for type: String in _types():
+			for type: String in _live_types():
 				if judge(type, list) != "now" or (_for_box(type) and not _box_takes(type, list)) or (_known(type, list) and not _for_box(type)):
 					continue
-				if not order.is_empty():
+				if not order.is_empty() and chosen_type in [""] + _goal_types():
 					var allowed := _goal_types()
 					if not allowed.is_empty() and type not in allowed: continue
 					if str(order.ingredient) != "" and not list.any(func(id: String) -> bool: return _asked_ingredient(order, id)): continue
@@ -1524,13 +1589,13 @@ func idea() -> void:
 		_say("Preciso de mais coisas!")
 		return
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	var chosen: Array = found[randi() % mini(5, found.size())]
-	_last_idea = DishRules.key_of(chosen[1], chosen[2])
-	type_id = chosen[1]
+	var best: Array = found[randi() % mini(5, found.size())]
+	_last_idea = DishRules.key_of(best[1], best[2])
+	type_id = best[1]
 	_type_kept = true
 	_chef.react("party")
 	_say("Já sei!")
-	_throw(chosen[2])
+	_throw(best[2])
 
 
 ## O Tiro põe o que falta para o prato sair (do que a pessoa tem; de preferência um que ela ainda não fez).
@@ -1658,7 +1723,7 @@ func _dish_view() -> Dictionary:
 	var entry := _entry(selected)
 	if entry.is_empty():
 		return {"name": "Escolha um prato", "sub": "Toque num cartão"}
-	var view := {"name": str(entry.name), "units": _units(entry)}
+	var view := {"name": str(entry.name), "units": _units(entry), "taste": BookModel.taste_words(GameState.dish_taste(str(entry.output)))}
 	if bool(entry.locked):
 		view.merge({"sub": GameState.content_error("recipe", selected, Database.recipes[selected]), "red": true,
 			"main": {"text": "Ver", "kind": "go", "run": func() -> void: TaskHelp.open("recipe", selected)}})
@@ -1728,6 +1793,11 @@ func _pot_units() -> Array[Dictionary]:
 	return result
 
 
+func _invite() -> String:
+	var type_name := str(DishRules.type_def(chosen_type).name).to_lower() if chosen_type != "" else "prato"
+	return "Invente %s %s!" % ["uma" if type_name.ends_with("a") else "um", type_name]
+
+
 func _invent_view() -> Dictionary:
 	var order := order_of(goal)
 	var view := {"units": _pot_units()}
@@ -1737,7 +1807,7 @@ func _invent_view() -> Dictionary:
 			"red": true, "main": {"text": "Ir " + where[1] if not where.is_empty() else "Como conseguir", "kind": "go", "run": fetch.bind(_want_item)}})
 		return view
 	if picks.is_empty():
-		view.merge({"name": str(order.text) if not order.is_empty() else "Invente um prato!", "sub": _guided if _guided != "" else "Jogue %s na panela" % ("2 ou 3" if space() > 2 else "2"),
+		view.merge({"name": str(order.text) if not order.is_empty() else _invite(), "sub": _guided if _guided != "" else "Jogue %s na panela" % ("2 ou 3" if space() > 2 else "2"),
 			"main": {"text": "Me dá uma ideia!", "kind": "go", "run": idea, "node": "IdeaButton"}})
 		return view
 	if type_id == "":
@@ -1916,9 +1986,7 @@ func _play_cook(output: String, fresh: bool, gororoba: bool, ingredients: Array)
 		_queue.slots[seat].held = false
 	_busy = false
 	if invent_mode:
-		picks.clear()
-		type_id = ""
-		_type_kept = false
+		_reset_choice()
 		_want_item = ""
 	_pot_key = ""
 	flush()
@@ -2040,9 +2108,7 @@ func _together_invented() -> void:
 		"cook": func(stars: int, together: bool) -> String: return GameState.cook_invented(chosen, type, stars, together),
 		"on_done": func() -> void:
 			if closing: return
-			picks.clear()
-			type_id = ""
-			_type_kept = false
+			_reset_choice()
 			_pot.empty(),
 		"mastery_key": str(info.get("mastery_key", ""))})
 
@@ -2101,6 +2167,7 @@ func _go_tab(invent: bool, quiet: bool = false) -> void:
 	picks.clear()
 	type_id = ""
 	_type_kept = false
+	chosen_type = ""
 	_pantry_order.clear()
 	_ranks.clear()
 	_pot.empty()
@@ -2309,7 +2376,7 @@ func tutorial_rect(id: String) -> Rect2:
 		if left_of(ingredient) <= 0 or _pager.page_of(item) != _pager.page:
 			continue
 		var more: Array = picks + [ingredient]
-		if _types().any(func(type: String) -> bool: return judge(type, more) != "no"):
+		if _live_types().any(func(type: String) -> bool: return judge(type, more) != "no"):
 			return _pager.card(item).get_global_rect()
 	return Rect2()
 

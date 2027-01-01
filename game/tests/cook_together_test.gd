@@ -203,6 +203,7 @@ func _run() -> void:
 	quiet_modals()
 	await _open_pause_skip()
 	await _perfect_give()
+	await _first_is_given()
 	await _retry_keeps_best()
 	await _close_on_card()
 	await _keep_and_gororoba()
@@ -317,11 +318,36 @@ func _texts(node: Node) -> Array[String]:
 	return result
 
 
+# --- A primeira, na aula ---------------------------------------------------------------------------
+
+## Mesmo sem as 3 estrelas, a primeira papinha só segue pelo Dar ao Tiro: nem Guardar, nem de novo, nem voltar.
+func _first_is_given() -> void:
+	var chosen := _stock()
+	var week: Object = state.get("week")
+	(week.get("tutorial") as Dictionary)["arrival"] = {"done": true}
+	(week.get("tutorial") as Dictionary).erase("cook")
+	var playing := await open_game(["carrot", "potato"], chosen, "papinha", "recipe:puppy_mash")
+	await play(0, 3)
+	check(part("GiveToTiro") != null and part("KeepDish") == null and part("RetryButton") == null, "na aula só existe Dar ao Tiro")
+	playing.call("_back")
+	await frames(3)
+	check(game() != null and part("GiveToTiro") != null, "voltar não tira da aula")
+	if OS.get_cmdline_user_args().has("--shots"):
+		await create_timer(1.2).timeout
+		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../build/screenshots/aula_dar.png"))
+	await click(part("GiveToTiro"))
+	await frames(4)
+	check(count("puppy_mash") == 0 and queue().is_empty() and main.get("_current_screen") == &"pet", "e o toque dá a papinha ao Tiro")
+
+
 # --- Tentar de novo guarda a melhor ----------------------------------------------------------------
 
 func _retry_keeps_best() -> void:
 	var chosen := _stock()
+	(load("res://scripts/ui/week_tutorial.gd") as GDScript).call("finish", "cook")  # a aula já passou
 	var playing := await open_game(["carrot", "potato"], chosen, "papinha", "recipe:puppy_mash")
+	(playing.get("_rng") as RandomNumberGenerator).seed = 7  # mesma partida toda vez
+	playing.set("manual", true)  # o relógio de verdade não entra na conta
 	await click(part("CookButton"))
 	await play(0, 3)
 	var first := int(playing.get("best_stars"))
@@ -337,6 +363,8 @@ func _retry_keeps_best() -> void:
 	# Uma tentativa pior depois de uma melhor não rebaixa o que vai para a fila.
 	chosen = _stock()
 	playing = await open_game(["carrot", "potato"], chosen, "papinha", "recipe:puppy_mash")
+	(playing.get("_rng") as RandomNumberGenerator).seed = 7  # mesma partida toda vez
+	playing.set("manual", true)  # o relógio de verdade não entra na conta
 	await click(part("CookButton"))
 	await play(0, 3)
 	playing.set("best_stars", 3)  # como se uma tentativa anterior tivesse sido perfeita

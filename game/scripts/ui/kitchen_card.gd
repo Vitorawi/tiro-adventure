@@ -1,7 +1,7 @@
 class_name KitchenCard
 extends PageCard
 ## Cartão da caixa da cozinha, com o mesmo papel e os mesmos movimentos do `PageCard`.
-## Prato: {id, icon, name, stars (-1 = sem), face (quem pediu), missing: [texturas do que falta], faded, selected, tint}.
+## Prato: {id, icon, name, stars (-1 = sem), taste (rostinho de quem já comeu), face (quem pediu), missing: [texturas do que falta], faded, selected, tint}.
 ## Ingrediente (75 px): {id, icon, name, count, want (serve ao pedido), good (combina com o que está na panela), faded, tint}.
 
 const BOX := Vector2(94.0, 100.0)  # um pouco mais baixo que o da banca, que tem preço
@@ -14,6 +14,7 @@ var _miss := Panel.new()
 var _miss_pics: Array[TextureRect] = []
 var _spark: TextureRect
 var _ring: Panel
+var _taste: TextureRect  # já comeu: o rostinho diz se gostou
 
 
 func _build() -> void:
@@ -43,6 +44,7 @@ func _build() -> void:
 	for i in 2:
 		_miss_pics.append(SeedBox.pic(_miss, null, Rect2(4 + i * 21, 3, 21, 21), "MissingIcon_%d" % i))
 	_spark = SeedBox.pic(inner, SeedBox.art("star"), Rect2(-5, -4, 26, 26), "Combines")
+	_taste = SeedBox.pic(inner, null, Rect2(area.x - 25.0, 75, 21, 21), "Taste")
 	_ring = HomeUi.patch(inner, Rect2(area.x - 28.0, -4, 31, 31), Color.WHITE, 16)
 	_ring.name = "Asker"
 	_ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -101,6 +103,10 @@ func dress(content: Dictionary) -> void:
 	var who: Texture2D = content.get("face")
 	_ring.visible = who != null
 	_face.texture = who
+	var taste := str(content.get("taste", ""))
+	_taste.visible = taste != ""
+	_taste.texture = load(HomeUi.DIR + "taste_%s.png" % taste) as Texture2D if taste != "" else null
+	set_meta("taste", taste)
 	_spark.visible = bool(content.get("good", false))
 
 

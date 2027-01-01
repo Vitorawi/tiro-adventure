@@ -60,3 +60,7 @@ Nenhuma regra nova: tudo passa por `GameState.cook_many/cook_known_dish/cook_inv
   telas em andamento forem juntadas (mexe no arquivo que as outras estações usam).
 - Caixa de petiscos, lanche do piquenique e peixe com ervas ainda têm ícone pequeno de pixel.
 - Falta ver no iPhone de verdade.
+
+## Gosto do Tiro e tipo escolhido (01/01/2027)
+
+**Receitas mais claras e primeira papinha guiada (01/01/2027, só na branch `claude/project-thread-qc0jrj`, em cima da 0.1.5).** Pedidos do Vitor (itens 16 a 20 da lista dele). (1) Prato que o Tiro já comeu leva o rostinho do gosto no cartão da cozinha e na lista do Livro, e a receita aberta diz com palavras (`DishTaste`: "Comeu e ama!", "Comeu e gostou", "Comeu: mais ou menos", "Comeu e não gostou", "Ainda não comeu"); conta única em `GameState.dish_taste(id)`, textos em `BookModel.taste_words`. (2) No Inventar, o tipo tocado MANDA (`KitchenPanel.chosen_type`): a caixa só mostra o que vai naquele prato, o que não serve volta da panela e a ideia do Tiro respeita o tipo; tocar de novo no tipo solta, e sem tipo escolhido segue como era. (3) Mãozinha perto da borda entra na diagonal e inteira: `GuideHand.fit_lean` (vale em todo guia e na `CookHelp`); passe o gesto inteiro em `spots`, para ela não virar no meio. (4) A primeira peça da pinça espera exatamente em cima do lugar e cai sempre certa. (5) Na aula (`CookTogether._guided()`), o cartão final só tem Dar ao Tiro: voltar não sai. `SAVE_VERSION` 47. Filme `tests/first_mash_film.gd`.

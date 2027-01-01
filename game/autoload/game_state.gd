@@ -13738,6 +13738,18 @@ func _book_taste_key(key: String) -> String:
 	return "dish:" + str(dish.key) if not dish.is_empty() else key
 
 
+## O que o Tiro achou deste prato, em qualquer quantidade de estrelas: "loved", "liked", "odd", "grimace" ou "" (ainda não comeu).
+func dish_taste(output: String) -> String:
+	var item := output
+	var dish := dish_of_item(output)
+	if not dish.is_empty():
+		var key := "dish:" + str(dish.key)
+		item = str(week.recipe_book.get("tasted", {}).get(key, output))
+	if growth.tastes.has(item):
+		return str(growth.tastes[item])
+	return taste_reaction_for(item) if progress.stat("feed:" + item) > 0 else ""
+
+
 func _note_book_taste(dish: Dictionary, item: String) -> void:
 	_note_routine_taste(dish, item)
 	var key := "dish:" + str(dish.key)

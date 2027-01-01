@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_coast()
 	_pour_again()
 	_designs()
+	_first_piece()
 	print("cook_play_test: %s" % ("PASS" if failed == 0 else "FAIL (%d)" % failed))
 	quit(0 if failed == 0 else 1)
 
@@ -55,6 +56,23 @@ func _bots(measure: bool) -> void:
 		if not measure:
 			check(float(rows[1].rate) >= [0.85, 0.75, 0.6][[1, 5, 9].find(level)], "médio faz 3 estrelas na maioria (nível %d: %.2f)" % [level, rows[1].rate])
 			check(float(rows[0].rate) <= 0.25, "lento quase nunca faz 3 (nível %d: %.2f)" % [level, rows[0].rate])
+
+
+## A primeira peça da aula (a orelhinha) cai sempre no lugar certo, em qualquer hora do toque e altura de tela.
+func _first_piece() -> void:
+	for tall: float in [640.0, 720.0, 780.0, 844.0]:
+		for seed_value in 4:
+			for late: float in [0.0, 0.7, 3.1]:
+				var run := CookPlay.new_run(["carrot", "potato"], 1, {"h": tall, "seen": {}, "seed": seed_value})
+				run._enter_stage(2)
+				run.trans = 0.0
+				run._load_piece()
+				for i in int((run.load_t + 0.05 + late) / CookPlay.STEP):
+					run.step(CookPlay.STEP)
+				run.press(Vector2(180, 400))
+				run.release()
+				check(not run.fall.is_empty() and absf(float(run.fall.get("x", 999.0)) - run.target().x) < 0.5 or absf(float(run.fall.get("err", 99.0))) < 0.5,
+					"a primeira peça cai no lugar (h %d, toque aos %.1f s): %s alvo %s" % [tall, late, run.fall, run.target()])
 
 
 func _stir_run(level: int = 1) -> CookPlay.Run:

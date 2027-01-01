@@ -270,7 +270,7 @@ func _back() -> void:
 			resume()
 		else:
 			pause()
-	else:
+	elif phase != "done" or not _guided():  # na aula, o cartão final só sai pelo Dar ao Tiro
 		cancel()
 
 
@@ -293,6 +293,8 @@ func _new_run() -> void:
 	for key: String in CookPlay.data().gestures:
 		if GameState.progress.seen.has("ui:cook_" + key):
 			seen[key] = true
+	if _guided():
+		seen.erase("drop")  # na aula, a primeira peça espera em cima do lugar em toda tentativa
 	run = CookPlay.new_run(_items, _level(), {"h": _height(), "scale": _mastery_gesture_scale(), "design": _design, "seen": seen, "seed": _rng.randi()})
 	var colors: Array = []
 	for ing: Dictionary in run.ings:
@@ -640,7 +642,9 @@ func _show_result() -> void:
 			if run.part(i) < run.part(worst):
 				worst = i
 	card.add(_stage_bars(worst))
-	if stars < 3:
+	if _guided():
+		_only_give(card)
+	elif stars < 3:
 		var cuts := run.cuts()
 		var next := float(cuts.second) if stars == 1 else float(cuts.third)
 		var tip := str(CookPlay.data().text.tips[worst])
@@ -654,6 +658,16 @@ func _show_result() -> void:
 	else:
 		_button_pair(card, "green")
 	_tall_buttons(card)
+
+
+## Na aula só dá para seguir: um botão, com a mãozinha em cima. Guardar e tentar de novo vêm a partir da próxima.
+func _only_give(card: ModalCard) -> void:
+	var button := card.add_primary(CookPlay.text("give"), _give)
+	button.name = "GiveToTiro"
+	var hand := GuideHand.new()
+	hand.z_index = 1
+	_card_host.add_child(hand)
+	hand.tap(func() -> Vector2: return button.get_global_rect().get_center() + Vector2(0, 8) if is_instance_valid(button) else Vector2.INF, 1.0)
 
 
 ## Dar ao Tiro e Guardar lado a lado; `give_kind` = o verde é o Dar ao Tiro só quando não há "Tentar de novo".

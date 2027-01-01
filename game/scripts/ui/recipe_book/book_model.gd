@@ -218,14 +218,23 @@ static func made_word(dish: Dictionary) -> String:
 
 ## O que o Tiro achou: [rostinho, frase].
 static func taste(dish: Dictionary) -> Array:
-	var item := str(GameState.week.recipe_book.get("tasted", {}).get(GameState._book_taste_key(str(dish.key)), ""))
-	if item == "":
-		return ["", "Falta ele provar"]
-	match str(GameState.growth.tastes.get(item, "")):
-		"loved": return ["favorite", "É o favorito!"]
-		"odd": return ["odd", "Achou estranho"]
-		"grimace": return ["grimace", "Fez careta!"]
-	return ["liked", "O Tiro adorou!"]
+	var key := str(dish.key)
+	var recipe := str(dish.recipe)
+	var output := Database.recipe_output(Database.recipes[recipe]) if recipe != "" else ""
+	if output == "":
+		var parsed := DishRules.parse_key(key.trim_prefix("dish:"))
+		output = DishRules.make_id(str(parsed.type), parsed.ingredients, 1)
+	return taste_words(GameState.dish_taste(output))
+
+
+## Rostinho e frase de cada reação, iguais na cozinha e no livro.
+static func taste_words(reaction: String) -> Array:
+	match reaction:
+		"loved": return ["favorite", "Comeu e ama!"]
+		"liked": return ["liked", "Comeu e gostou"]
+		"odd": return ["odd", "Comeu: mais ou menos"]
+		"grimace": return ["grimace", "Comeu e não gostou"]
+	return ["", "Ainda não comeu"]
 
 
 ## O que gasta e o que falta: {inputs, missing: [itens]}.
