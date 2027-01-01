@@ -104,7 +104,7 @@ func _play() -> void:
 	var solution: Array = rules.call("plan", state.week.box.order, {}, state.week.box.tips, {}, 3)
 	check(solution.size() == 3, "com todas as dicas a caixa ainda fecha")
 	# Um lugar só no fogão: na primeira caixa prato nenhum faz esperar; depois dela valem os tempos de sempre.
-	check(state.dish_plan(solution[0].t, _items(solution[0])).seconds == 45.0, "primeira caixa: prato em 45 s")
+	check(state.dish_plan(solution[0].t, _items(solution[0])).seconds == 0.0, "primeira caixa: prato pronto na hora")
 	for dish: Dictionary in solution:
 		var item := _item(dish)
 		check(state.box_put(item) == "", "o prato entra")

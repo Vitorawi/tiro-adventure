@@ -797,8 +797,8 @@
           "mute": true
         },
         {
-          "target": "@inv_box",
-          "say": "Os dourados são os da caixa!"
+          "target": "@inv_order",
+          "say": "As dicas da caixa estão aqui!"
         },
         {
           "target": "@box_close",
