@@ -86,3 +86,9 @@ Só na prévia (`tools/art/pesca_estrelas/prototipo/`, montar com `python3 monta
 - Saíram os desafios por peixe (bolhas, noite, calma). Ficaram a escolha da vara e da fundura e as estrelas que abrem mais fundo e varas.
 - As estrelas da lagoa somam com as do quintal nas 25 do Dentinhos (a prévia começa com 8 de exemplo).
 - Medido com robôs (`node medida_tamanho.js`, 4º argumento 0 = antes da 2ª estrela, 1 = depois), dificuldade normal, perde/1/2/3 em %. Antes: iniciante 53/27/20/0, perfil do Vitor 21/17/62/0, médio 1/8/91/0, bom 1/0/99/0. Depois: 53/27/19/0, 21/17/31/31, 1/8/37/54, 1/0/3/96.
+
+## No jogo (01/01/2027, branch `claude/pesca-estrelas-179876228331104`; vale sobre tudo acima)
+
+Aprovado pelo Vitor em 31/12. Regras: 1 estrela por pegar, 2 por pescar bem, 3 pelo gigante (só depois de pescar bem aquela espécie), raro +2. Segurar sem avançar não paga: o peixe para de crescer e depois encolhe até zerar. Missões, troca de 10 estrelas por patinha (uma por dia) e contadores: resumo no fim do `CLAUDE.md`.
+
+Medida no jogo (`tests/lake_stars_measure.gd`, só minhoca, sem abrir cantos): 4 estrelas em 2 a 4 pescarias (cerca de 1 min); 8 em 5 a 8 pescarias (2 a 4 min), nas três habilidades. Sozinho, o Raso para em 9: o resto pede abrir cantos ou o quintal. Números provisórios.

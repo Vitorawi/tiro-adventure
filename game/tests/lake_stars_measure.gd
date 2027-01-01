@@ -14,6 +14,7 @@ func _run() -> void:
 		for turn in 3:
 			state.call("reset")
 			seed(turn + 11)
+			state.call("dev_content_day", 10)
 			state.call("give_rod", "bamboo_rod")
 			state.get("progress").stats["lake_cast_seed"] = turn
 			var seconds := 0.0
@@ -21,8 +22,8 @@ func _run() -> void:
 			var marks := [4, 8, 12, 16]
 			for go in 22:
 				state.get("inventory").add("bait_worm", 3)
-				for item: String in state.get("inventory").items.keys():
-					if item.begins_with("fish_"): state.get("inventory").items.erase(item)
+				for item: String in state.get("inventory").counts.keys():
+					if item.begins_with("fish_"): state.get("inventory").counts.erase(item)
 				var out: Dictionary = LakePlay.fish(state, {"bait": "bait_worm", "skill": skill})
 				if str(out.get("error", "")) != "":
 					line += " ERRO " + str(out.error)
