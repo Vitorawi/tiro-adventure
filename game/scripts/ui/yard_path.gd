@@ -90,6 +90,8 @@ var _way := Curve2D.new()
 var _k := 0.5
 var _slider: Tween
 var _shown := -1                  # fase que tem o visual "da vez"
+var _guide: PathGuide             # a Laís explica o caminho, as estrelas e o portão, uma coisa por visita
+var _busy := false                # estrelas saltando, Tiro andando, portão abrindo: a conversa espera
 var _asked: Panel                 # etiqueta "Missão" na fase ou no portão que a história pede
 
 
@@ -128,6 +130,9 @@ func _build(shell: Control) -> void:
 	if not Motion.reduced:
 		_box.position.y = _host.size.y + 24.0
 		_slide_to(_rest_y, 0.34, true)
+	_guide = PathGuide.new()
+	add_child(_guide)
+	_guide.setup(self, _went.duplicate())
 	_welcome_back()
 
 
@@ -323,6 +328,7 @@ func _make_progress() -> void:
 func _show_progress(on: bool) -> void:
 	if closing or _picked or _progress.visible == on:
 		return
+	_guide.stop()
 	_close_balloon()
 	_view.visible = not on
 	_progress.visible = on
@@ -330,6 +336,7 @@ func _show_progress(on: bool) -> void:
 		_progress.fill(_path, true)
 	_mark_tabs(on)
 	Haptics.tap()
+	_guide.ask()
 
 
 # --- O caminho ------------------------------------------------------------------------
@@ -618,15 +625,15 @@ func _put_dog(index: int) -> void:
 	_dog.flip_h = index < _spots.size()
 
 
-func _scroll_to(spot_y: float, at_once: bool) -> void:
+func _scroll_to(spot_y: float, at_once: bool, seconds: float = 0.45) -> void:
 	var want := clampf(_view.size.y * 0.58 - spot_y, _view.size.y - _total, 0.0)
 	if at_once:
 		_track.position.y = want
 	else:
-		_slide_track(want)
+		_slide_track(want, seconds)
 
 
-func _slide_track(want: float) -> void:
+func _slide_track(want: float, seconds: float = 0.45) -> void:
 	_speed = 0.0
 	if Motion.reduced or not is_inside_tree():
 		_track.position.y = want
@@ -634,7 +641,7 @@ func _slide_track(want: float) -> void:
 	if _slider != null:
 		_slider.kill()
 	_slider = create_tween()
-	_slider.tween_property(_track, "position:y", want, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_slider.tween_property(_track, "position:y", want, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 # --- Tocar ------------------------------------------------------------------------------
@@ -820,7 +827,9 @@ func _tap_gate(index: int) -> void:
 	if Motion.reduced:
 		Events.items_gained.emit({}, int(result.coins), origin)
 		_put_dog(_here())
+		_guide.ask()
 		return
+	_busy = true
 	# As duas folhas giram, o baú se encolhe, pula, abre e solta as moedas; o Tiro vai até a porteira.
 	doors.open = 0.0
 	chest.texture = _art("chest")
@@ -837,7 +846,10 @@ func _tap_gate(index: int) -> void:
 		Events.items_gained.emit({}, int(result.coins), origin))
 	tween.tween_property(chest, "position:y", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.tween_property(chest, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_callback(func() -> void: _walk_dog(_here()))
+	tween.tween_callback(func() -> void:
+		_busy = false
+		_walk_dog(_here())
+		_guide.ask())
 
 
 ## Ainda fechada: as folhas tremem no trinco.
@@ -898,6 +910,7 @@ func _welcome_back() -> void:
 	if unlocks:
 		_dress(fresh, "lock")
 		_glow.visible = false
+	_busy = true
 	var tween := create_tween()
 	tween.tween_interval(0.45)
 	for star in range(before, stars):
@@ -917,6 +930,7 @@ func _welcome_back() -> void:
 		tween.tween_interval(0.26)
 	tween.tween_callback(func() -> void:
 		count.text = str(int(_path.stars))
+		_busy = false
 		_walk_dog(_here(), unlocks))
 
 
@@ -1036,7 +1050,7 @@ func _process(delta: float) -> void:
 
 ## O dedo no caminho rola a trilha (no lugar de puxar a caixa para fechar).
 func _input(event: InputEvent) -> void:
-	if closing or _picked or _track == null or not _view.visible:
+	if closing or _picked or _track == null or not _view.visible or _guide.talking():
 		return
 	var click := event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:

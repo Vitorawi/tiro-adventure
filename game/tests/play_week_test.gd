@@ -10,6 +10,7 @@ var screenshots := false
 
 
 func _initialize() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	screenshots = "--screenshots" in OS.get_cmdline_user_args()
 	Engine.max_fps = 60
 	create_timer(145).timeout.connect(func() -> void:
