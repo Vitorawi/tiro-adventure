@@ -549,7 +549,7 @@ static func _gift_source(item: String, amount: int, trail: Array[String]) -> Dic
 				result.target = {"growth": true}
 				result.action = "Ver crescimento"
 				result.detail = "Primeiro, ajude o Tiro a chegar a Dentinhos."
-		if item == str(Database.meals.get("secret", {}).get("bait", "")) and item != "":
+		if item == str(Database.meals.get("secret", {}).get("bait", "")) and item != "" and GameState.secret_active():
 			result = _base(Database.item_name(item), "Toque no montinho que o Tiro farejou no Sítio.", {"world": "farm", "place": "find"}, "Ir ao Sítio")
 			result["source_text"] = "Com o pedido secreto da vovó aberto, o Tiro pode achar uma minhoca gorda ao cavar. Ela só serve para o peixe dourado."
 	if result.is_empty():

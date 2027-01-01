@@ -56,22 +56,24 @@ func _stars() -> void:
 	check(state.call("lake_place_open", "toca") and int(state.progress.stat("lake_stars")) >= 8, "8 estrelas abrem a Toca")
 
 
-## Trocar estrelas por patinha: uma por dia, só se falta, e o total das estrelas não desce.
+## Trocar estrelas por patinha: pode mais de uma no mesmo dia, só se falta, e o total das estrelas não desce.
 func _trade() -> void:
 	var state: Node = root.get_node("GameState")
 	state.call("reset")
 	state.call("dev_set_phase", "puppy")
 	state.call("finish_food_lesson")
 	check(str(state.call("star_paw_error")).begins_with("Faltam"), "sem estrelas não troca: " + str(state.call("star_paw_error")))
-	state.call("_dev_lake", "lake_stars", 12)
+	state.call("_dev_path", "path_stars", 32)
 	state.call("_sync_path_stats")
 	var total := int(state.progress.stat("play_stars"))
 	var paws := int(state.progress.stat("well_fed_day"))
 	check(str(state.call("buy_star_paw")) == "", "troca")
 	state.call("_sync_path_stats")
 	check(int(state.progress.stat("well_fed_day")) == paws + 1 and int(state.progress.stat("play_stars")) == total, "ganha a patinha e o total fica")
-	check(int(state.call("stars_to_trade")) == total - 10, "gastou 10")
-	check(str(state.call("star_paw_error")).begins_with("Hoje"), "uma por dia")
+	check(int(state.call("stars_to_trade")) == total - 15, "gastou 15")
+	check(str(state.call("buy_star_paw")) == "" and int(state.call("stars_to_trade")) == total - 30, "pula outro dia no mesmo dia: " + str(state.call("star_paw_error")))
+	check(int(state.progress.stat("well_fed_day")) == paws + 2, "duas patinhas")
+	check((state.call("paw_stamps") as Array).filter(func(one: Dictionary) -> bool: return one.kind == "star").size() == 2, "dois carimbos de estrela")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
 	state.call("from_dict", saved)
-	check(int(state.call("stars_to_trade")) == total - 10, "o gasto fica no save")
+	check(int(state.call("stars_to_trade")) == total - 30, "o gasto fica no save")

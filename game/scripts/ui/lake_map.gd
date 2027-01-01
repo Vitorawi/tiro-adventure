@@ -121,8 +121,9 @@ func _read() -> void:
 			_gates.append({"id": str(one.id), "name": str(one.name), "y": float(plan.gates[one.id]), "need": int(one.need), "rod": str(one.rod), "open": 0.0,
 					"end": float(plan.gates.get(next, plan.end)) + 30.0, "shake": 9.0})
 	var golden: Array = plan.fish.fish_golden
-	_add({"id": "fish_golden", "known": GameState.fish_known("fish_golden"), "stars": []}, "raso", "toca", Vector2(golden[0], golden[1]),
-			float(golden[2]), GameState.lake_place_open("toca"))
+	if not GameState.secret_hidden("fish_golden"):
+		_add({"id": "fish_golden", "known": GameState.fish_known("fish_golden"), "stars": []}, "raso", "toca", Vector2(golden[0], golden[1]),
+				float(golden[2]), GameState.lake_place_open("toca"))
 	# O desenho da água acaba no chão de areia: entre o começo e ele cabem quantos pares de miolo forem precisos.
 	_middle = maxi(0, ceili((float(plan.end) - SEA - 1200.0) / (MIDDLE * 2.0)))
 	world_end = SEA + 1200.0 + _middle * MIDDLE * 2.0

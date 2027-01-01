@@ -13,6 +13,7 @@ const MAX_ORIGINS := 4
 static var _places: Array[Dictionary] = []
 static var _place_of: Dictionary = {}
 static var _made_by: Dictionary = {}
+static var _hidden: Array = []  # coisas do pedido dourado, enquanto ele está desligado
 static var _source: Variant = null  # o `Database.codex` de quando as listas foram montadas
 
 
@@ -21,9 +22,12 @@ static var _source: Variant = null  # o `Database.codex` de quando as listas for
 ## [{id, name, icon, go, groups: [{name, items}], items}], com os peixes nas três faixas da lagoa e o que ainda não foi
 ## arrumado à mão (item novo do jogo) já no lugar de onde ele sai.
 static func places() -> Array[Dictionary]:
-	if not _places.is_empty() and is_same(_source, Database.codex):
+	var secret := GameState.secret_config()
+	var hidden := [secret.get("bait", ""), secret.get("fish", ""), secret.get("stew", "")].filter(func(id: String) -> bool: return GameState.secret_hidden(id))
+	if not _places.is_empty() and is_same(_source, Database.codex) and _hidden == hidden:
 		return _places
 	_source = Database.codex
+	_hidden = hidden
 	_places = []
 	_place_of.clear()
 	_made_by.clear()
@@ -34,11 +38,12 @@ static func places() -> Array[Dictionary]:
 				var ids: Array = Database.fishing.fish.keys().filter(func(id: String) -> bool:
 					return str(Database.fishing.fish[id].get("zone", "")) == str(group.fish) and Database.items.has(id))
 				group.items = ids
+			group.items = (group.items as Array).filter(func(id: String) -> bool: return id not in hidden)
 			for id: String in group.items:
 				_place_of[id] = place.id
 		_places.append(place)
 	for id: String in Database.items:
-		if not _place_of.has(id) and not is_dish(id) and id not in Database.codex.leave_out:
+		if not _place_of.has(id) and not is_dish(id) and id not in hidden and id not in Database.codex.leave_out:
 			var target := _natural_place(id)
 			_place_of[id] = target.id
 			(target.groups[-1].items as Array).append(id)

@@ -1,5 +1,5 @@
 {
-  "star_paw": {"_nota": "Quantas estrelas (quintal + lagoa) valem 1 patinha que falta. Uma por dia; o total de estrelas não diminui.", "stars": 10},
+  "star_paw": {"_nota": "Quantas estrelas (quintal + lagoa) valem 1 patinha que falta. Pode trocar mais de uma; o total de estrelas não diminui. Provisório (01/01/2027).", "stars": 15},
   "schema": 1,
   "pillars": {
     "body": {

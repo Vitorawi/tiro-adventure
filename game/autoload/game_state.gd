@@ -257,7 +257,27 @@ func secret_config() -> Dictionary:
 
 ## A missão secreta existe só para quem fez toda a lista do Dentinhos e espera as patinhas (fase Filhotinho).
 func secret_open() -> bool:
-	return growth.phase == "puppy" and only_paws_left()
+	return secret_active() and growth.phase == "puppy" and only_paws_left()
+
+
+## Interruptor do pedido dourado (`config.json → meals.secret.active`). Desligado (Vitor, 01/01/2027), a minhoca, o peixe,
+## o ensopado e a foto somem de todo lugar, menos para quem já tem: o que a pessoa ganhou continua valendo.
+func secret_active() -> bool:
+	return bool(secret_config().get("active", true))
+
+
+## Coisa do pedido dourado que não deve aparecer: o pedido está desligado e a pessoa nunca teve aquilo.
+func secret_hidden(id: String) -> bool:
+	if secret_active():
+		return false
+	var config := secret_config()
+	if id == str(config.get("bait", "")):
+		return inventory.count(id) == 0 and progress.stat("find_item:" + id) == 0
+	if id == str(config.get("fish", "")):
+		return inventory.count(id) == 0 and progress.stat("fish:" + id) == 0 and inventory.count(str(config.bait)) == 0
+	if id == str(config.get("stew", "")):
+		return inventory.count(id) == 0 and progress.stat("produce:" + id) == 0 and inventory.count(str(config.fish)) == 0
+	return id == "s_golden_fish" and not album.has_photo(id) and secret_hidden(str(config.fish))
 
 
 ## Patinhas extras já ganhas com o Ensopado Dourado nesta fase.
@@ -2083,7 +2103,8 @@ func star_paw_price() -> int:
 	return int(Database.growth.get("star_paw", {}).get("stars", 10))
 
 
-## Quem perdeu um dia troca estrelas pela patinha que falta: só enquanto a fase pede patinhas, uma por dia.
+## Estrelas no lugar de um dia de prato: cada troca dá uma patinha. Só enquanto a fase pede patinhas; pode pular quantos
+## dias as estrelas pagarem (pedido do Vitor, 01/01/2027).
 func star_paw_error() -> String:
 	if not food_lesson_done():
 		return "Primeiro aprenda o dia e a noite"
@@ -2093,8 +2114,6 @@ func star_paw_error() -> String:
 			missing = true
 	if not missing:
 		return "Não falta patinha agora"
-	if week.star_paws.has(str(_routine_day_number())):
-		return "Hoje você já trocou uma. Amanhã tem outra!"
 	var short := star_paw_price() - stars_to_trade()
 	return "" if short <= 0 else ("Falta 1 estrela" if short == 1 else "Faltam %d estrelas" % short)
 
@@ -2105,7 +2124,13 @@ func buy_star_paw() -> String:
 		return error
 	_week_touch()
 	var day := _routine_day_number()
-	week.star_paws[str(day)] = star_paw_price()
+	# Chave = o dia; da segunda troca do mesmo dia em diante, "12#2", "12#3"...
+	var key := str(day)
+	var turn := 1
+	while week.star_paws.has(key):
+		turn += 1
+		key = "%d#%d" % [day, turn]
+	week.star_paws[key] = star_paw_price()
 	_count("well_fed_day")
 	_count("star_paw")
 	Events.paw_earned.emit(day)
@@ -8468,7 +8493,14 @@ func _album_reward_table() -> Dictionary:
 
 ## As páginas do Álbum (`album.json → pages`): {id, name, requirements, opens, photos}.
 func album_pages() -> Array:
-	return Database.album.get("pages", [])
+	if not secret_hidden("s_golden_fish"):
+		return Database.album.get("pages", [])
+	var pages: Array = []
+	for page: Dictionary in Database.album.get("pages", []):
+		var shown := page.duplicate()
+		shown["photos"] = (page.photos as Array).filter(func(id: String) -> bool: return not secret_hidden(id))
+		pages.append(shown)
+	return pages
 
 
 ## Página onde a foto mora (-1 = nenhuma).
@@ -11941,9 +11973,12 @@ func paw_stamps() -> Array[Dictionary]:
 	var days: Array[int] = []
 	for key: String in week.days:
 		days.append(int(key))
+	for key: String in week.star_paws:  # dia pago com estrelas sem nenhuma refeição anotada também aparece
+		if int(key.get_slice("#", 0)) not in days:
+			days.append(int(key.get_slice("#", 0)))
 	days.sort()
 	for day: int in days:
-		var record: Dictionary = week.days[str(day)]
+		var record: Dictionary = week.days.get(str(day), {})
 		if bool(record.get("paw", false)):
 			var item := "puppy_mash"
 			for period: String in Database.meals.periods:
@@ -11955,7 +11990,9 @@ func paw_stamps() -> Array[Dictionary]:
 			list.append({"kind": "missed", "day": day, "item": "", "arrival": false})
 		if week.bonus_paws.has(str(day)):
 			list.append({"kind": "bonus", "day": day, "item": str(secret_config().get("stew", "")), "arrival": false})
-		if week.star_paws.has(str(day)):
+		for key: String in week.star_paws:
+			if int(key.get_slice("#", 0)) != day:
+				continue
 			list.append({"kind": "star", "day": day, "item": "", "arrival": false})
 	return list
 

@@ -96,6 +96,8 @@ static func recipe_ids(station_id: String, focus: String = "") -> Array[String]:
 	var priority: Array[String] = []
 	var foods := growth_foods()
 	for id in Database.recipes_for(station_id):
+		if GameState.secret_hidden(id):
+			continue
 		if id == focus:
 			priority.push_front(id)
 		elif Database.recipe_output(Database.recipes[id]) in foods:

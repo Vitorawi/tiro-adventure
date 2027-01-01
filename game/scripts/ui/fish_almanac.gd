@@ -103,7 +103,7 @@ static func entries() -> Array[Dictionary]:
 		for id: String in Database.fishing.fish:
 			var def: Dictionary = Database.fishing.fish[id]
 			if bool(def.get("secret", false)):
-				if id not in golden:
+				if id not in golden and not GameState.secret_hidden(id):
 					golden.append(id)
 			elif str(def.zone) == zone:
 				list.append({"id": id, "band": zone, "kind": "fish"})

@@ -149,7 +149,7 @@ func _run() -> void:
 	await _open("guardado")
 	_at(7, 19)
 	await _open("passou")
-	state.call("_dev_lake", "lake_stars", 12)
+	state.call("_dev_lake", "lake_stars", 18)
 	_at(8, 12)
 	state.get("progress").stats["well_fed_day"] = 1  # perdeu dois dias
 	state.get("growth").done = {}
