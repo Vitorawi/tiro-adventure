@@ -106,7 +106,7 @@ func _data() -> void:
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
 			mains += 1
-	check(mains == 120, "120 missões principais (Praça e mata): %d" % mains)
+	check(mains == 121, "121 missões principais (Praça e mata): %d" % mains)
 	for id: String in GROWTH_QUESTS:
 		var quest: Dictionary = db.quests[id]
 		var rule: Array = GROWTH_QUESTS[id]

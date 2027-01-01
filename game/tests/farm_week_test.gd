@@ -129,7 +129,7 @@ func _run() -> void:
 	check(state.call("harvest_orchard", "apple") == "Continue a História", "pomar fechado antes do dia 4")
 	state.get("finds").worlds.farm["next_at"] = 0
 	state.call("update_finds")
-	check(int(state.get("finds").worlds.farm.pending) == 1, "montinho no dia 1 sem missão")
+	check(int(state.get("finds").worlds.farm.pending) == 0, "o primeiro montinho espera a missão que ensina o faro")
 	check_routes()
 	await shot("01_mapa")
 

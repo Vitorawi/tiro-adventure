@@ -176,9 +176,9 @@ func _quest_order() -> void:
 	check(int(database.get("quests").week_plots.order) < int(quest.order) and int(quest.order) < int(database.get("quests").lais_photo.order), "silo depois dos canteiros e antes da foto")
 	_fresh()
 	state.call("dev_content_day", 2)
-	for id: String in ["week_market", "week_plots"]:
+	for id: String in ["week_market", "week_plots", "bloblo_dig"]:
 		state.call("dev_complete_quest", id)
-	check(_progress().current_main_quest() == "week_silo", "depois dos canteiros vem o silo")
+	check(_progress().current_main_quest() == "week_silo", "depois dos canteiros e do faro vem o silo")
 
 
 

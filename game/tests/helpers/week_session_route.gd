@@ -264,12 +264,6 @@ func grandma_line() -> void:
 
 func cheap_grandma(id: String) -> bool:
 	match id:
-		"bloblo_dig":
-			state.update_finds()
-			if state.dig_error("farm") != "":
-				return false
-			action("montinho")
-			return not state.dig("farm").is_empty()
 		"bloblo_stew":
 			if state.inventory.count("vegetable_soup") == 0:
 				if state.inventory.count("carrot") < 2 or state.inventory.count("potato") < 1:
@@ -493,6 +487,10 @@ func chapter_two() -> void:
 	action("horta")
 	state.harvest(0)
 	claim("week_plots")
+	state.update_finds()
+	action("montinho")
+	ok("" if not state.dig("farm").is_empty() else state.dig_error("farm"), "Cavar onde o Tiro farejou")
+	claim("bloblo_dig")
 	funds(30)
 	ok(state.buy_upgrade("silo"), "Montar o silo")
 	claim("week_silo")

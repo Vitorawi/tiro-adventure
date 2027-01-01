@@ -577,6 +577,7 @@
     },
     {
       "id": "dig",
+      "npc": "bloblo",
       "day": 2,
       "title": "O faro do Tiro",
       "format": "hand",
