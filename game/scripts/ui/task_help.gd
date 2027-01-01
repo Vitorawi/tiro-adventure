@@ -227,8 +227,6 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 		return _base(str(goal.get("label", "Peixe grande")), "Na lagoa, chame o peixe maior: o tamanho é o do peixe que você vê.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "almanac_open":
 		return _base(str(goal.get("label", "Almanaque")), "A vovó abre o livro e mostra cada parte.", Places.goal_target(goal), "Ir")
-	if type == "stat" and key == "fish_piece":
-		return _base(str(goal.get("label", "Ajudas")), "O almanaque diz a ajuda de cada peixe. Na lagoa, toque em Ajuda e escolha.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "legend":
 		return _base(str(goal.get("label", "Lendas")), "Pesca nível 5: um vulto enorme aparece às vezes, uma vez por dia. Use massa de milho ou isca artificial.", Places.goal_target(goal), "Ir")
 	if type == "stat" and (key == "fish" or key.begins_with("fish:") or key.begins_with("fish_")):

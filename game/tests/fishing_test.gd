@@ -257,10 +257,25 @@ func _run() -> void:
 	# 15. Missões da vovó sobre o novo: almanaque, peça e primeira lenda.
 	_fresh()
 	var quests: Dictionary = db.get("quests")
-	for id: String in ["almanac_open", "almanac_piece", "almanac_legend"]:
+	for id: String in ["almanac_open", "almanac_legend"]:
 		check(str(quests[id].line) == "almanac" and str(quests[id].npc) == "bloblo", "15: " + id + " é da linha da vovó")
 		var places_script: GDScript = load("res://scripts/ui/places.gd")
 		check(not (places_script.call("goal_target", quests[id].goals[0]) as Dictionary).is_empty(), "15: Ir de " + id)
+	# "Pegar um peixe com a ajuda dele" saiu (o Vitor não achou óbvia): quem estava nela segue, e prêmio já ganho ainda paga.
+	var old: Dictionary = state.call("to_dict")
+	old.progression.claimed_quests = ["bloblo_meet", "week_fish", "almanac_open"] if old.progression.claimed_quests is Array \
+			else {"bloblo_meet": true, "week_fish": true, "almanac_open": true}
+	old.progression.steps["almanac"] = {"quest": "almanac_piece", "base": {}}
+	state.call("from_dict", old)
+	check(str(state.get("progress").current_line_quest("almanac")) == "", "15: nada preso no passo que saiu")
+	state.get("prizes").add({"id": "quest:almanac_piece", "kind": "quest", "npc": "bloblo", "title": "", "quest": "almanac_piece",
+			"bone": false, "main": "", "chapter": 0, "rewards": {"coins": 10}})
+	var before: int = state.get("coins")
+	state.call("prizes_waiting")
+	(load("res://scripts/ui/quest_board.gd") as GDScript).call("requests")
+	state.call("take_prizes", ["quest:almanac_piece"])
+	check(int(state.get("coins")) == before + 10, "15: o prêmio que já esperava é pago")
+	_fresh()
 	check(_stat("almanac_open") == 0, "15: ainda não abriu")
 	state.call("note_almanac_open")
 	state.call("note_almanac_open")
