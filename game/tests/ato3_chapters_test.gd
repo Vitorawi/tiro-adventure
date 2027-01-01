@@ -9,8 +9,8 @@ var db: Node
 ## capítulo -> [último passo, foto de marco que ele entrega ("" = nenhuma: fotos só de marcos)]
 const CLOSING := {
 	2: ["week_soup", ""], 3: ["week_cart_order", ""], 4: ["week_egg_dish", ""],
-	5: ["week_sit", "h_first_trick"], 6: ["week_fish_dish", ""], 7: ["week_fruit_dish", ""],
-	8: ["week_book", ""], 9: ["week_bath", ""], 10: ["week_show", ""],
+	5: ["week_sit", "h_first_trick"], 6: ["week_fish_dish", ""], 7: ["week_box_2", ""],
+	8: ["week_paw", ""], 9: ["week_bath", ""], 10: ["week_show", ""],
 }
 
 
@@ -48,10 +48,10 @@ func run() -> void:
 	check(prog.chapters.size() == 25, "25 capítulos (11 da semana + 14 depois: Praça e mata)")
 	check(state.week_last_chapter() == 11, "a semana termina no capítulo 11")
 	var expected := {
-		2: ["week_market", "week_plots", "week_silo", "lais_photo", "week_fridge", "week_soup"], 3: ["lais_first_wish", "cart_meet", "week_cart_order"], 4: ["week_coop", "week_hen", "week_eggs", "week_egg_dish"],
-		5: ["week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_well", "week_reeds", "week_fish_dish"], 7: ["week_orchard", "week_fruit_dish"],
-		8: ["week_invent", "week_book"], 9: ["week_cart_special", "week_den", "week_bath"],
-		10: ["week_fetch", "week_rope", "week_paw", "week_down", "week_gate", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
+		2: ["week_market", "week_plots", "week_silo", "lais_photo", "week_fridge", "week_soup"], 3: ["lais_first_wish", "cart_meet", "week_invent", "week_cart_order"], 4: ["week_coop", "week_hen", "week_eggs", "week_egg_dish"],
+		5: ["week_fetch", "week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_well", "week_reeds", "week_fish_dish"], 7: ["week_orchard", "week_fruit_dish", "week_box_2"],
+		8: ["week_book", "week_rope", "week_paw"], 9: ["week_box_3", "week_den", "week_bath"],
+		10: ["week_down", "week_gate", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
 		12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_chest", "park_photo"],
 	}
 	for chapter: int in expected:
@@ -78,18 +78,19 @@ func run() -> void:
 	_story_day_opens(prog.upgrades.orchard.requirements, 7, "pomar")
 	state.dev_grant_upgrade("stove")
 	state.dev_content_day(7)
-	check(not state.invent_open() and not state.recipe_book_open(), "Inventar e Livro fechados no capítulo 7")
-	check(state.cook_invented_error({"pumpkin": 1, "potato": 1}, "papinha") == "Continue a História", "Inventar não cozinha antes do capítulo 8")
+	check(state.invent_open() and not state.recipe_book_open(), "Inventar já aberto e Livro fechado no capítulo 7")
+	state.dev_content_day(2)
+	check(state.cook_invented_error({"pumpkin": 1, "potato": 1}, "papinha") == "Continue a História", "Inventar não cozinha antes do capítulo 3")
 	state.dev_content_day(8)
-	check(state.invent_open() and state.recipe_book_open(), "Inventar e Livro abrem no capítulo 8")
-	_story_day_opens(prog.tricks.paw.requirements, 10, "Dá a pata")
-	state.dev_content_day(9)
-	check(not state.yard_open("ball") and not state.yard_open("catch") and not state.yard_open("air"), "quintal fechado no capítulo 9")
-	state.dev_content_day(10)
-	check(state.yard_open("ball") and state.yard_open("catch"), "duas brincadeiras abrem no capítulo 10")
+	check(state.invent_open() and state.recipe_book_open(), "o Livro abre no capítulo 8")
+	_story_day_opens(prog.tricks.paw.requirements, 8, "Dá a pata")
+	state.dev_content_day(4)
+	check(not state.yard_open("ball") and not state.yard_open("catch") and not state.yard_open("air"), "quintal fechado no capítulo 4")
+	state.dev_content_day(5)
+	check(state.yard_open("ball") and state.yard_open("catch"), "duas brincadeiras abrem no capítulo 5")
 	check(not state.yard_open("air") and not state.yard_open("run"), "Pega no ar! e Corrida abrem por objeto, não pelo capítulo")
 	check(int(prog.trick_settings.show.day) == 10, "show no capítulo 10")
-	_story_day_opens(prog.shop_items.week_teether.requirements, 11, "mordedor")
+	check(not prog.shop_items.has("week_teether"), "o mordedor não se compra: é presente do Feirante")
 
 	# O último passo de cada capítulo entrega a carta fechada, e só ele.
 	for chapter: int in CLOSING:

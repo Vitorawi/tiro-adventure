@@ -240,6 +240,8 @@ func run() -> void:
 	route.claim("week_eggs")
 	route.serve(route.recipe("egg_mash"))
 	route.claim("week_egg_dish")
+	route.path(3)
+	route.claim("week_fetch")
 	route.recipe("week_oat_biscuit")
 	route.claim("week_biscuits")
 	await dismiss()

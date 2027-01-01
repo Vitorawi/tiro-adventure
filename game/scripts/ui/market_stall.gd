@@ -111,6 +111,8 @@ var _main: Node
 var _world_bar: CanvasItem
 var _world_bar_was := false
 var _in_shell := false
+var _box: BoxBoard  # a caixa de encomenda (só na carroça)
+var _cooking := false  # foi inventar um prato: a cozinha está por cima, e a carroça espera
 
 
 # --- Abrir --------------------------------------------------------------------------
@@ -121,7 +123,9 @@ static func make(where: String, first_mode: String = "", pack: String = "") -> M
 	stall._scene = StageScene.scene_for_screen("cart" if where == "cart" else "sell_" + where)
 	stall._npc = str(Database.stage.get("scenes", {}).get(stall._scene, {}).get("npc", "bloblo"))
 	stall.name = "CartScreen" if where == "cart" else "ShopScreen"
-	stall.mode = "orders" if where == "cart" else "sell"
+	stall.mode = ("box" if GameState.box_open() else "orders") if where == "cart" else "sell"
+	if stall.mode == "box" and first_mode == "orders" and pack in GameState.cart_order_ids():
+		stall.mode = "orders"
 	if first_mode == "buy" and not stall._packs().is_empty():
 		stall.mode = "buy"
 	if stall.mode == "buy":
@@ -174,8 +178,9 @@ func open_in_shell() -> bool:
 	if _world_bar != null:
 		_world_bar_was = _world_bar.visible
 		_world_bar.visible = false
-	for pair: Array in [[Events.sheet_requested, _on_sheet], [Events.sheet_close_requested, close], [Events.world_requested, _on_world]]:
+	for pair: Array in [[Events.sheet_requested, _on_sheet], [Events.sheet_close_requested, _on_sheet_close], [Events.world_requested, _on_world]]:
 		(pair[0] as Signal).connect(pair[1])
+	_hold_hud(mode == "box")
 	_layout()
 	_arrive()
 	return true
@@ -192,7 +197,13 @@ func _ready() -> void:
 
 
 func _on_sheet(_title: String, _node: Control) -> void:
-	close(true)
+	if not _cooking:  # com a cozinha por cima, a folha é dela
+		close(true)
+
+
+func _on_sheet_close() -> void:
+	if not _cooking:
+		close()
 
 
 func _on_world(_world: String, _spot: String) -> void:
@@ -200,13 +211,13 @@ func _on_world(_world: String, _spot: String) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _in_shell:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _in_shell and not _cooking:
 		close()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if _in_shell and key != null and key.pressed and key.keycode == KEY_ESCAPE:
+	if _in_shell and not _cooking and key != null and key.pressed and key.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		close()
 
@@ -228,6 +239,10 @@ func close(immediate: bool = false) -> void:
 	_pager.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for button: Node in find_children("*", "Button", true, false):
 		(button as Button).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if mode == "box":
+		_slide_bar(false)
+		_anim.run(&"leave", 240, func(p: float) -> void: _box.modulate.a = 1.0 - p, HomeAnim.EASE_IN, 60.0, queue_free)
+		return
 	_anim.run(&"desk", 300, func(p: float) -> void: _desk.position.y = lerpf(0.0, _v.y - _y + 60.0, p), AWAY)
 	_anim.run(&"bar", 260, func(p: float) -> void: _bar.position.y = _bar_y() + 130.0 * p, AWAY)
 	_anim.run(&"awning", 260, func(p: float) -> void: _awning.position.y = _awning_y() - 130.0 * p, AWAY)
@@ -244,12 +259,13 @@ func close(immediate: bool = false) -> void:
 func _release_shell(immediate: bool, leaving: bool = false) -> void:
 	if not _in_shell:
 		return
-	for pair: Array in [[Events.sheet_requested, _on_sheet], [Events.sheet_close_requested, close], [Events.world_requested, _on_world]]:
+	for pair: Array in [[Events.sheet_requested, _on_sheet], [Events.sheet_close_requested, _on_sheet_close], [Events.world_requested, _on_world]]:
 		if (pair[0] as Signal).is_connected(pair[1]):
 			(pair[0] as Signal).disconnect(pair[1])
 	if Events.state_changed.is_connected(_on_state):
 		Events.state_changed.disconnect(_on_state)
 	_pause_screens(false, leaving)
+	_hold_hud(false)
 	if is_instance_valid(_main):
 		if _main.has_method("set_row2_blocker"):
 			_main.call("set_row2_blocker", "market_stall", false)
@@ -366,7 +382,6 @@ func _build() -> void:
 	_group(_bar, _canvas, "StallTabs")
 	_bar_art = _pic(_bar, HomeUi.tex("tabbar"), Rect2(), "Board")
 	_bar_art.stretch_mode = TextureRect.STRETCH_SCALE
-	_build_tabs()
 	_awning = _pic(_canvas, art("awning_%s.png" % ("green" if place == "farm" else "red")), Rect2(), "Awning")
 	_awning.stretch_mode = TextureRect.STRETCH_SCALE
 	_group(_balloon, _canvas, "Speech")
@@ -374,9 +389,72 @@ func _build() -> void:
 	_tail = _pic(_balloon, art("tail.png"), Rect2(-20, 0, 24, 28), "Tail")
 	_speech = HomeUi.text(_balloon, "", Rect2(), 16, INK, INK, 0, "SpeechText")
 	_group(_air, _canvas, "Air")
+	_canvas.move_child(_bar, -1)  # as abas por cima da caixa
+	_build_tabs()
+	_show_board()
 	_fill(true)
 	_dress_plate()
 	_say(_opening_line())
+
+
+## Na carroça, a Encomenda é a caixa; Comprar e Madeira usam o balcão de sempre. Os dois nunca aparecem juntos.
+func _show_board() -> void:
+	var boxed := mode == "box"
+	if boxed and _box == null:
+		_box = BoxBoard.new()
+		_box.name = "BoxBoard"
+		_canvas.add_child(_box)
+		_canvas.move_child(_box, _bar.get_index())
+		_box.kitchen_asked.connect(_open_kitchen)
+		_box.bar_asked.connect(_slide_bar)
+	if _box != null:
+		_box.visible = boxed
+	for node: Control in [_place, _person, _desk, _awning, _balloon]:
+		node.visible = not boxed
+	_hold_hud(boxed and not closing)
+
+
+## A caixa tem as moedas dela no alto, e as estrelas do nível ocupam o lugar do HUD.
+func _hold_hud(on: bool) -> void:
+	if _in_shell and is_instance_valid(_main) and _main.has_method("set_hud_hidden"):
+		_main.call("set_hud_hidden", "market_box", on)
+
+
+## A barra sai enquanto a caixa é fechada e levada.
+func _slide_bar(shown: bool) -> void:
+	var from := _bar.position.y
+	var to := _bar_y() + (0.0 if shown else 130.0)
+	_anim.run(&"bar", 320, func(p: float) -> void: _bar.position.y = lerpf(from, to, p), RISE)
+
+
+## Inventar é na cozinha do jogo, na aba que já existe; sair dela volta para a caixa.
+func _open_kitchen(type: String) -> void:
+	if not _in_shell or closing or _cooking or not GameState.has_upgrade("stove"):
+		return
+	var worlds := _main.find_child("WorldsScreen", true, false)
+	var room := (worlds.get("_views") as Dictionary).get(str(worlds.get("current_world"))) as RoomView if worlds != null else null
+	if room == null:
+		return
+	_cooking = true
+	var kitchen := CookPanel.open(room, "stove", "box:" + type) as KitchenPanel
+	visible = false
+	if kitchen == null:
+		_back_from_kitchen()
+
+
+## A cozinha fechou: a caixa estava atrás dela o tempo todo.
+func _back_from_kitchen() -> void:
+	_cooking = false
+	visible = true
+	_pause_screens(true)
+	if _main.has_method("set_row2_blocker"):
+		_main.call("set_row2_blocker", "market_stall", true)
+	if _main.has_method("set_tabs_down"):
+		_main.call("set_tabs_down", true, true)
+	if is_instance_valid(_world_bar):
+		_world_bar.visible = false
+	if _box != null:
+		_box.back_from_kitchen()
 
 
 func _build_desk() -> void:
@@ -449,7 +527,11 @@ func _build_desk() -> void:
 func _tab_list() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	if place == "cart":
-		list.append({"id": "orders", "node": "NotebookTab_orders", "text": "Pedidos", "icon": load(MissionBalloon.DIR + "note.png")})
+		var boxed := GameState.box_open()
+		if boxed:
+			list.append({"id": "box", "node": "NotebookTab_box", "text": "Encomenda", "icon": BoxBoard.art("closed.png")})
+		if not boxed or not GameState.cart_order_ids().is_empty():
+			list.append({"id": "orders", "node": "NotebookTab_orders", "text": "Madeira" if boxed else "Pedidos", "icon": load(MissionBalloon.DIR + "note.png")})
 	else:
 		list.append({"id": "sell", "node": "NotebookTab_sell", "text": "Vender", "icon": art("tab_sell.png")})
 	if not _packs().is_empty():
@@ -525,11 +607,15 @@ func set_mode(id: String, pack: String = "") -> void:
 	elif mode == "orders":
 		_choose_first_order()
 	_mark_tabs()
+	_show_board()
 	_fill(true)
-	_pager.enter(0.04)
-	_dress_plate(true)
-	_show_goods(120.0)
-	_say(_opening_line())
+	if mode == "box":
+		_layout()
+	else:
+		_pager.enter(0.04)
+		_dress_plate(true)
+		_show_goods(120.0)
+		_say(_opening_line())
 	if _tabs.has(id):
 		var icon := _tabs[id].icon as Control
 		_anim.run(icon, 300, func(p: float) -> void: icon.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 1.0], [0.8, 1.18, 1.0], p)))
@@ -587,6 +673,9 @@ func _layout() -> void:
 	_ghosts.position = Vector2((_v.x - PageCard.SIZE.x * 3.0 - CardPager.GAP * 2.0) / 2.0, _pager.position.y + CardPager.TOP + 44.0)
 	_bar.size = Vector2(_v.x, 104)
 	_bar.position = Vector2(0, _bar_y())
+	if _box != null:
+		_box.position.x = (_v.x - WIDE) / 2.0
+		_box.fit(_v.y)
 	_bar_art.size = _bar.size
 	var count := _tabs.size()
 	var gap := minf(108.0, _v.x / count)
@@ -641,6 +730,12 @@ func _arrive() -> void:
 		_say("Que truque! Gorjeta de %d." % tip if tip > 0 else StageScene.fala(_scene, "done"))
 		_thank("Entregue! +%d" % int(news.paid))
 	news = {}
+	if mode == "box":
+		_arrived = true
+		_pause_screens(true)
+		if not Motion.reduced:
+			_anim.run(&"arrive", 200, func(p: float) -> void: _canvas.modulate.a = p)
+		return
 	if Motion.reduced:
 		_arrived = true
 		_show_goods(0.0)
@@ -687,6 +782,9 @@ func _say(text: String, delay: float = 0.0) -> void:
 ## A lição fala pela boca de quem vende: uma voz só, no balão dele, e nada solto por cima da tela. Cada fala vem uma vez;
 ## depois dela quem vende segue reagindo ao que a pessoa faz.
 func guide_say(text: String) -> void:
+	if mode == "box" and _box != null:
+		_box.guide_say(text)
+		return
 	if text == _guided:
 		return
 	_guided = text
@@ -695,6 +793,8 @@ func guide_say(text: String) -> void:
 
 ## A lição acabou: se a frase dela ainda está no balão, volta a de sempre.
 func guide_hush() -> void:
+	if _box != null:
+		_box.guide_hush()
 	if _guided == "":
 		return
 	var still := _said == _guided
@@ -813,6 +913,8 @@ func _wanted_first(ids: Array[String], wanted: Dictionary) -> Array[String]:
 
 
 func _fill(fresh: bool = false) -> void:
+	if mode == "box":
+		return
 	_pager.prefix = {"sell": "Sell_", "buy": "Buy_", "orders": "Order_"}[mode]
 	_pager.name = {"sell": "SellGrid", "buy": "BuyGrid", "orders": "OrderGrid"}[mode]
 	var tall := mode == "orders"
@@ -1388,6 +1490,8 @@ func _order_plate() -> Dictionary:
 
 
 func _dress_plate(fresh: bool = false) -> void:
+	if mode == "box":
+		return
 	var data := _plate_content()
 	var gold := bool(data.get("gold", false))
 	_plate_art.texture = art("paper_gold.png" if gold else "paper.png")
@@ -1763,7 +1867,7 @@ func _leave_to(target: Dictionary) -> void:
 # --- Vida -----------------------------------------------------------------------------
 
 func _on_state() -> void:
-	if closing or _quiet:
+	if closing or _quiet or mode == "box":
 		return
 	for id: String in _bag.keys():
 		var have := GameState.inventory.count(id)
@@ -1787,6 +1891,12 @@ func _on_state() -> void:
 
 func _process(delta: float) -> void:
 	if closing:
+		return
+	if _cooking:
+		if CookPanel.current() == null:
+			_back_from_kitchen()
+		return
+	if mode == "box":
 		return
 	if not _hold.is_empty() and Time.get_ticks_msec() >= int(_hold.next):
 		_hold.n = int(_hold.n) + 1

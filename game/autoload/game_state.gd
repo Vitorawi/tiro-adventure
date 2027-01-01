@@ -2087,6 +2087,7 @@ func _sync_path_stats() -> void:
 	progress.stats["lake_well"] = kinds.well
 	progress.stats["lake_giant"] = kinds.giant
 	progress.stats["lake_rare"] = kinds.rare
+	progress.stats["box_level"] = box_level()
 	progress.stats["play_stars"] = yard_stars_total() + lake_star_total()  # quintal e lagoa juntos: o crescer pede estrelas, não o lugar
 
 
@@ -4698,6 +4699,10 @@ func _receipt_label(auto_id: String) -> String:
 			return "Baú da lagoa"
 		"lake_bubbles":
 			return "Bolhas da lagoa"
+		"box":
+			return "Nível %d da caixa" % number
+		"box_gift":
+			return "Presente do Feirante"
 		"almanac":
 			return "Almanaque dos peixes"
 		"week_bait":
@@ -4949,44 +4954,380 @@ func cart_day() -> int:
 	return maxi(week_day_number(), week.high_day)
 
 
-## Pedidos de hoje da carroça: 2 comuns + 1 especial (nessa ordem), sorteados pelo dia da carroça e pela semente
-## do Tiro entre os modelos cujos requisitos já valem, sem repetir. Faltando modelo elegível, devolve menos.
+# --- A caixa do Feirante (docs/plans/feirante) ------------------------------------------------
+# A caixa pede três pratos e diz o que pode ir neles (`BoxRules`, data/merchant_box.json). O prato posto na caixa só sai
+# da geladeira quando ela vai embora: até lá dá para trocar à vontade. Guardado em `week.box`.
+
+## A caixa já chegou? (o Feirante está na estrada e já se apresentou)
+func box_open() -> bool:
+	return shop_error("week_cart") == "" and not merchant_intro_due() and not _box_order().is_empty()
+
+
+func box_stars() -> int:
+	return int(week.box.get("stars", 0))
+
+
+func box_level() -> int:
+	return int(BoxRules.progress(box_stars()).level)
+
+
+## Dá para a pessoa conseguir o ingrediente hoje? Só entra na caixa o que ela tem ou já sabe plantar, criar ou pescar.
+func _box_reach(ingredient_id: String) -> bool:
+	for item: String in DishRules.ingredient(ingredient_id).get("items", []):
+		if inventory.count(item) > 0:
+			return true
+		if Database.crops.has(item):
+			if requirement_error(Database.crops[item].get("requirements", {})) == "":
+				return true
+		elif ingredient_id == "leite":
+			if progress.stat("produce:milk") > 0:
+				return true
+		elif ingredient_id == "ovo":
+			if progress.stat("produce:egg") > 0:
+				return true
+		elif ingredient_id in ["peixe", "peixe_grande"]:
+			if progress.stat("fish:" + item) > 0:
+				return true
+		else:
+			return true
+	return false
+
+
+## O que a pessoa já abriu: {have, types, day}. A caixa só nasce disto.
+func box_pantry() -> Dictionary:
+	var day := content_day()
+	var have: Array[String] = []
+	for id: String in DishRules.available(day):
+		if _box_reach(id):
+			have.append(id)
+	return {"have": have, "types": DishRules.open_types(day), "day": day}
+
+
+## Pratos que é bom a primeira caixa aceitar: os que já estão prontos e os que a pessoa inventou por último.
+func _box_mine() -> Array:
+	var mine: Array = []
+	for item_id: String in inventory.counts:
+		var ready := dish_of_item(item_id) if inventory.count(item_id) > 0 else {}
+		if not ready.is_empty() and not ready.ingredients.is_empty():
+			mine.append({"t": str(ready.type), "it": ready.ingredients})
+	var known: Array = week.dishes.keys()
+	known.reverse()
+	for id: String in known:
+		if id.begins_with("dish:"):
+			var info := DishRules.parse_key(id.trim_prefix("dish:"))
+			if not info.is_empty():
+				mine.append({"t": str(info.type), "it": info.ingredients})
+	return mine
+
+
+## O pedido aberto; monta o próximo quando não há nenhum. Nasce sempre igual para o mesmo save.
+func _box_order() -> Dictionary:
+	var box: Dictionary = week.box
+	if box.get("order", {}).is_empty():
+		var pantry := box_pantry()
+		var number := int(box.get("n", 0))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("box:%d:%d" % [number, growth.taste_seed])
+		var before: Dictionary = box.get("pantry", {})
+		var fresh := {}
+		if number > 0 and not before.is_empty():
+			fresh = {"have": pantry.have.filter(func(id: String) -> bool: return id not in before.have),
+				"types": pantry.types.filter(func(id: String) -> bool: return id not in before.types)}
+		var made := BoxRules.order(box_level(), pantry, box.get("seen", {}), rng, _box_mine() if number == 0 else [], fresh)
+		if made.is_empty():
+			return {}
+		for key: String in made.forgot:
+			box.seen.erase(key)
+		made.erase("forgot")
+		made["day"] = pantry.day
+		made["who"] = str(_box_client(number).npc)
+		box["order"] = made
+		box["pantry"] = {"have": pantry.have, "types": pantry.types}
+		box["inside"] = {}
+		box["tips"] = {}
+		box["paid"] = 0
+	return box.order
+
+
+func _box_client(number: int) -> Dictionary:
+	var list: Array = (Database.merchant_box.clients as Array).filter(func(client: Dictionary) -> bool:
+		return not client.has("quest") or progress.claimed_quests.has(str(client.quest)))
+	return list[number % list.size()]
+
+
+## Ingredientes de cada prato dentro da caixa: {tipo: [ingredientes]}. Prato que saiu da geladeira (comeram, venderam)
+## sai da caixa também.
+func _box_inside() -> Dictionary:
+	var result := {}
+	var inside: Dictionary = week.box.get("inside", {})
+	for type: String in inside.keys():
+		var item := str(inside[type])
+		if inventory.count(item) <= 0:
+			inside.erase(type)
+			continue
+		result[type] = dish_of_item(item).ingredients
+	return result
+
+
+## Tudo o que a tela precisa. {} enquanto a caixa não chegou.
+func box_view() -> Dictionary:
+	if not box_open():
+		return {}
+	var order := _box_order()
+	var box: Dictionary = week.box
+	var inside := _box_inside()
+	var seen: Dictionary = box.get("seen", {})
+	var dishes := {}
+	var left: Dictionary = order.limits
+	var old := 0
+	for type: String in inside:
+		left = BoxRules.minus(left, inside[type])
+		var known: bool = seen.has(BoxRules.key(type, inside[type]))
+		old += int(known)
+		dishes[type] = {"item": str(box.inside[type]), "it": inside[type], "old": known}
+	var level := BoxRules.progress(box_stars())
+	return {"n": int(box.get("n", 0)), "level": level.level, "have": level.have, "need": level.need, "total": box_stars(),
+		"who": str(order.who), "client": _box_client_of(str(order.who)), "types": order.types, "limits": order.limits, "one": order.one,
+		"ways": order.ways, "left": left, "inside": dishes, "tips": box.get("tips", {}), "paid": int(box.get("paid", 0)),
+		"worth": BoxRules.worth(int(box.get("paid", 0)), old), "full": dishes.size() == 3,
+		"stuck": BoxRules.stuck(order, inside, int(order.day)), "gift": box.get("gift", {})}
+
+
+func _box_client_of(npc: String) -> Dictionary:
+	for client: Dictionary in Database.merchant_box.clients:
+		if str(client.npc) == npc:
+			return client
+	return Database.merchant_box.clients[0]
+
+
+## Por que o prato não entra ({} = entra). Ver `BoxRules.barred`.
+func box_barred(item_id: String) -> Dictionary:
+	var dish := dish_of_item(item_id)
+	return {"type": true} if dish.is_empty() or not box_open() else BoxRules.barred(_box_order(), _box_inside(), str(dish.type), dish.ingredients)
+
+
+## Por que um prato com estes ingredientes não entra, e se já foi mandado: {barred, old}. Para a cozinha, antes de fazer.
+func box_check(type: String, ingredients: Array) -> Dictionary:
+	if not box_open():
+		return {"barred": {"type": true}, "old": false}
+	return {"barred": BoxRules.barred(_box_order(), _box_inside(), type, ingredients), "old": week.box.get("seen", {}).has(BoxRules.key(type, ingredients))}
+
+
+## Pratos prontos na geladeira, na ordem da prateleira: o que cabe e é novo, o que cabe, o que não cabe.
+## [{item, qty, type, it, stars, old, barred}]
+func box_shelf() -> Array[Dictionary]:
+	var shelf: Array[Dictionary] = []
+	if not box_open():
+		return shelf
+	var order := _box_order()
+	var inside := _box_inside()
+	for item_id: String in inventory.counts:
+		var qty := inventory.count(item_id) - int(item_id in week.box.inside.values())
+		var dish := dish_of_item(item_id) if qty > 0 else {}
+		if dish.is_empty() or dish.ingredients.is_empty():
+			continue
+		shelf.append({"item": item_id, "qty": qty, "type": str(dish.type), "it": dish.ingredients,
+			"stars": int(DishRules.parse(item_id).get("stars", 1)) if item_id.begins_with(DishRules.PREFIX) else 1,
+			"old": week.box.get("seen", {}).has(BoxRules.key(str(dish.type), dish.ingredients)),
+			"barred": BoxRules.barred(order, inside, str(dish.type), dish.ingredients)})
+	var rank := func(dish: Dictionary) -> int:
+		return (0 if not dish.old else 1) if dish.barred.is_empty() else (3 if dish.barred.has("type") else 2)
+	shelf.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var first: int = rank.call(a)
+		var second: int = rank.call(b)
+		if first != second:
+			return first < second
+		return str(a.item) < str(b.item))
+	return shelf
+
+
+## Põe um prato pronto na caixa (troca o do mesmo tipo). "" = entrou.
+func box_put(item_id: String) -> String:
+	if not box_open():
+		return "A caixa ainda não chegou"
+	if inventory.count(item_id) <= 0:
+		return "Você não tem esse prato"
+	if not box_barred(item_id).is_empty():
+		return "Não cabe nesta caixa"
+	var type := str(dish_of_item(item_id).type)
+	week.box.inside.erase(type)
+	week.box.inside[type] = item_id  # o último posto fica no fim: é o primeiro que a dica manda tirar
+	_count("box_put")
+	_changed()
+	return ""
+
+
+func box_take(type: String) -> void:
+	if week.box.get("inside", {}).erase(type):
+		_changed()
+
+
+## Ele conta um ingrediente (vale uma estrela) ou, de graça, aponta o prato que não deixa fechar. Ver `BoxRules.next_tip`.
+func box_tip(looking: String = "") -> Dictionary:
+	if not box_open():
+		return {}
+	var box: Dictionary = week.box
+	var tip := BoxRules.next_tip(_box_order(), _box_inside(), box.tips, box.get("seen", {}), int(box.order.day), looking)
+	if not tip.has("i"):
+		return tip
+	if not box.tips.has(tip.t):
+		box.tips[tip.t] = []
+	box.tips[tip.t].append(tip.i)
+	box.paid = int(box.paid) + 1
+	_count("box_tip")
+	_changed()
+	return tip
+
+
+## Com este prato dentro, a caixa ainda fecha com três pratos novos?
+func box_keeps(item_id: String) -> bool:
+	for dish: Dictionary in box_shelf():
+		if str(dish.item) != item_id or not (dish.barred as Dictionary).is_empty():
+			continue
+		var inside := _box_inside()
+		inside[str(dish.type)] = dish.it
+		return BoxRules.plan(_box_order(), inside, {}, week.box.get("seen", {}), int(week.box.order.day)) != null
+	return false
+
+
+func box_tip_price() -> int:
+	var worth := BoxRules.worth(int(week.box.get("paid", 0)), 0)
+	return int(Database.merchant_box.tip_cost) if worth > 1 else 0
+
+
+func box_send_error(few: bool = false) -> String:
+	if not box_open():
+		return "A caixa ainda não chegou"
+	var inside := _box_inside()
+	if inside.size() == 3 or (few and inside.size() == 2 and BoxRules.stuck(_box_order(), inside, int(week.box.order.day)) != ""):
+		return ""
+	return "Faltam pratos na caixa"
+
+
+## Fecha e manda. {error} ou o que a tela conta: {stars, coins, tips, old: [tipos], short, dishes, who, before, after, up, rewards, gift}.
+func box_send(few: bool = false) -> Dictionary:
+	var reason := box_send_error(few)
+	if reason != "":
+		return {"error": reason}
+	var view := box_view()
+	var box: Dictionary = week.box
+	var old: Array[String] = []
+	var total := 0
+	for type: String in view.inside:
+		var dish: Dictionary = view.inside[type]
+		if dish.old:
+			old.append(type)
+		total += sale_price(str(dish.item))
+	var short: int = 3 - view.inside.size()
+	var stars := BoxRules.worth(int(view.paid), old.size(), short)
+	var pay := BoxRules.coins(total, stars)
+	for type: String in view.inside:
+		inventory.remove(str(view.inside[type].item), 1)
+		if not box.has("seen"):
+			box["seen"] = {}
+		box.seen[BoxRules.key(type, view.inside[type].it)] = int(view.n)
+	coins += pay
+	box["stars"] = box_stars() + stars
+	box["n"] = int(view.n) + 1
+	box["order"] = {}
+	box["inside"] = {}
+	box["tips"] = {}
+	box["paid"] = 0
+	var after := BoxRules.progress(box_stars())
+	var rewards := {}
+	for level in range(int(view.level) + 1, int(after.level) + 1):
+		rewards = _box_rewards(level)
+		_grant_automatic("box:%d" % level, rewards)
+	if stars == int(Database.merchant_box.value):
+		box["gift"] = _box_gift(int(view.n))
+		_count("box_full")
+	_count("box_closed")
+	# A caixa também é uma entrega: o que já contava as entregas dele continua contando.
+	for counter: String in ["cart_delivery", "trade", "orders"]:
+		_count(counter)
+	_recipe_source("cart")
+	_album_event("customer_delivery")
+	_sync_path_stats()
+	_changed()
+	return {"stars": stars, "coins": pay, "tips": int(view.paid), "old": old, "short": short, "dishes": view.inside, "who": view.who,
+		"client": view.client, "level": view.level, "before": {"have": view.have, "need": view.need}, "after": after,
+		"up": int(after.level) > int(view.level), "rewards": rewards, "gift": box.get("gift", {})}
+
+
+## Prêmio de um nível. O mordedor vem uma vez só: quem já tem (ou já deu ao Tiro) ganha moedas no lugar.
+func _box_rewards(level: int) -> Dictionary:
+	var rewards: Dictionary = BoxRules.level_def(level).get("rewards", {}).duplicate(true)
+	if rewards.get("items", {}).has("chew_ring") and (inventory.count("chew_ring") > 0 or goal_value({"type": "week_delivered", "key": "chew_ring"}) > 0):
+		rewards.items.erase("chew_ring")
+		rewards["coins"] = int(rewards.get("coins", 0)) + 30
+	return rewards
+
+
+## Prêmio do próximo nível, para mostrar na barra ({} no último).
+func box_next_rewards() -> Dictionary:
+	return _box_rewards(box_level() + 1) if box_level() < BoxRules.max_level() else {}
+
+
+## O presente surpresa da caixa de 6 estrelas: moedas ou três de um ingrediente que ela já usa.
+func _box_gift(number: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("box_gift:%d:%d" % [number, growth.taste_seed])
+	var gifts: Array = Database.merchant_box.gifts
+	var gift: Dictionary = Loot.pick_weighted(gifts, rng.randi())
+	if gift.has("coins"):
+		return {"id": number, "coins": int(gift.coins)}
+	var options: Array[String] = []
+	for id: String in box_pantry().have:
+		var item := str(DishRules.ingredient(id).items[0])
+		if Database.crops.has(item):
+			options.append(item)
+	if options.is_empty():
+		return {"id": number, "coins": int(gifts[0].coins)}
+	return {"id": number, "items": {options[rng.randi_range(0, options.size() - 1)]: int(gift.ingredient)}}
+
+
+## Abre o presente que ficou esperando. Devolve o que veio ({} = não há presente).
+func box_open_gift() -> Dictionary:
+	var gift: Dictionary = week.box.get("gift", {})
+	if gift.is_empty():
+		return {}
+	week.box.erase("gift")
+	var rewards := gift.duplicate(true)
+	rewards.erase("id")
+	_grant_automatic("box_gift:%d" % int(gift.id), rewards)
+	_count("box_gift")
+	_changed()
+	return rewards
+
+
+## Atalho DEV: soma estrelas (ou caixas) até o contador valer `target`.
+func _dev_box(counter: String, target: int) -> void:
+	if counter == "box_level":
+		week.box["stars"] = maxi(box_stars(), BoxRules.stars_at(target))
+		if target >= 4 and not economy.granted.has("box:4"):
+			_grant_automatic("box:4", _box_rewards(4))
+		week.box["order"] = {}
+	else:
+		progress.stats[counter] = maxi(progress.stat(counter), target)
+	_sync_path_stats()
+
+
+## O pedido de madeira do dia (no máximo um). Os pratos vão na caixa de encomenda.
 func cart_order_ids() -> Array[String]:
 	var ids: Array[String] = []
 	if shop_error("week_cart") != "":
 		return ids
-	var commons: Array[String] = []
-	var specials: Array[String] = []
-	var woods: Array[String] = []
 	for id: String in Database.progression.cart_catalog:
-		var def: Dictionary = Database.progression.cart_catalog[id]
-		if requirement_error(def.get("requirements", {})) != "":
-			continue
-		if cart_is_wood(id):
-			woods.append(id)  # pedido de madeira: um por dia, no fim da lista
-		elif bool(def.get("special", false)):
-			specials.append(id)
-		else:
-			commons.append(id)
+		if requirement_error(Database.progression.cart_catalog[id].get("requirements", {})) == "":
+			ids.append(id)
+	if ids.is_empty():
+		return ids
+	# Enquanto o passo do caixote espera, o caixote é o pedido de todo dia (senão o sorteio poderia nunca trazê-lo).
+	if "cart_wood_crate" in ids and not progress.claimed_quests.has("cart_crate"):
+		return ["cart_wood_crate"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("cart:%d:%d" % [cart_day(), growth.taste_seed])
-	for list: Array[String] in [commons, specials]:
-		for i in range(list.size() - 1, 0, -1):  # Fisher-Yates com o gerador do dia
-			var j := rng.randi_range(0, i)
-			var swap := list[i]
-			list[i] = list[j]
-			list[j] = swap
-	ids.append_array(commons.slice(0, 2))
-	ids.append_array(specials.slice(0, 1))
-	if not woods.is_empty():
-		var pick := woods[rng.randi_range(0, woods.size() - 1)]
-		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
-		if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
-			pick = "cart_wood_crate"
-			ids.insert(0, pick)  # o pedido que o passo pede aparece primeiro (a lição aponta para ele sem rolar a lista)
-		else:
-			ids.append(pick)
-	return ids
+	return [ids[rng.randi_range(0, ids.size() - 1)]]
 
 
 ## Pedido de itens (madeira) da carroça: `kind: wood` e `items` no lugar de `dishes`.
@@ -7337,7 +7678,7 @@ func _dev_complete_quest_steps(id: String) -> void:
 		elif goal.type == "stat" and str(goal.key).begins_with("path_"):
 			_dev_path(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "stat" and str(goal.key).begins_with("box_"):
-			progress.stats[str(goal.key)] = maxi(progress.stat(str(goal.key)), int(goal.get("target", 1)))
+			_dev_box(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "stat" and str(goal.key).begins_with("lake_"):
 			_dev_lake(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):

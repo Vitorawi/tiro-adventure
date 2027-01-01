@@ -258,7 +258,7 @@ func _run() -> void:
 	await shot("c_varios_fim", 0.5)
 	await _book_shot()
 	# (c2) um passo só (A carroça, cap. 9) e fala longa (memória do Tiro): nada pode sair cortado.
-	await _scene("k_carroca", "week_cart_special", "teething")
+	await _scene("k_carroca", "week_box_3", "teething")
 	await _scene("l_fala_longa", "community_12_memory", "adult")
 	# Fim da semana: o último passo do capítulo 11 e os primeiros do 12 (cartão nunca vazio, topo sem cortar).
 	await _scene("m_despedida", "growth_3_teething", "puppy")

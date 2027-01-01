@@ -467,7 +467,7 @@ func hud_hidden() -> bool:
 
 
 ## Painéis que só COBREM o HUD (cozinha e Livro de receitas): não são minijogo, os avisos de info continuam saindo.
-const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book", "album", "notebook"]
+const HUD_COVER_KEYS: Array[String] = ["market_box", "cook_panel", "recipe_book", "album", "notebook"]
 
 
 func minigame_running() -> bool:

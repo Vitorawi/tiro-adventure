@@ -1,6 +1,6 @@
 extends SceneTree
 ## Capítulo 3: o desejo, a chegada do Feirante na faixa ("O Feirante chegou!" + Ir), a apresentação dele na carroça e a
-## primeira encomenda dizendo o prato (uma sopinha). Toque de verdade. Também os saves de antes da mudança.
+## um prato inventado e a primeira caixa. Toque de verdade. Também os saves de antes da mudança.
 ## Com `--shots[=pasta]` (sem --headless) grava os estados em build/screenshots/<pasta>.
 
 const Talk := preload("res://tests/helpers/talk.gd")
@@ -115,9 +115,9 @@ func _old_saves() -> void:
 	check(state.progress.current_main_quest() == "week_eggs", "save no meio do capítulo 4 segue de onde estava (%s)" % state.progress.current_main_quest())
 	check(state.merchant_intro_due(), "e o Feirante ainda se apresenta na primeira visita")
 	_load(["week_coop", "week_hen", "week_eggs", "week_egg_dish"])
-	check(state.progress.current_main_quest() == "week_biscuits" and state.news.has("chapter:4"), "save parado na carroça segue para o capítulo 5, com a novidade")
+	check(state.progress.current_main_quest() == "week_fetch" and state.news.has("chapter:4"), "save parado na carroça segue para o capítulo 5, com a novidade")
 	_load(["week_coop", "week_hen", "week_eggs", "week_egg_dish", "week_cart_order", "week_biscuits"], {"cart_delivery": 2})
-	check(state.progress.current_main_quest() == "week_sit" and not state.news.has("chapter:4"), "save adiantado não volta de capítulo")
+	check(state.progress.current_main_quest() == "week_fetch" and not state.news.has("chapter:4"), "save adiantado não volta de capítulo")
 	check(not state.merchant_intro_due(), "quem já é freguês não ouve a apresentação")
 	_load([])
 	check(state.progress.current_main_quest() == "cart_meet", "antes do galinheiro, conhece o Feirante")
@@ -175,53 +175,40 @@ func _arrival() -> void:
 		await tap(part("BalloonMore"), "seta da fala")
 		await wait(0.2)
 	check(state.progress.seen.has("npc_intro:merchant") and state.progress.stat("talk:merchant") == 1, "a apresentação fica salva")
-	check(state.progress.current_main_quest() == "week_cart_order", "e a primeira encomenda já é o passo da vez")
+	check(state.progress.current_main_quest() == "week_invent", "e agora dá para inventar um prato")
 	take_all()
 	await wait(0.6)
 
-	# O pedido diz o prato, com o desenho e o prêmio, e o Ir abre a receita certa.
+	# Primeiro um prato inventado, na aba Inventar; depois a primeira caixa, na carroça.
 	var board: GDScript = load("res://scripts/ui/quest_board.gd")
 	var story: Dictionary = board.call("story")
-	check(story.npc == "merchant" and story.steps[0].text == "Fazer uma sopinha" and story.steps[1].text == "Levar ao Feirante", "os dois passos do pedido: %s" % str(story.steps.map(func(row: Dictionary) -> String: return row.text)))
-	check(str(board.call("target", story).get("place", "")) == "recipe:vegetable_soup", "o Ir abre a receita da sopinha")
+	check(state.invent_open() and not state.recipe_book_open(), "Inventar abre agora; o Livro, só no capítulo 8")
+	check(str(state.news_now().get("text", "")) == "Dá para inventar!", "a faixa conta a novidade: %s" % str(state.news_now()))
+	check(str(board.call("target", story).get("place", "")) == "cookbook:invent", "o Ir abre a aba Inventar")
 	if Talk.current() != null:
 		Talk.through()
 		await wait(0.6)
-	await snap("3_pedido")
+	await snap("3_inventar")
 	Talk.close()
 	await wait(0.8)
 	main.call("_on_world_requested", "farm", "week_cart")
 	await wait(1.8)
-	check(main.find_child("CartScreen", true, false) != null and Talk.current() == null, "da segunda vez a carroça abre os pedidos")
-	check(state.cart_order_ids()[0] == "cart_soup", "a sopinha que ele pediu é o primeiro pedido do quadro")
+	check(main.find_child("CartScreen", true, false) != null and Talk.current() == null, "da segunda vez a carroça abre direto")
 	await snap("4_carroca")
 	root.get_node("Events").sheet_close_requested.emit()
 	(load("res://scripts/ui/frame_panel.gd") as GDScript).call("close_current")
 	await wait(0.6)
-	await snap("5_faixa_sopinha")
-
-	# Pronta a sopinha (de qualquer jeito de cozinhar), o passo vira a entrega; comeu, volta a pedir.
-	state.inventory.add("vegetable_soup", 1)
-	state._changed()
+	state._dev_complete_quest("week_invent")
+	take_all()
+	state.news.clear()
 	await wait(0.4)
 	story = board.call("story")
-	check(story.steps[0].done and story.now == 1 and str(board.call("target", story).get("place", "")) == "week_cart", "com a sopinha na mão, levar ao Feirante")
-	await snap("6_faixa_levar")
-	state.inventory.remove("vegetable_soup", 1)
-	check(not board.call("story").steps[0].done, "sem sopinha, volta a pedir uma")
-	state.inventory.add("vegetable_soup", 1)
+	check(story.npc == "merchant" and str(board.call("target", story).get("place", "")) == "week_cart", "a primeira caixa leva à carroça")
+	await snap("5_faixa_caixa")
+	# Fechar a caixa na tela tem teste próprio: aqui vale a conta dela na história.
+	state._count("box_closed")
 	state._changed()
-	main.call("_on_world_requested", "farm", "week_cart")
-	await wait(1.8)
-	await snap("7_entregar")
-	check((main.find_child("Order_cart_soup", true, false) as Control).get_meta("selected", false), "a sopinha pronta já vem escolhida")
-	var coins: int = state.coins
-	var button := main.find_child("DeliverOrder", true, false) as Control
-	await tap(button, "Entregar")
-	await wait(0.4)
-	check(state.progress.stat("cart_delivery") == 1 and state.coins >= coins + 40 and state.inventory.count("vegetable_soup") == 0, "entregou a sopinha e recebeu (%d)" % (state.coins - coins))
-	check(state.progress.claimed_quests.has("week_cart_order") and state.progress.chapter_index() == 4, "o capítulo 3 termina na primeira encomenda")
-	(load("res://scripts/ui/frame_panel.gd") as GDScript).call("close_current")
+	check(state.progress.claimed_quests.has("week_cart_order") and state.progress.chapter_index() == 4, "o capítulo 3 termina na primeira caixa")
 	take_all()
 	check(str(state.news_now().get("text", "")) == "O galinheiro abriu!", "e abre o galinheiro: %s" % str(state.news_now()))
 	await wait(0.8)

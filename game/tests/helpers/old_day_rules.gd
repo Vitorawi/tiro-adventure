@@ -20,7 +20,7 @@ func apply(db: Node) -> void:
 	progression.upgrades.chicken_coop.requirements["story_day"] = 2
 	progression.upgrades.orchard.requirements["story_day"] = 4
 	progression.shops.week_cart.requirements["story_day"] = 5
-	for pair: Array in [["week_coop", 2], ["week_teether", 7], ["week_zucchini_seed", 3], ["week_rice", 3],
+	for pair: Array in [["week_coop", 2], ["week_zucchini_seed", 3], ["week_rice", 3],
 			["week_sweet_potato_seed", 4], ["week_watermelon_seed", 5], ["worm_pack", 3]]:
 		progression.shop_items[pair[0]].requirements["story_day"] = pair[1]
 	for pair: Array in [["sit", 2], ["paw", 4], ["lie_down", 5]]:
