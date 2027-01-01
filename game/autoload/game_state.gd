@@ -5179,6 +5179,17 @@ func box_tip(looking: String = "") -> Dictionary:
 	return tip
 
 
+## Com este prato dentro, a caixa ainda fecha com três pratos novos?
+func box_keeps(item_id: String) -> bool:
+	for dish: Dictionary in box_shelf():
+		if str(dish.item) != item_id or not (dish.barred as Dictionary).is_empty():
+			continue
+		var inside := _box_inside()
+		inside[str(dish.type)] = dish.it
+		return BoxRules.plan(_box_order(), inside, {}, week.box.get("seen", {}), int(week.box.order.day)) != null
+	return false
+
+
 func box_tip_price() -> int:
 	var worth := BoxRules.worth(int(week.box.get("paid", 0)), 0)
 	return int(Database.merchant_box.tip_cost) if worth > 1 else 0
@@ -5301,44 +5312,22 @@ func _dev_box(counter: String, target: int) -> void:
 	_sync_path_stats()
 
 
-## Pedidos de hoje da carroça: 2 comuns + 1 especial (nessa ordem), sorteados pelo dia da carroça e pela semente
-## do Tiro entre os modelos cujos requisitos já valem, sem repetir. Faltando modelo elegível, devolve menos.
+## O pedido de madeira do dia (no máximo um). Os pratos vão na caixa de encomenda.
 func cart_order_ids() -> Array[String]:
 	var ids: Array[String] = []
 	if shop_error("week_cart") != "":
 		return ids
-	var commons: Array[String] = []
-	var specials: Array[String] = []
-	var woods: Array[String] = []
 	for id: String in Database.progression.cart_catalog:
-		var def: Dictionary = Database.progression.cart_catalog[id]
-		if requirement_error(def.get("requirements", {})) != "":
-			continue
-		if cart_is_wood(id):
-			woods.append(id)  # pedido de madeira: um por dia, no fim da lista
-		elif bool(def.get("special", false)):
-			specials.append(id)
-		else:
-			commons.append(id)
+		if requirement_error(Database.progression.cart_catalog[id].get("requirements", {})) == "":
+			ids.append(id)
+	if ids.is_empty():
+		return ids
+	# Enquanto o passo do caixote espera, o caixote é o pedido de todo dia (senão o sorteio poderia nunca trazê-lo).
+	if "cart_wood_crate" in ids and not progress.claimed_quests.has("cart_crate"):
+		return ["cart_wood_crate"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("cart:%d:%d" % [cart_day(), growth.taste_seed])
-	for list: Array[String] in [commons, specials]:
-		for i in range(list.size() - 1, 0, -1):  # Fisher-Yates com o gerador do dia
-			var j := rng.randi_range(0, i)
-			var swap := list[i]
-			list[i] = list[j]
-			list[j] = swap
-	ids.append_array(commons.slice(0, 2))
-	ids.append_array(specials.slice(0, 1))
-	if not woods.is_empty():
-		var pick := woods[rng.randi_range(0, woods.size() - 1)]
-		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
-		if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
-			pick = "cart_wood_crate"
-			ids.insert(0, pick)  # o pedido que o passo pede aparece primeiro (a lição aponta para ele sem rolar a lista)
-		else:
-			ids.append(pick)
-	return ids
+	return [ids[rng.randi_range(0, ids.size() - 1)]]
 
 
 ## Pedido de itens (madeira) da carroça: `kind: wood` e `items` no lugar de `dishes`.
