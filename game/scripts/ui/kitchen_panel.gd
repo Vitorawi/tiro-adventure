@@ -34,7 +34,7 @@ var goal := ""  # id do pedido escolhido no varal
 var orders: Array[Dictionary] = []
 var picks: Array[String] = []  # ingredientes na panela (Inventar)
 var type_id := ""
-var from_box := false  # veio da caixa do Feirante: o botão de sair volta para ela
+var from_box := false  # veio da caixa do Feirante: Sair (ou "Levar") devolve a pessoa para ela
 var skills_mode := false  # a tela das habilidades no lugar dos pratos
 
 var _type_kept := false
@@ -306,11 +306,14 @@ func _open_focus(focus: String) -> void:
 	var want := focus.trim_prefix("together:")
 	if Database.recipes.has(want):
 		want = "recipe:" + want
-	if want.begins_with("box:") and GameState.invent_open():
+	if want.begins_with("box:") and GameState.invent_open():  # a caixa do Feirante só abre o Inventar de sempre, no tipo certo
 		from_box = true
 		invent_mode = true
-		_make_tabs()
-		_aim_box(want)
+		if order_of(want).is_empty() or not _needs(order_of(want)):
+			want = _next_box()
+		goal = want
+		type_id = str(order_of(want).get("type", ""))
+		_type_kept = type_id != ""
 		return
 	if want.begins_with("invent") and GameState.invent_open():
 		invent_mode = true
@@ -467,10 +470,7 @@ func _make_bar() -> void:
 
 
 func _tab_list() -> Array[Dictionary]:
-	var list := kitchen_tabs()
-	if from_box:
-		list.back().merge({"text": "Feirante", "icon": "res://assets/sprites/ui/market/box/closed.png"}, true)
-	return list
+	return kitchen_tabs()
 
 
 ## Os botões da barra de baixo (o Livro de receitas usa a mesma barra).
@@ -678,6 +678,14 @@ func _needs(order: Dictionary) -> bool:
 	return int(order.have) + KitchenOrders.cooking(order) < int(order.need)
 
 
+## O próximo pedido da caixa que ainda não tem prato ("" = nenhum).
+func _next_box() -> String:
+	for order: Dictionary in orders:
+		if order.food.has("box") and _needs(order) and not GameState.box_made().has(str(order.type)):
+			return str(order.id)
+	return ""
+
+
 func _goal_for(entry: Dictionary) -> String:
 	return str(_wanted_by(entry).get("id", ""))
 
@@ -750,7 +758,7 @@ func flush() -> void:
 	_dirty = false
 	_read()
 	if goal != "" and (order_of(goal).is_empty() or not _needs(order_of(goal))):
-		goal = ""
+		goal = _next_box() if goal.begins_with("box:") else ""
 	_refresh_everything(true)
 
 
@@ -773,7 +781,16 @@ func _refresh_rail(animate: bool) -> void:
 	for order: Dictionary in orders:
 		if KitchenOrders.cooking(order) > 0:
 			hot[str(order.id)] = true
+	_rail.pot = picks if invent_mode else []
+	_rail.pot_type = type_id if invent_mode else ""
 	_rail.fill(orders, goal, hot, animate)
+
+
+## Mexeu na panela: o bilhete da caixa conta junto o que ainda dá para usar.
+func _refresh_box_note() -> void:
+	_rail.pot = picks if invent_mode else []
+	_rail.pot_type = type_id if invent_mode else ""
+	_rail.recount(goal)
 
 
 func _process(delta: float) -> void:
@@ -910,8 +927,6 @@ func _collect() -> void:
 	_chef.react("happy" if asked else "sniff_1")
 	_say("Prontinho!" if asked else "Guardei na Mochila!")
 	flush()
-	if from_box and picks.is_empty():
-		_aim_next()
 
 
 # --- Varal --------------------------------------------------------------------------------
@@ -925,8 +940,8 @@ func pick_order(id: String) -> void:
 		return
 	Haptics.tap()
 	if KitchenOrders.ready(order):
-		if order.food.has("box"):
-			_to_box()
+		if from_box and order.food.has("box"):
+			close()  # a caixa está logo atrás
 			return
 		Places.go(order.go)
 		close(true)
@@ -937,20 +952,10 @@ func pick_order(id: String) -> void:
 				slot.hop()
 		_say("Tá na fila!")
 		return
-	if order.food.has("box") and GameState.invent_open():
-		_go_tab(true, true)
-		_pantry_order.clear()
-		_aim_box(id, _rail.dish_point(id))
-		_chef.react("point")
-		_say(_for_whom(order))
-		_refresh_cards()
-		_refresh_card(true)
-		_refresh_rail(false)
-		return
 	goal = id
 	var found: Array[Dictionary] = []
 	for entry: Dictionary in _entries():
-		if not bool(entry.locked) and KitchenOrders.serves(order, str(entry.output)):
+		if not order.food.has("box") and not bool(entry.locked) and KitchenOrders.serves(order, str(entry.output)):
 			found.append(entry)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var short_a := _missing_items(a).size()
@@ -1193,17 +1198,13 @@ func _pantry() -> Array[String]:
 		var have: Array[String] = []
 		var none: Array[String] = []
 		var asked: Array[String] = []
-		var boxed: Array[String] = []  # o que a caixa do Feirante ainda aceita vem na primeira página
 		for id: String in DishRules.available(GameState.content_day()):
 			if stock_of(id) <= 0:
 				none.append(id)
-			elif _box_type() != "" and GameState.box_left(_box_type()).has(id):
-				boxed.append(id)
 			elif orders.any(func(order: Dictionary) -> bool: return _needs(order) and _asked_ingredient(order, id)):
 				asked.append(id)
 			else:
 				have.append(id)
-		_pantry_order.append_array(boxed)
 		_pantry_order.append_array(asked)
 		_pantry_order.append_array(have)
 		_pantry_order.append_array(none)
@@ -1315,10 +1316,8 @@ func _asked_ingredient(order: Dictionary, ingredient: String) -> bool:
 ## Dourado = serve ao pedido; estrelinha = forma dupla com o que já está na panela.
 func _hints() -> Dictionary:
 	var result := {"want": [], "good": []}
-	if _box_type() != "":
-		return _box_hints(_box_type())
 	var order := order_of(goal)
-	if not order.is_empty() and picks.size() < space():
+	if not order.is_empty() and not order.food.has("box") and picks.size() < space():  # as dicas da caixa moram no bilhete dela
 		var rest: Array = []
 		if order.food.has("dish"):
 			rest = (DishRules.parse_key(str(order.food.dish)).get("ingredients", []) as Array).duplicate()
@@ -1340,8 +1339,9 @@ func _hints() -> Dictionary:
 						break
 	if not picks.is_empty() and picks.size() < space():
 		var before := DishRules.duples_of(picks).size()
+		var fits := GameState.box_left(goal.trim_prefix("box:")) if goal.begins_with("box:") else {}
 		for ingredient: String in _pantry():
-			if ingredient in picks or left_of(ingredient) <= 0:
+			if ingredient in picks or left_of(ingredient) <= 0 or (goal.begins_with("box:") and not fits.has(ingredient)):
 				continue
 			var more: Array = picks + [ingredient]
 			if DishRules.duples_of(more).size() > before and _types().any(func(type: String) -> bool: return judge(type, more) != "no"):
@@ -1492,7 +1492,6 @@ func idea() -> void:
 		return
 	var own: Array = _pantry().filter(func(id: String) -> bool: return left_of(id) > 0)
 	var order := order_of(goal)
-	var boxed := _box_type() != ""
 	var found: Array = []
 	for round_index in 3:
 		own.shuffle()
@@ -1508,11 +1507,7 @@ func idea() -> void:
 					lists.append([some[a], some[b], some[c]])
 		for list: Array in lists:
 			for type: String in _types():
-				if judge(type, list) != "now":
-					continue
-				if boxed:
-					if type != _box_type() or not _box_takes(type, list): continue
-				elif _known(type, list):
+				if judge(type, list) != "now" or (_for_box(type) and not _box_takes(type, list)) or (_known(type, list) and not _for_box(type)):
 					continue
 				if not order.is_empty():
 					var allowed := _goal_types()
@@ -1546,7 +1541,7 @@ func complete() -> void:
 		var lists: Array = [[own[a]]] if int(lack(type_id, picks)[0]) < 2 else own.slice(a + 1).map(func(other: String) -> Array: return [own[a], other])
 		for more: Array in lists:
 			var all: Array = picks + more
-			if judge(type_id, all) == "now" and (type_id != _box_type() or _box_takes(type_id, all)):
+			if judge(type_id, all) == "now" and (not _for_box(type_id) or _box_takes(type_id, all)):
 				found.append([(5.0 if not _known(type_id, all) else 0.0) + DishRules.duples_of(all).size() * 3.0 + randf() * 4.0, more])
 	if found.is_empty():
 		_chef.react("shy")
@@ -1557,6 +1552,16 @@ func complete() -> void:
 	_chef.react("party")
 	_say("Já sei!")
 	_throw(found[0][1])
+
+
+## A ideia do Tiro serve ao pedido da caixa (tipo escolhido) e cabe nela.
+func _for_box(type: String) -> bool:
+	return goal == "box:" + type
+
+
+func _box_takes(type: String, list: Array) -> bool:
+	var fit := GameState.box_fit(type, list)
+	return bool(fit.fits) and not bool(fit.old) and str(fit.why) not in ["jam", "again"]
 
 
 func _throw(list: Array) -> void:
@@ -1671,7 +1676,7 @@ func _dish_view() -> Dictionary:
 		view.merge({"sub": error, "red": true, "main": {"text": "Cozinhar", "kind": "off", "run": cook}})
 		return view
 	var have := _owned(entry)
-	view.merge({"sub": TimeText.short(int(entry.seconds)), "icon": SeedBox.art("clock"), "have": have, "stars": int(entry.stars) if have == 0 else -1})
+	view.merge({"sub": TimeText.short(int(entry.seconds)) if float(entry.seconds) > 0.0 else "Na hora", "icon": SeedBox.art("clock"), "have": have, "stars": int(entry.stars) if have == 0 else -1})
 	if together_first():
 		view["main"] = {"text": "Junto", "kind": "go", "run": _together_selected, "heart": true, "node": "TogetherButton"}
 	else:
@@ -1729,44 +1734,17 @@ func _invent_view() -> Dictionary:
 		view.merge({"name": str(order.get("text", Database.item_name(_want_item))), "sub": "%s: tem %s" % [Database.item_name(_want_item), where[0]] if not where.is_empty() else "Falta " + Database.item_name(_want_item).to_lower(),
 			"red": true, "main": {"text": "Ir " + where[1] if not where.is_empty() else "Como conseguir", "kind": "go", "run": fetch.bind(_want_item)}})
 		return view
-	if picks.is_empty() and from_box:
-		var box := GameState.box_view()
-		var away := _box_away()
-		var all_made: bool = GameState.box_made().size() >= (box.types as Array).size()
-		if not away.is_empty() and (_has_ready() or _is_full() or all_made):
-			var done := _has_ready()
-			view.merge({"name": "Ficou pronto!" if done else "Está no fogo!", "fit": ["ok", "Pegue o prato"] if done else ["wait", "Volte daqui a pouco"], "units": _box_units(),
-				"main": {"text": "Pegar", "kind": "claim", "run": _collect, "node": "CollectButton"} if done else {"text": "Voltar à caixa", "kind": "go", "run": _to_box, "node": "BoxWait"}}, true)
-			return view
-		if all_made:
-			view.merge({"name": "Os três prontos!", "fit": ["ok", "Tudo cabe na caixa"], "main": {"text": "Levar ao Feirante", "kind": "claim", "run": _to_box, "node": "BoxBack"}})
-			view.units = _box_units()
-			return view
-		if str(box.stuck) != "":
-			view.merge({"name": "Não sobrou para %s" % BoxBoard.the(str(box.stuck), "type"), "fit": ["no", "Troque um na caixa"], "main": {"text": "Voltar à caixa", "kind": "go", "run": _to_box, "node": "BoxBack"}})
-			return view
-	if picks.is_empty() and _box_type() != "" and _guided == "":
-		view.merge({"name": str(order.text), "fit": ["wait", "Os dourados cabem na caixa"],
-			"main": {"text": "Me dá uma ideia!", "kind": "go", "run": idea, "node": "IdeaButton"}})
-		return view
 	if picks.is_empty():
 		view.merge({"name": str(order.text) if not order.is_empty() else "Invente um prato!", "sub": _guided if _guided != "" else "Jogue %s na panela" % ("2 ou 3" if space() > 2 else "2"),
 			"main": {"text": "Me dá uma ideia!", "kind": "go", "run": idea, "node": "IdeaButton"}})
 		return view
 	if type_id == "":
 		view.merge({"name": "Gororoba", "sub": "Só enche a barriga"})
-		if _box_type() != "":
-			view["fit"] = ["no", "Não vai na caixa"]
 	elif judge(type_id, picks) == "soon":
 		var need := lack(type_id, picks)
 		var pair: Array = ["ingrediente", "ingredientes"] if str(need[1]) == "" else WORDS.get(str(need[1]), ["ingrediente", "ingredientes"])
 		view.merge({"name": str(DishRules.type_def(type_id).name) + "...", "sub": "Ponha mais %d %s" % [need[0], pair[1 if int(need[0]) > 1 else 0]],
 			"main": {"text": "Completa, Tiro!", "kind": "go", "run": complete, "node": "IdeaButton"}})
-		if _box_type() != "":
-			view["fit"] = _box_fit()
-			if str(view.fit[0]) == "no" and str(GameState.box_fit(type_id, picks).why) != "type":
-				var wrong := str(GameState.box_fit(type_id, picks).who)
-				view.main = {"text": "Tirar %s" % BoxBoard.the(wrong).substr(2), "kind": "go", "run": _take_wrong.bind(wrong), "node": "TakeWrong"}
 		return view
 	else:
 		var type_name := str(DishRules.type_def(type_id).name)
@@ -1777,10 +1755,7 @@ func _invent_view() -> Dictionary:
 			var pairs := DishRules.duples_of(picks)
 			view.merge({"name": "%s %s!" % [type_name, "nova" if type_name.ends_with("a") else "novo"], "icon": CookV2.tex("mystery_bowl"),
 				"sub": str(pairs[0].name) if not pairs.is_empty() else str(Database.dishes.tastes.get(DishRules.taste(picks), ""))})
-	if _box_type() != "" and type_id != "":
-		view["fit"] = _box_fit()
 	if _is_full():
-		view.erase("fit")
 		view.erase("stars")
 		view.erase("icon")
 		view.merge(_when_full(), true)
@@ -1809,6 +1784,7 @@ func guide_say(text: String) -> void:
 
 
 func _refresh_card(animate: bool = false) -> void:
+	_refresh_box_note()
 	_card.dress(_card_view(), animate)
 
 
@@ -1943,15 +1919,8 @@ func _play_cook(output: String, fresh: bool, gororoba: bool, ingredients: Array)
 		_type_kept = false
 		_want_item = ""
 	_pot_key = ""
-	var boxed := goal.begins_with("box:")
 	flush()
-	if boxed and invent_mode:
-		_aim_box(goal, _rail.dish_point(goal) if goal != "" else Vector2.INF)
-		_refresh_everything(true)
-		if from_box and goal == "":
-			_chef.react("party")
-			if _box_away().is_empty(): _say("Os três prontos!")
-	elif not invent_mode:
+	if not invent_mode:
 		_next_order()
 
 
@@ -2047,7 +2016,6 @@ func _together_invented() -> void:
 		Events.toast_requested.emit(error)
 		return
 	var info := GameState.dish_preview(type, _picked_items())
-	var boxed := _box_type() != ""
 	start_together({"name": str(info.name), "output": str(info.output), "items": _picked_items(),
 		"check": func() -> String: return GameState.cook_invented_error(chosen, type),
 		"cook": func(stars: int, together: bool) -> String: return GameState.cook_invented(chosen, type, stars, together),
@@ -2056,8 +2024,7 @@ func _together_invented() -> void:
 			picks.clear()
 			type_id = ""
 			_type_kept = false
-			_pot.empty()
-			if boxed or from_box: _aim_next.call_deferred(),
+			_pot.empty(),
 		"mastery_key": str(info.get("mastery_key", ""))})
 
 
@@ -2087,135 +2054,6 @@ func _offer(item: String) -> void:
 	var origin: Dictionary = Database.recipe_book.ingredients.get(DishRules.ingredient_of_item(item), {})
 	_say(str(origin.get("label", "Acabou!")).get_slice(" · ", 0))
 	_refresh_card(true)
-
-
-# --- A caixa do Feirante ---------------------------------------------------------------------
-
-## O tipo de prato que a panela está fazendo para a caixa ("" = nenhum).
-func _box_type() -> String:
-	return goal.trim_prefix("box:") if goal.begins_with("box:") else ""
-
-
-func _to_box() -> void:
-	if from_box:
-		close()
-		return
-	Places.go({"world": "farm", "place": "week_cart"})
-	close(true)
-
-
-## Mira num bilhete da caixa que ainda falta (o pedido ou o próximo). O que ele já contou nas dicas entra sozinho na panela.
-func _aim_box(id: String, from: Vector2 = Vector2.INF) -> void:
-	var asked := id
-	if order_of(asked).is_empty() or not _needs(order_of(asked)):
-		asked = ""
-		for order: Dictionary in orders:
-			if order.food.has("box") and _needs(order):
-				asked = str(order.id)
-				break
-	goal = asked
-	picks.clear()
-	_want_item = ""
-	type_id = _box_type()
-	_type_kept = type_id != ""
-	_pot.empty()
-	_pot.set_holes(space())
-	if type_id == "":
-		return
-	var told: Array = GameState.box_view().tips.get(type_id, [])
-	for i in told.size():
-		var ingredient := str(told[i])
-		if left_of(ingredient) <= 0 or picks.size() >= space():
-			continue
-		var art := ingredient_art(DishRules.main_item(ingredient))
-		picks.append(ingredient)
-		var bite := _pot.add(ingredient, art, false, from != Vector2.INF)
-		if from != Vector2.INF:
-			var run := _run
-			_fx.toss(art, from, _pot.position + _pot.bite_point(bite), {"delay": i * 0.1}, func() -> void:
-				if run == _run and bite in _pot.bites:
-					_pot.land(bite))
-	_pot._tint()
-
-
-## Depois do Cozinhar junto ou de pegar um pronto, a panela já mira no próximo prato da caixa.
-func _aim_next() -> void:
-	if closing or _busy or not invent_mode or not picks.is_empty():
-		return
-	flush()
-	_aim_box(goal if _box_type() != "" else "")
-	_refresh_everything(true)
-
-
-## Os pratos da caixa que ainda estão no fogão (ou prontos nele).
-func _box_away() -> Array:
-	return GameState.box_made().values().filter(func(dish: Dictionary) -> bool: return str(dish.where) == "stove").map(func(dish: Dictionary) -> String: return str(dish.item))
-
-
-func _take_wrong(ingredient: String) -> void:
-	for i in range(_pot.bites.size() - 1, -1, -1):
-		if _pot.bites[i].id == ingredient:
-			take_out(_pot.bites[i])
-			return
-
-
-## Este prato entra na caixa como novidade?
-func _box_takes(type: String, list: Array) -> bool:
-	var fit := GameState.box_fit(type, list)
-	return bool(fit.fits) and not bool(fit.old)
-
-
-## Dourado = cabe na caixa e ainda leva a um prato deste tipo.
-func _box_hints(type: String) -> Dictionary:
-	var result := {"want": [], "good": []}
-	if picks.size() >= space():
-		return result
-	var left := GameState.box_left(type)
-	var day := GameState.content_day()
-	var done := judge(type, picks) == "now"
-	var pairs := DishRules.duples_of(picks).size()
-	for ingredient: String in _pantry():
-		if left_of(ingredient) <= 0:
-			continue
-		var more: Array = picks + [ingredient]
-		if not BoxRules.can_finish(type, more, left, day):
-			continue
-		if not done:
-			result.want.append(ingredient)
-		if not picks.is_empty() and ingredient not in picks and DishRules.duples_of(more).size() > pairs:
-			result.good.append(ingredient)
-	return result
-
-
-## O que o Feirante acha do que está na panela: [cor, frase curta].
-func _box_fit() -> Array:
-	var ready := judge(type_id, picks) == "now"
-	var fit := GameState.box_fit(type_id, picks)
-	match str(fit.why):
-		"type": return ["no", "Ele não pediu %s" % type_id]
-		"much": return ["no", "Não cabe mais %s" % BoxBoard.the(str(fit.who)).substr(2)]
-		"never": return ["no", "A caixa não leva %s" % BoxBoard.the(str(fit.who)).substr(2)]
-	if not ready:
-		var need := int(lack(type_id, picks)[0])
-		return ["wait", "Falta mais um" if need == 1 else "Faltam mais %d" % need]
-	if bool(fit.old):
-		return ["hm", "Repetido: −2 estrelas"]
-	match str(fit.why):
-		"jam": return ["hm", "Não sobra para %s" % BoxBoard.the(str(fit.who), "type")]
-		"again": return ["hm", "Cabe, mas outro vai repetir"]
-		"swap": return ["ok", "Cabe, para trocar"]
-	return ["ok", "Cabe na caixa!"]
-
-
-## Os três pratos da caixa, no lugar dos ingredientes.
-func _box_units() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var made := GameState.box_made()
-	for type: String in made:
-		var fire: bool = str(made[type].where) == "stove" and not _queue.slots.any(func(slot: KitchenQueue.Slot) -> bool: return slot.state() == "ready" and str(slot.info.output) == str(made[type].item))
-		result.append({"id": "", "icon": KitchenOrders.item_icon(str(made[type].item)), "need": 1, "state": "ok", "mark": not fire,
-			"label": "no fogo" if fire else str(DishRules.type_def(type).name)})
-	return result
 
 
 # --- Abas ----------------------------------------------------------------------------------
@@ -2424,14 +2262,12 @@ func _place_say() -> void:
 # --- Para o guia e os avisos ------------------------------------------------------------------
 
 ## Onde a lição aponta: "inv_slot" (o primeiro ingrediente), "inv_milk", "inv_picker" (mais um que combina), "inv_cook" (Junto).
-## Vindo da caixa do Feirante: "inv_box" (um dourado, que cabe nela), "inv_take" (o prato dela ficou pronto no fogo),
-## "inv_fire" (fila cheia: é esperar) e "inv_back" (levar os pratos para ele).
 func tutorial_rect(id: String) -> Rect2:
-	if id == "inv_back" and from_box and not _busy and not closing and not skills_mode:
-		if str(_card.main_button.name) == "BoxBack" and _card.main_button.visible:
-			return _card.main_button.get_global_rect()
-		var ready := orders.any(func(order: Dictionary) -> bool: return order.food.has("box") and KitchenOrders.ready(order))
-		return (_tabs["out"].button as Control).get_global_rect() if ready and _tabs.has("out") else Rect2()
+	if id == "inv_back":  # voltar para a caixa: o "Levar" do bilhete ou o Sair
+		if not from_box or _busy or closing or skills_mode:
+			return Rect2()
+		var take := _rail.take_rect()
+		return take if take.size != Vector2.ZERO else (_tabs["out"].button as Control).get_global_rect()
 	if id in ["inv_take", "inv_fire"]:
 		return _box_fire(id)
 	if not invent_mode or skills_mode or _busy or closing:
@@ -2442,12 +2278,12 @@ func tutorial_rect(id: String) -> Rect2:
 	var wanted: Array = []
 	var hint := _hints()
 	match id:
+		"inv_order":
+			return _rail.box_rect() if picks.is_empty() and _next_box() != "" else Rect2()
 		"inv_slot":
 			if picks.is_empty(): wanted = hint.want + _pantry()
 		"inv_milk":
 			if "leite" not in picks: wanted = ["leite"]
-		"inv_box":
-			if _box_type() != "" and state != "now" and not _is_full(): wanted = hint.want
 		"inv_picker":
 			if not picks.is_empty() and state != "now": wanted = hint.want + hint.good + _pantry()
 	for ingredient: String in wanted:
@@ -2460,12 +2296,14 @@ func tutorial_rect(id: String) -> Rect2:
 	return Rect2()
 
 
+## O prato da caixa na fila: pronto para pegar ("inv_take") ou ainda no fogo, com a fila cheia ("inv_fire").
 func _box_fire(id: String) -> Rect2:
 	if _busy or closing or skills_mode or not _queue.visible or (id == "inv_fire" and (not _is_full() or _has_ready())):
 		return Rect2()
-	var made := _box_away()
+	var made := GameState.box_made()
 	for slot: KitchenQueue.Slot in _queue.slots:
-		if slot.state() == ("ready" if id == "inv_take" else "busy") and str(slot.info.output) in made:
+		if slot.state() == ("ready" if id == "inv_take" else "busy") \
+				and made.values().any(func(dish: Dictionary) -> bool: return str(dish.where) == "stove" and str(dish.item) == str(slot.info.output)):
 			return slot.get_global_rect()
 	return Rect2()
 

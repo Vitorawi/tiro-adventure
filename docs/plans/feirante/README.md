@@ -7,8 +7,11 @@ da carroça (E10, "Economia da primeira semana", gorjeta com truque, "Encomenda 
 ## Como é para quem joga
 - A carroça abre na **caixa**: três lugares, três tipos de prato e os ingredientes que podem ser usados, com quantos de cada.
 - "Seus pratos prontos" ficam logo embaixo: um toque e o prato vai para o lugar dele. O que não cabe mostra o ingrediente que barra.
-- Lugar vazio ou **Inventar** levam à aba Inventar da cozinha do jogo, que já abre no tipo certo, com os ingredientes da caixa em
-  destaque e "Cabe na caixa!" antes de cozinhar. Não existe cozinha do Feirante.
+- Lugar vazio ou **Inventar** abrem a aba Inventar da cozinha, que é a de sempre: mesmo motor, mesmo menu, nada novo dentro dela
+  (pedido do Vitor, 01/01/2027, 16:44). Não existe cozinha do Feirante.
+- O que a caixa pede aparece **no alto, no varal dos pedidos**, num bilhete largo (`KitchenRail.BoxTicket`): os três pratos (feito,
+  o da vez, os que faltam), só os ingredientes que valem e quantos ainda dá para usar. A conta desce com o que entra na panela, e a
+  frase avisa ("Abóbora não vale!", "Acabou a cenoura!", "Esse vale!"). Dica comprada fica acesa. Prontos os três, **Levar** volta à caixa.
 - Toda caixa vale **6 estrelas**. Cada **dica** conta um ingrediente e tira uma (nunca vale menos de 1). Repetido ou faltando tira 2.
 - Fechou com 6: **presente surpresa**. As estrelas enchem a barra do nível; cada nível dá um prêmio e a caixa fica mais bonita.
 - Barra de baixo: Encomenda · Comprar · (Madeira, quando há pedido) · Sair. Não há Vender: isso é com a vovó.

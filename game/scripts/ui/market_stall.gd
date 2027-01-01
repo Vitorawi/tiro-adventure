@@ -124,7 +124,7 @@ static func make(where: String, first_mode: String = "", pack: String = "") -> M
 	stall._npc = str(Database.stage.get("scenes", {}).get(stall._scene, {}).get("npc", "bloblo"))
 	stall.name = "CartScreen" if where == "cart" else "ShopScreen"
 	stall.mode = ("box" if GameState.box_open() else "orders") if where == "cart" else "sell"
-	if stall.mode == "box" and first_mode == "orders" and pack in GameState.cart_order_ids():
+	if stall.mode == "box" and ((first_mode == "orders" and pack in GameState.cart_order_ids()) or _crate_time()):
 		stall.mode = "orders"
 	if first_mode == "buy" and not stall._packs().is_empty():
 		stall.mode = "buy"
@@ -137,6 +137,11 @@ static func make(where: String, first_mode: String = "", pack: String = "") -> M
 		stall._last = pack
 	stall._build()
 	return stall
+
+
+## A história pede o primeiro caixote e ele já está na Mochila: a carroça abre no pedido de madeira.
+static func _crate_time() -> bool:
+	return not GameState.progress.claimed_quests.has("cart_crate") and GameState.inventory.count("crate") > 0 and GameState.cart_order_ids() == (["cart_wood_crate"] as Array[String])
 
 
 static func current() -> MarketStall:

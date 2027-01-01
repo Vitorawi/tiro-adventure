@@ -44,9 +44,6 @@ class Plate:
 			draw_texture_rect_region(image, Rect2(edge * zoom - 0.25, 0, middle * zoom + 0.5, size.y), Rect2((full.x - crop) / 2.0, 0, crop, full.y))
 
 
-## Veredito do Feirante: cor da pílula e da letra.
-const FITS := {"ok": [Color("5aa51c"), Color.WHITE], "no": [Color("d8442f"), Color.WHITE], "hm": [Color("f08a17"), Color.WHITE], "wait": [Color("ead7b2"), Color("5f4527")]}
-
 var main_button: Button
 var side_button: Button
 
@@ -57,7 +54,6 @@ var _row := Control.new()
 var _ring: Panel
 var _face: TextureRect
 var _key := ""
-var _fit_seen := ""
 var _title := ""
 var _anim := HomeAnim.new()
 var _main_run := func() -> void: pass
@@ -106,7 +102,7 @@ func dress(view: Dictionary, animate: bool = false) -> void:
 	_main_run = main.get("run", func() -> void: pass)
 	_side_run = side.get("run", func() -> void: pass)
 	var units: Array = view.get("units", [])
-	var key := str([view.get("name"), view.get("sub"), view.get("fit"), view.get("have"), view.get("stars"), view.get("gold"), main.get("text"), main.get("kind"), main.get("node"), side.get("kind"),
+	var key := str([view.get("name"), view.get("sub"), view.get("have"), view.get("stars"), view.get("gold"), main.get("text"), main.get("kind"), main.get("node"), side.get("kind"),
 		units.map(func(unit: Dictionary) -> String: return "%s%s%s%s" % [unit.get("id"), unit.need, unit.label, unit.state]), view.get("face")])
 	if key == _key:
 		return
@@ -164,9 +160,6 @@ func _clear(node: Control) -> void:
 ## Linha de baixo do nome: ícone, texto, estrelas ou "tem N", tudo centralizado.
 func _dress_sub(view: Dictionary, y: float) -> void:
 	_clear(_sub)
-	if view.has("fit"):
-		_dress_fit(view.fit, y)
-		return
 	_sub.position = Vector2(8, y)
 	_sub.size = Vector2(166, 18)
 	var icon: Texture2D = view.get("icon")
@@ -192,26 +185,6 @@ func _dress_sub(view: Dictionary, y: float) -> void:
 		var pill := HomeUi.patch(_sub, Rect2(x, 0, tag_w, 18), Color("f0d7a8"), 9)
 		pill.name = "Have"
 		HomeUi.text(pill, tag, Rect2(0, 0, tag_w, 18), 12, INK, INK, 0, "Text")
-
-
-## O que o Feirante acha do que está na panela: uma pílula de cor cheia no lugar da linha de baixo.
-func _dress_fit(fit: Array, y: float) -> void:
-	var tint: Array = FITS[str(fit[0])]
-	_sub.position = Vector2(6, y - 2.0)
-	_sub.size = Vector2(170, 24)
-	_sub.pivot_offset = _sub.size / 2.0
-	var pill := HomeUi.patch(_sub, Rect2(0, 0, 170, 24), tint[0], 12)
-	pill.name = "BoxFit"
-	pill.set_meta("kind", str(fit[0]))
-	pill.set_meta("text", str(fit[1]))
-	var text := HomeUi.text(pill, "", Rect2(5, 0, 160, 24), 14, tint[1], tint[1], 0, "Text")
-	HomeText.fit(text, str(fit[1]), 160.0, [14, 13, 12] as Array[int], 1)
-	if _fit_seen != str(fit) and not Motion.reduced:
-		_sub.scale = Vector2(0.86, 0.86)
-		_sub.create_tween().tween_property(_sub, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	else:
-		_sub.scale = Vector2.ONE
-	_fit_seen = str(fit)
 
 
 func _dress_units(units: Array, animate: bool) -> void:
