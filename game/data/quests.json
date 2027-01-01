@@ -607,15 +607,15 @@
   "bloblo_cart": {
     "npc": "bloblo",
     "name": "Freguês fiel",
-    "dialogue": "O Feirante gostou da nossa comida! Vamos atender mais uns pedidos dele?",
+    "dialogue": "O Feirante gostou da nossa comida! Vamos mandar mais umas caixas?",
     "bye": "Ele já é freguês!",
     "goals": [
       {
         "type": "stat",
-        "key": "cart_delivery",
+        "key": "box_closed",
         "target": 3,
         "fresh": true,
-        "label": "Entregar na carroça"
+        "label": "Mandar 3 caixas"
       }
     ],
     "rewards": {
@@ -789,15 +789,15 @@
   "bloblo_special": {
     "npc": "bloblo",
     "name": "Orgulho da vovó",
-    "dialogue": "O Feirante trouxe um pedido especial! Se entregar com três estrelas, a vovó fica toda orgulhosa.",
+    "dialogue": "Dizem que caixa perfeita vale 6 estrelas: sem dica e com três pratos novos. Você consegue?",
     "bye": "Que orgulho, meu bem!",
     "goals": [
       {
         "type": "stat",
-        "key": "cart_special_3stars",
+        "key": "box_full",
         "target": 1,
         "fresh": true,
-        "label": "Pedido de 3 estrelas"
+        "label": "Mandar uma caixa de 6 estrelas"
       }
     ],
     "rewards": {
@@ -812,41 +812,6 @@
     "go": {
       "world": "farm",
       "place": "week_cart"
-    }
-  },
-  "bloblo_chew_ring": {
-    "npc": "bloblo",
-    "name": "O mordedor da vovó",
-    "dialogue": "Uma argolinha de pano gelada alivia os dentinhos! Só preciso de cenouras e moranguinhos.",
-    "bye": "Geladinho, ele vai amar!",
-    "goals": [
-      {
-        "type": "deliver",
-        "key": "carrot",
-        "target": 6,
-        "label": "Entregar cenouras"
-      },
-      {
-        "type": "deliver",
-        "key": "strawberry",
-        "target": 3,
-        "label": "Entregar morangos"
-      }
-    ],
-    "rewards": {
-      "coins": 10,
-      "items": {
-        "chew_ring": 1
-      }
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 36,
-    "requirements": {
-      "quests": [
-        "first_kitchen"
-      ],
-      "chapter": 11
     }
   },
   "bloblo_meet": {
@@ -3020,15 +2985,20 @@
   "teeth_3_ring": {
     "npc": "bloblo",
     "name": "O mordedor",
-    "dialogue": "Ele está mordendo até o meu chinelo! Na banca tem o que precisa para um mordedor.",
+    "dialogue": "Ele está mordendo até o meu chinelo! O Feirante dá um mordedor para quem chega ao nível 4.",
     "bye": "Ele não larga mais!",
     "goals": [
+      {
+        "type": "stat",
+        "key": "box_level",
+        "target": 4,
+        "label": "Caixa: chegar ao nível 4"
+      },
       {
         "type": "week_delivered",
         "key": "chew_ring",
         "target": 1,
-        "label": "Dar o mordedor",
-        "prep": "Comprar o mordedor"
+        "label": "Dar o mordedor"
       }
     ],
     "rewards": {},
@@ -3037,7 +3007,7 @@
     "order": 10,
     "go": {
       "world": "farm",
-      "place": "shop:week_teether"
+      "place": "week_cart"
     },
     "goal_go": {
       "chew_ring": {
@@ -3333,7 +3303,7 @@
   "week_invent": {
     "npc": "bloblo",
     "name": "Cozinheiro inventor",
-    "dialogue": "Que tal uma receita só sua? Misture ingredientes e veja o que sai da panela!",
+    "dialogue": "O Feirante adora novidade! Misture ingredientes na panela e invente um prato só seu.",
     "bye": "Que ideia gostosa!",
     "goals": [
       {
@@ -3349,12 +3319,16 @@
       }
     },
     "kind": "main",
-    "chapter": 8,
-    "order": 10,
+    "chapter": 3,
+    "order": 25,
     "go": {
       "world": "house",
       "place": "cookbook:invent",
       "spot": "stove"
+    },
+    "opens": {
+      "text": "Dá para inventar!",
+      "icon": "res://assets/sprites/ui/missions/open_inventar.png"
     }
   },
   "week_book": {
@@ -3373,7 +3347,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 8,
-    "order": 20,
+    "order": 10,
     "go": {
       "notebook": "recipes"
     }
@@ -3457,6 +3431,7 @@
     "name": "Biscoito de treino",
     "dialogue": "As aulas pedem um biscoito cada. Prepare três de aveia.",
     "bye": "Crocantes! Perfeitos.",
+    "opens": {"text": "Biscoito novo!", "icon": "res://assets/sprites/ui/missions/biscuit.png"},
     "goals": [
       {
         "type": "stat",
@@ -3508,13 +3483,14 @@
         "type": "stat",
         "key": "path_stage",
         "target": 3,
-        "label": "Patinhos: chegar à fase 3", "art": "yard/ball/duck"
+        "label": "Patinhos: chegar à fase 3",
+        "art": "yard/ball/duck"
       }
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 10,
-    "order": 10,
+    "chapter": 5,
+    "order": 5,
     "go": {
       "world": "farm",
       "place": "week_yard"
@@ -3717,7 +3693,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 10,
+    "chapter": 8,
     "order": 30,
     "go": {
       "world": "farm",
@@ -3727,19 +3703,20 @@
   "week_rope": {
     "npc": "lais",
     "name": "A noite do trampolim",
-    "dialogue": "Ele não quer parar! De noite tem trampolim, lá na fase 5. Vamos ver?",
+    "dialogue": "Ele não quer parar de brincar! De noite tem trampolim, lá na fase 5. Vamos ver?",
     "bye": "O portão está logo ali!",
     "goals": [
       {
         "type": "stat",
         "key": "path_stage",
         "target": 5,
-        "label": "Trampolim: chegar à fase 5", "art": "yard/ball/tramp"
+        "label": "Trampolim: chegar à fase 5",
+        "art": "yard/ball/tramp"
       }
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 10,
+    "chapter": 8,
     "order": 20,
     "go": {
       "world": "farm",
@@ -3772,31 +3749,17 @@
   },
   "week_cart_order": {
     "npc": "merchant",
-    "name": "A primeira encomenda",
-    "dialogue": "Hoje eu quero uma sopinha bem quentinha. Cozinhe uma e traga aqui na carroça!",
-    "bye": "Que delícia! Obrigado.",
+    "name": "A primeira caixa",
+    "dialogue": "Esta caixa leva três pratos diferentes. Encha os três lugares, feche e mande!",
+    "bye": "Que caixa caprichada!",
     "goals": [
       {
-        "type": "cart_dish",
-        "key": "cart_soup",
-        "recipe": "vegetable_soup",
-        "target": 1,
-        "label": "Fazer uma sopinha"
-      },
-      {
         "type": "stat",
-        "key": "cart_delivery",
+        "key": "box_closed",
         "target": 1,
-        "label": "Levar ao Feirante"
+        "label": "Mandar a primeira caixa"
       }
     ],
-    "goal_go": {
-      "cart_soup": {
-        "world": "house",
-        "place": "recipe:vegetable_soup",
-        "spot": "stove"
-      }
-    },
     "rewards": {},
     "kind": "main",
     "chapter": 3,
@@ -3807,18 +3770,54 @@
     },
     "npc_world": "farm"
   },
-  "week_cart_special": {
+  "week_box_2": {
     "npc": "merchant",
-    "name": "Encomenda especial",
-    "dialogue": "Hoje tenho um pedido especial: é maior e paga muito melhor. Veja o que ele pede, cozinhe e me traga!",
-    "bye": "Capricho! Volte sempre.",
+    "name": "Caixa nível 2",
+    "dialogue": "Gostaram tanto que já pediram outra! As estrelas de cada caixa fazem você subir de nível.",
+    "bye": "Nível 2! Você vai longe.",
     "goals": [
       {
         "type": "stat",
-        "key": "cart_special",
+        "key": "box_closed",
         "target": 1,
-        "label": "Levar o pedido especial",
-        "prep": "Fazer o pedido especial"
+        "fresh": true,
+        "label": "Mandar mais uma caixa"
+      },
+      {
+        "type": "stat",
+        "key": "box_level",
+        "target": 2,
+        "label": "Chegar ao nível 2"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 7,
+    "order": 30,
+    "go": {
+      "world": "farm",
+      "place": "week_cart"
+    },
+    "npc_world": "farm"
+  },
+  "week_box_3": {
+    "npc": "merchant",
+    "name": "Caixa nível 3",
+    "dialogue": "Chegou caixa nova! Suba para o nível 3. No 4, eu tenho um presente para o Tiro.",
+    "bye": "Nível 3! Falta um para o presente.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "box_closed",
+        "target": 1,
+        "fresh": true,
+        "label": "Mandar mais uma caixa"
+      },
+      {
+        "type": "stat",
+        "key": "box_level",
+        "target": 3,
+        "label": "Chegar ao nível 3"
       }
     ],
     "rewards": {},
@@ -3827,7 +3826,7 @@
     "order": 10,
     "go": {
       "world": "farm",
-      "place": "order:special"
+      "place": "week_cart"
     },
     "npc_world": "farm"
   },
@@ -3911,7 +3910,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 10,
-    "order": 40,
+    "order": 10,
     "go": {
       "world": "farm",
       "place": "week_training"
@@ -3968,7 +3967,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 10,
-    "order": 50,
+    "order": 20,
     "go": {
       "world": "farm",
       "place": "week_yard"
@@ -3990,7 +3989,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 10,
-    "order": 60,
+    "order": 30,
     "go": {
       "world": "farm",
       "place": "week_show"

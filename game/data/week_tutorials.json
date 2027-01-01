@@ -435,7 +435,7 @@
     },
     {
       "id": "invent",
-      "day": 8,
+      "day": 3,
       "title": "Inventar",
       "format": "hand",
       "text": "Abra Inventar no fogão e jogue ingredientes na panela: tocando ou puxando. Os pratos que podem sair acendem. Todo prato cozinhado rende pontos de cozinheiro, e prato novo vale mais.",
@@ -469,7 +469,7 @@
     {
       "id": "recipe_book",
       "day": 8,
-      "after_quest": "week_invent",
+      "after_quest": "week_book",
       "title": "Livro de receitas",
       "format": "hand",
       "npc": "bloblo",
@@ -558,7 +558,7 @@
     },
     {
       "id": "fetch",
-      "day": 10,
+      "day": 5,
       "title": "Buscar",
       "format": "hand",
       "text": "Puxe a bolinha e solte. O Tiro busca!",
@@ -655,7 +655,7 @@
     },
     {
       "id": "catch",
-      "day": 10,
+      "day": 5,
       "title": "Chuva de petiscos",
       "format": "hand",
       "text": "Arraste embaixo para andar. Empilhe os petiscos e leve ao pote.",

@@ -152,7 +152,7 @@
       "say": "Tentou pegar a banana!",
       "label": "Inventar dois pratos novos",
       "counter": "week_invention",
-      "chapter": 8,
+      "chapter": 3,
       "go": {"world": "house", "place": "cookbook:invent", "spot": "stove"},
       "target": 2,
       "rewards": {
@@ -166,11 +166,11 @@
       "trigger": "week_bath",
       "surprise": "Ele correu do banho e voltou coberto de espuma!",
       "say": "Fugiu do banho!",
-      "label": "Entregar na carroça",
-      "counter": "cart_delivery",
+      "label": "Mandar uma caixa",
+      "counter": "box_closed",
       "chapter": 4,
       "go": {"world": "farm", "place": "week_cart"},
-      "target": 2,
+      "target": 1,
       "rewards": {
         "coins": 15
       }

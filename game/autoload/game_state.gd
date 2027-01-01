@@ -4978,9 +4978,6 @@ func cart_order_ids() -> Array[String]:
 			list[j] = swap
 	ids.append_array(commons.slice(0, 2))
 	ids.append_array(specials.slice(0, 1))
-	if "cart_soup" in ids and progress.current_main_quest() == "week_cart_order":
-		ids.erase("cart_soup")
-		ids.push_front("cart_soup")  # a primeira encomenda da história: o prato que ele pediu vem na frente
 	if not woods.is_empty():
 		var pick := woods[rng.randi_range(0, woods.size() - 1)]
 		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
@@ -7339,6 +7336,8 @@ func _dev_complete_quest_steps(id: String) -> void:
 			progress.stats[str(goal.key)] = maxi(int(progress.stats.get(str(goal.key), 0)), int(goal.get("target", 1)))
 		elif goal.type == "stat" and str(goal.key).begins_with("path_"):
 			_dev_path(str(goal.key), int(goal.get("target", 1)))
+		elif goal.type == "stat" and str(goal.key).begins_with("box_"):
+			progress.stats[str(goal.key)] = maxi(progress.stat(str(goal.key)), int(goal.get("target", 1)))
 		elif goal.type == "stat" and str(goal.key).begins_with("lake_"):
 			_dev_lake(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
@@ -9429,7 +9428,24 @@ func _migrate_yard_objects() -> void:
 		progress.claimed_quests["week_fish_well"] = true
 	if progress.claimed_quests.has("week_bath"):
 		progress.claimed_quests["week_den"] = true
+	_migrate_box_steps()
 	_sync_path_stats()
+
+
+## A caixa do Feirante, o quintal e o Inventar mudaram de capítulo. Quem já passou do ponto em que um passo entrou
+## fica com ele recebido, sem prêmio, e não volta de capítulo. Cada linha: passos de depois → passos de antes. Idempotente.
+func _migrate_box_steps() -> void:
+	var claimed: Dictionary = progress.claimed_quests
+	for rule: Array in [
+			[["week_cart_order", "week_coop", "week_hen", "week_eggs", "week_egg_dish"], ["week_invent"]],
+			[["week_sit", "week_bridge", "week_fish", "week_fish_dish"], ["week_fetch"]],
+			[["week_orchard", "week_fruit_dish"], ["week_fetch"]],
+			[["week_book", "week_cart_special", "week_bath"], ["week_box_2"]],
+			[["week_cart_special", "week_bath", "week_den", "week_show", "teeth_3_ring"], ["week_rope", "week_paw"]],
+			[["week_cart_special", "week_bath", "week_den", "week_show", "teeth_3_ring"], ["week_box_3"]]]:
+		if (rule[0] as Array).any(func(id: String) -> bool: return claimed.has(id)):
+			for id: String in rule[1]:
+				claimed[id] = true
 
 
 ## O Feirante passou do capítulo 4 para o 3: quem já montou o galinheiro (ou já fez a encomenda) não volta de capítulo, e
@@ -11279,13 +11295,16 @@ func week_last_chapter() -> int:
 	return int(Database.week_story.get("last_chapter", Database.week_story.days.size()))
 
 
-## O Livro de receitas e a aba Inventar do fogão abrem juntos, no capítulo em que a história os apresenta.
+## O Livro de receitas abre no capítulo em que a história o apresenta.
 func recipe_book_open() -> bool:
 	return content_day() >= int(Database.recipe_book.get("open_chapter", 1))
 
 
+## Inventar abre antes do Livro: a caixa do Feirante pede pratos novos já no capítulo 3, depois de conhecê-lo.
 func invent_open() -> bool:
-	return recipe_book_open()
+	var rule: Dictionary = Database.recipe_book.get("invent", {})
+	var chapter := int(rule.get("chapter", 1))
+	return content_day() > chapter or (content_day() == chapter and progress.claimed_quests.has(str(rule.get("after", ""))))
 
 
 ## Grava o maior dia visto. Roda no tick, ao carregar e nas ações de refeição (não emite `state_changed`).
@@ -12115,7 +12134,13 @@ func dev_week_meal(period: String) -> String:
 func dev_week_kit(kit: String) -> String:
 	if not BuildInfo.is_dev():
 		return ""
-	var id: String = {"galinheiro": "week_coop", "caminha": "week_bed", "mordedor": "week_teether"}.get(kit, "")
+	if kit == "mordedor":  # hoje é o presente do Feirante no nível 4 da caixa
+		if inventory.count("chew_ring") > 0 or growth.delivered.has("chew_ring"):
+			return "Você já tem"
+		inventory.add("chew_ring")
+		_changed()
+		return ""
+	var id: String = {"galinheiro": "week_coop", "caminha": "week_bed"}.get(kit, "")
 	if id == "":
 		return "Kit desconhecido"
 	var data := shop_pack(id)

@@ -1,5 +1,6 @@
 {
   "open_chapter": 8,
+  "invent": {"chapter": 3, "after": "cart_meet"},
   "titles": {
     "names": ["Aprendiz", "Ajudante", "Cozinheiro", "Chef", "Mestre"],
     "types": {
