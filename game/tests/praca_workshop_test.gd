@@ -123,7 +123,7 @@ func _rod() -> void:
 	check(bought == "" and _inv().call("count", "fishing_line") == 1, "compra o carretel na banca: " + bought + " / " + str(state.call("shop_item_locked", "fishing_line_pack")))
 
 
-## 3. Carroça: 2 comuns + 1 especial + 1 de madeira; o caixote paga 120 e conta.
+## 3. Carroça: um pedido de madeira por dia (os pratos vão na caixa); o caixote paga 120 e conta.
 func _cart() -> void:
 	_progress().claimed_quests.erase("cart_crate")
 	var ids: Array = state.call("cart_order_ids")
@@ -131,7 +131,7 @@ func _cart() -> void:
 	for id: String in ids:
 		if state.call("cart_is_wood", id):
 			wood += 1
-	check(wood == 1 and ids.size() >= 3, "um pedido de madeira por dia: " + str(ids))
+	check(wood == 1 and ids.size() == 1, "um pedido de madeira por dia: " + str(ids))
 	check("cart_wood_crate" in ids, "enquanto o caixote não foi entregue, o pedido do dia é o caixote")
 	check(str(state.call("order_error", "cart_wood_crate")) != "", "sem caixote não entrega")
 	_inv().call("add", "crate", 1)
@@ -164,8 +164,6 @@ func _big_fish() -> void:
 		if item_id.begins_with("dish_sopinha"):
 			dish = item_id
 	check(dish != "", "o prato chegou à mochila")
-	var view: Dictionary = state.call("cart_order_view", "cart_big_fish_soup")
-	check(bool(view.ready), "o pedido da sopinha de peixe grande aceita o prato: " + str(view))
 	# Sopinha sem peixe grande não serve.
 	state.call("cook_dish", "sopinha", ["carrot", "sweet_potato", "egg"])
 	var requirement := {"dish_key": "peixe"}

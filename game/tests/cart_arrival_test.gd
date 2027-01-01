@@ -148,7 +148,7 @@ func _arrival() -> void:
 	quiet()
 	strip = main.get_node("TopBar").get("next_step")
 	check(state.progress.current_main_quest() == "lais_first_wish", "o capítulo 3 começa no desejo")
-	check(state.shop_error("week_cart") == "" and "cart_soup" in state.cart_order_ids(), "a carroça já está lá, com a sopinha no quadro")
+	check(state.shop_error("week_cart") == "" and not state.box_open(), "a carroça já está lá; a caixa chega depois da conversa")
 
 	# O desejo atendido traz a novidade na faixa.
 	state._count("wish")

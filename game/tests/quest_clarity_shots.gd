@@ -82,8 +82,6 @@ func _do(goal: Dictionary) -> void:
 		"plots":
 			while state.unlocked_plots.size() < int(goal.target):
 				state.unlocked_plots.append(state.unlocked_plots.size())
-		"cart_dish":
-			state.inventory.add("vegetable_soup", 1)
 
 
 func _shot(name: String, seconds: float) -> void:

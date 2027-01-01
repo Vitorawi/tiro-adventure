@@ -73,6 +73,15 @@ static func minus(limits: Dictionary, ingredients: Array) -> Dictionary:
 	return result
 
 
+## Os ingredientes sempre na mesma ordem na caixa (o save guarda em ordem alfabética).
+static func arranged(limits: Dictionary) -> Dictionary:
+	var result := {}
+	for id: String in DishRules.order():
+		if int(limits.get(id, 0)) > 0:
+			result[id] = int(limits[id])
+	return result
+
+
 static func covers(limits: Dictionary, ingredients: Array) -> bool:
 	var need := counts(ingredients)
 	for id: String in need:
@@ -261,10 +270,7 @@ static func _order(level: int, pantry: Dictionary, seen: Dictionary, rng: Random
 		if found < 1 or off >= gap:
 			continue
 		gap = off
-		var sorted := {}
-		for id: String in DishRules.order():
-			if int(limits.get(id, 0)) > 0:
-				sorted[id] = int(limits[id])
+		var sorted := arranged(limits)
 		best = {"types": wanted, "limits": sorted, "one": sorted.values().max() == 1}
 		if off == 0:
 			break

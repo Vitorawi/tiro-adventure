@@ -101,7 +101,6 @@ func _run() -> void:
 				"growth": check(db.get("growth").phases.any(func(phase: Dictionary) -> bool: return str(phase.id) == key), id + ": fase " + key)
 				"week_dish": check(db.get("growth").key_groups.has(key), id + ": grupo de prato-chave")
 				"week_delivered": check(db.get("items").has(key), id + ": item-chave")
-				"cart_dish": check(data.cart_catalog.get(key, {}).get("dishes", []).size() == 1 and db.get("recipes").has(g.get("recipe", "")), id + ": pedido da carroça com um prato e a receita dele")
 				"week_plots": check(int(g.target) <= int(db.get("farm").week_extra_until), id + ": canteiros da semana")
 				"courage":
 					check(db.get("courage").levels.any(func(level: Dictionary) -> bool: return str(level.id) == key and int(level.points) == int(g.get("target", -1))), id + ": degrau de coragem " + key)
@@ -281,38 +280,14 @@ func _run() -> void:
 			check(data.nature_resources.has(resource), id + ": material com coleta definida")
 	# Carroça: modelos de pedido de PRATOS (tipo e/ou ingrediente-chave), 2 comuns + 1 especial por dia.
 	var dishes: Dictionary = db.get("dishes")
-	var cart_commons := {}
-	var cart_specials := {}
 	for id: String in data.cart_catalog:
 		var order: Dictionary = data.cart_catalog[id]
 		check(not data.orders.has(id), id + ": pedido exclusivo da carroça")
 		check(int(order.coins) > 0 and int(order.coins) % 5 == 0, id + ": moedas em múltiplo de 5")
-		if str(order.get("kind", "")) == "wood":
-			# Pedido de madeira (etapa 06 da Praça e mata): itens que existem, sem prato e sem capítulo de abertura (abre por missão).
-			check(order.has("special") and order.has("items") and not (order.items as Dictionary).is_empty(), id + ": pedido de itens com especial/comum")
-			for item_id: String in order.items:
-				check(db.get("items").has(item_id) and int(order.items[item_id]) > 0, id + ": item " + item_id + " existe")
-			continue
-		check(order.has("special") and int(order.requirements.story_day) >= 3, id + ": especial/comum e capítulo de abertura")
-		check(not (order.dishes as Array).is_empty(), id + ": pede pelo menos um prato")
-		for line: Dictionary in order.dishes:
-			var type_id := str(line.get("type", ""))
-			var key := str(line.get("with", ""))
-			check(int(line.count) > 0 and (type_id != "" or key != ""), id + ": linha de prato válida")
-			check(type_id == "" or dishes.types.has(type_id), id + ": tipo de prato existente")
-			check(key == "" or dishes.ingredients.has(key) or dishes.categories.has(key), id + ": ingrediente-chave existente")
-		if order.has("trick"):
-			check(data.tricks.has(order.trick) and int(order.get("tip", 0)) > 0, id + ": truque com gorjeta")
-		var group := cart_specials if bool(order.special) else cart_commons
-		group[int(order.requirements.story_day)] = int(group.get(int(order.requirements.story_day), 0)) + 1
-	for chapter in range(3, 12):
-		var commons := 0
-		var specials := 0
-		for day: int in cart_commons:
-			if day <= chapter: commons += int(cart_commons[day])
-		for day: int in cart_specials:
-			if day <= chapter: specials += int(cart_specials[day])
-		check(commons >= 2 and specials >= 1, "carroça: capítulo %d tem 2 comuns e 1 especial elegíveis" % chapter)
+		# Os pratos vão na caixa de encomenda (merchant_box.json, box_test); na carroça ficou só o pedido de madeira do dia.
+		check(str(order.get("kind", "")) == "wood" and order.has("items") and not (order.items as Dictionary).is_empty(), id + ": pedido de madeira")
+		for item_id: String in order.items:
+			check(db.get("items").has(item_id) and int(order.items[item_id]) > 0, id + ": item " + item_id + " existe")
 	check(int(data.shops.week_cart.requirements.story_day) == 3, "carroça abre no capítulo 3")
 	for id: String in data.orders:
 		check("lais_first_crops" in data.orders[id].requirements.get("quests", []), id + ": pedido reconhece a horta da primeira semana")
