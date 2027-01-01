@@ -48,6 +48,11 @@ func _screens() -> Dictionary:
 		return func() -> void: events.sheet_requested.emit(title, ui(file).call(method, arg))
 	var now := func(file: String) -> Callable:
 		return func() -> Control: return ui(file).call("current") as Control
+	# O pomar também é uma `PlayBox`, mas deixa o alto e as abas à vista: conta como outra tela.
+	var kind := func(orchard: bool) -> Callable:
+		return func() -> Control:
+			var box := ui("play_box").call("current") as Control
+			return box if box != null and (box.get("kind") == "orchard") == orchard else null
 	return {
 		"Crescimento": ["pet", func() -> void: ui("growth_ui").call("open"), now.call("growth_page")],
 		"Dia e noite": ["pet", func() -> void: ui("meal_ui").call("open_today"), now.call("day_page")],
@@ -58,7 +63,8 @@ func _screens() -> Dictionary:
 		"compra": ["farm", sheet.call("Silo", "progression_ui", "purchase", "silo_2"), now.call("buy_balloon")],
 		"banca": ["farm", func() -> void: ui("places").call("run", "farm", "market:sell"), now.call("market_stall")],
 		"galinheiro": ["farm", func() -> void: _station("farm", "chicken_coop"), now.call("pen/pen_screen")],
-		"brincar": ["farm", func() -> void: ui("play_box").call("open"), now.call("play_box")],
+		"brincar": ["farm", func() -> void: ui("play_box").call("open"), kind.call(false)],
+		"pomar": ["farm", func() -> void: ui("play_box").call("open", "orchard"), kind.call(true)],
 		"passeios": ["farm", func() -> void: events.sheet_requested.emit("Passeios", ui("walks_ui").call("build")), now.call("walk_box")],
 		"conversa": ["farm", func() -> void: ui("places").call("open_npc", "bloblo"), now.call("mission_talk")],
 		"fogão": ["house", func() -> void: _station("house", "stove"), now.call("cook_panel")],

@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Pomar numa caixa (01/01/2027, só na branch `claude/project-thread-xi0dy7`, junto na próxima versão do TestFlight).** Pedido do Vitor: "uma interface simples", estilo popup, para pegar fácil e ver o tempo de cada fruta; aprovada no protótipo, "só as que já existirem no jogo" (maçã e banana). Vale sobre a bandeja antiga do pomar (`StationTray.orchard`, `OrchardHarvest` no mapa). Tocar no pomar abre a `OrchardBox` (`scripts/ui/orchard_box.gd`, extends `PlayBox`, aberta por `PlayBox.open("orchard")`): fruta colorida com `Pick_<fruta>` = pegue, verdinha com a pílula `Time_<fruta>` = crescendo, `PickAll` com as duas maduras. O alto do jogo e a barra de abas continuam à vista e atendendo. Regras, tempos e `SAVE_VERSION` (47) não mudaram. Arte em `ui/orchard/` por `tools/pomar_art.py`. Teste `orchard_box_test` (`-- --shots`, `-- --movie`). Ver `docs/plans/pomar/README.md`.
+Falta: o iPhone de verdade.
 **Versão 0.1.5 para o TestFlight: caixa do Feirante, missões, aulas e pomar (01/01/2027, só na branch `claude/project-thread-6kk7ez`).** Esta branch junta tudo o que o Vitor pediu antes de testar no iPhone: a caixa de encomenda que sobe de nível (`docs/plans/feirante/README.md`), as missões refeitas até o Dentinhos, as aulas da caixa, das brincadeiras e da pesca, e o pomar novo. Não publicada na Web. `meal_ui_test`, `text_budget_test` e `yard_unlock_test` já falhavam antes.
 Próximo: o Vitor jogar no iPhone e acertar o ritmo dos níveis da caixa.
 
