@@ -1,4 +1,5 @@
 {
+  "star_paw": {"_nota": "Quantas estrelas (quintal + lagoa) valem 1 patinha que falta. Pode trocar mais de uma; o total de estrelas não diminui. Provisório (01/01/2027).", "stars": 15},
   "schema": 1,
   "pillars": {
     "body": {
@@ -187,13 +188,13 @@
         },
         {
           "id": "stars",
-          "how": "Ganhe estrelas nas fases do quintal.",
-          "explain": "Junte {need} estrelas no caminho do quintal. Cada fase vale até 3, e dá para jogar de novo e melhorar.",
+          "how": "Ganhe estrelas no quintal ou na lagoa.",
+          "explain": "Junte {need} estrelas brincando no quintal ou pescando na lagoa. Vale onde você gostar mais!",
           "type": "stat",
-          "counter": "path_stars",
+          "counter": "play_stars",
           "qty": 25,
           "total": true,
-          "label": "Estrelas do quintal"
+          "label": "Juntar estrelas"
         },
         {
           "id": "tricks",
@@ -508,11 +509,11 @@
   ],
   "week_play": {
     "days": {
-      "ball": 10,
-      "catch": 10,
-      "fetch": 10,
-      "squeak": 10,
-      "lake": 10
+      "ball": 5,
+      "catch": 5,
+      "fetch": 5,
+      "squeak": 5,
+      "lake": 5
     },
     "opens": {
       "_nota": "Brincadeiras ligadas a um objeto: air abre quando o graveto de mastigar é entregue ao Tiro (qualquer fase), run com o primeiro leite recolhido.",

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Uma pescaria de verdade para testes e robôs: `start_lake_cast` → `lake_hook` → `lake_finish`.
-## Sem `force`, o `LakeBot` joga a `LakeFishing.Run` pelas entradas da tela; com `force` ({caught, perfect, class}) o fim é
+## Sem `force`, o `LakeBot` joga a `LakeFishing.Run` pelas entradas da tela; com `force` ({caught, perfect, class, quality}) o fim é
 ## montado na própria `Run` (`settle`), para testar as regras de entrega sem depender da sorte do robô.
 
 const MOTOR := "res://scripts/state/lake_fishing.gd"
@@ -102,7 +102,7 @@ static func fish(state: Node, opts: Dictionary = {}) -> Dictionary:
 			for bubble: Dictionary in run.bubbles:
 				if bool(bubble.chest):
 					bubble.taken = true
-		run.settle(target, bool(force.get("caught", true)), 0 if perfect else 1)
+		run.settle(target, bool(force.get("caught", true)), 0 if perfect else 1, float(force.get("quality", 0.7)))
 	var out: Dictionary = state.lake_finish(run.report(), run)
 	out["error"] = "" if not out.is_empty() else "A pescaria não fechou"
 	out["seconds"] = maxf(float(run.seconds()), 20.0)

@@ -103,7 +103,7 @@ static func entries() -> Array[Dictionary]:
 		for id: String in Database.fishing.fish:
 			var def: Dictionary = Database.fishing.fish[id]
 			if bool(def.get("secret", false)):
-				if id not in golden:
+				if id not in golden and not GameState.secret_hidden(id):
 					golden.append(id)
 			elif str(def.zone) == zone:
 				list.append({"id": id, "band": zone, "kind": "fish"})
@@ -572,7 +572,7 @@ func _card(page: Control, entry: Dictionary, rect: Rect2, anim: Array[Callable],
 		var cup := _pic(card, LakeArt.tex("trophy"), Rect2(rect.size.x / 2.0 - 13.0, rect.size.y - 30.0, 26, 22), "Trophy")
 		cup.modulate = Color.WHITE if level >= 2 else Color(0.35, 0.3, 0.3, 0.35)
 	else:
-		_paws(card, Vector2(rect.size.x / 2.0 - 31.0, rect.size.y - 29.0), 20.0, level)
+		_paws(card, Vector2(rect.size.x / 2.0 - 31.0, rect.size.y - 29.0), 20.0, level, id)
 	if is_new(id):
 		_dot(card, Vector2(rect.size.x - 15.0, 15.0))
 
@@ -671,7 +671,7 @@ func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 		var cup := _pic(page, LakeArt.tex("trophy"), Rect2(262, y + 32.0, 34, 28), "PawRow")
 		cup.modulate = Color.WHITE if level >= 2 else Color(0.35, 0.3, 0.3, 0.35)
 	else:
-		_paws(page, Vector2(240, y + 38.0), 20.0, level).name = "PawRow"
+		_paws(page, Vector2(240, y + 38.0), 20.0, level, id).name = "PawRow"
 	if seen:
 		_use_button(page, id, y)
 
@@ -1090,7 +1090,19 @@ func _dot(parent: Node, center: Vector2) -> void:
 	Marks.pin_novelty(parent, center, 24.0, "NewDot")
 
 
-func _paws(parent: Node, at: Vector2, size_px: float, lit: int) -> Control:
+## As três estrelas do peixe e, depois delas, o raro (apagado até ser pego). Peixe sem estrelas mostra as patinhas.
+func _paws(parent: Node, at: Vector2, size_px: float, lit: int, fish_id := "") -> Control:
+	if LakeStars.active() and not LakeStars.goals(fish_id).is_empty():
+		var got: Array = GameState.fishing.stars.get(fish_id, [0, 0, 0])
+		var line := _node(parent, "Stars", Rect2(at - Vector2(size_px * 0.5, 0), Vector2(size_px * 4.0 + 6.0, size_px)))
+		for i in 3:
+			_pic(line, LakeArt.tex("star_on" if int(got[i]) > 0 else "star_off"), Rect2(i * (size_px + 1.0), 0, size_px, size_px), "Star%d" % i)
+		var rare := int(GameState.fishing.shiny.get("caught", {}).get(fish_id, 0)) > 0
+		var gem := _pic(line, LakeArt.tex("rare_3"), Rect2(3.0 * (size_px + 1.0) + 2.0, 0, size_px, size_px), "Rare")
+		if not rare:
+			gem.modulate = Color(0.6, 0.55, 0.5, 0.4)
+		line.set_meta("lit", lit)
+		return line
 	var row := _node(parent, "Paws", Rect2(at, Vector2(size_px * 3.0 + 4.0, size_px)))
 	for i in 3:
 		var paw := _pic(row, LakeArt.tex("paw_on" if i < lit else "paw_off"), Rect2(i * (size_px + 2.0), 0, size_px, size_px), "Paw%d" % i)

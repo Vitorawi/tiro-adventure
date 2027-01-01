@@ -36,6 +36,9 @@ imagem grande brigando com os ícones e, depois, a versão lisa demais. O que va
 - Conversas (`week_story.json → growth_lesson`): `first` (5 falas, passo `lais_growth`), `list` (4, logo depois de virar
   Filhotinho: a pessoa toca num pedido e vê como fazer), `tour` (3, capítulo 13) e `check` (2, capítulo 17).
 
+### Pular um dia com estrelas (01/01/2027)
+O balão das Patinhas tem dois caminhos: a comida e a faixa das estrelas (15 = 1 dia, provisório). As estrelas voam até as patinhas e a conta sobe ali mesmo. O total de estrelas nunca desce.
+
 ## Dia e noite (`DayPage`)
 
 - A mesma varanda pintada de dia e de noite, dividida no meio. Em cada lado o sol ou a lua, as horas, a tigela e o estado em duas

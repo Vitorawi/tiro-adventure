@@ -187,7 +187,7 @@
           "id": "invention",
           "name": "Primeira invenção",
           "label": "Crie um prato na aba Inventar.",
-          "day": 8,
+          "day": 3,
           "target": 1,
           "go": {
             "kitchen": "invent"
@@ -337,7 +337,7 @@
           "id": "play",
           "name": "Hora de brincar",
           "label": "Brinque de manhã, à tarde e à noite no mesmo dia.",
-          "day": 10,
+          "day": 5,
           "target": 3,
           "go": {
             "world": "farm",

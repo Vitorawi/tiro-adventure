@@ -94,6 +94,7 @@ func _run() -> void:
 
 
 func _everything_has_a_page() -> void:
+	(root.get_node("Database").get("meals").secret as Dictionary)["active"] = true  # as páginas do pedido dourado continuam prontas; desligadas, quem confere é o secret_stew_test
 	var all: Array = model.call("all")
 	for id: String in db.get("items"):
 		var left_out: bool = model.call("is_dish", id) or id in db.get("codex").leave_out

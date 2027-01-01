@@ -353,7 +353,7 @@ def objects(near):
         out.append(o)
     shape, middle = furniture("orchard")
     out.append({"id": "orchard", "action": "place:orchard", "upgrade": "orchard"} | shape | {"buy_at": pt(middle), "approach": near((middle[0], shape["pos"][1] + 14))})
-    for id_, more in (("week_cart", {"requirements": {"story_day": 3}}), ("week_yard", {"requirements": {"story_day": 10}, "label": "Quintal do Tiro"}),
+    for id_, more in (("week_cart", {"requirements": {"story_day": 3}}), ("week_yard", {"requirements": {"story_day": 5}, "label": "Quintal do Tiro"}),
                       ("week_training", {"requirements": {"quests": ["week_biscuits"]}, "label": "Palco de truques"})):
         shape, middle = furniture(id_)
         o = {"id": id_, "action": "place:" + id_} | more | shape | {"approach": near(shape["footprint"][-1])}

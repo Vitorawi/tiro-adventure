@@ -158,16 +158,18 @@ func _run() -> void:
 func _story() -> void:
 	var progress: Variant
 	state.call("reset")
-	state.call("dev_complete_quest", "week_bath") if state.has_method("dev_complete_quest") else state.call("_dev_complete_quest", "week_bath")
+	state.call("_dev_complete_quest", "week_egg_dish")
 	progress = state.get("progress")
 	check(progress.stat("path_stage") == 1 and progress.stat("path_stars") == 0 and progress.stat("path_gate") == 0, "começo: fase 1, sem estrelas")
-	check(str(progress.current_main_quest()) == "week_fetch", "o capítulo do quintal começa em chegar à fase 3: " + str(progress.current_main_quest()))
+	check(str(progress.current_main_quest()) == "week_fetch", "o quintal abre pedindo para chegar à fase 3: " + str(progress.current_main_quest()))
 	_give("ball", 1, 1)
 	state.call("_changed")
 	check(progress.stat("path_stage") == 2 and str(progress.current_main_quest()) == "week_fetch", "fase 2 ainda não basta")
 	_give("catch", 1, 1)
 	state.call("_changed")
-	check(progress.stat("path_stage") == 3 and str(progress.current_main_quest()) == "week_rope", "chegou à fase 3: o próximo é a fase 5")
+	check(progress.stat("path_stage") == 3 and str(progress.current_main_quest()) == "week_biscuits", "chegou à fase 3: vêm os biscoitos")
+	state.call("_dev_complete_quest", "week_book")
+	check(str(progress.current_main_quest()) == "week_rope", "a fase 5 volta no capítulo 8: " + str(progress.current_main_quest()))
 	_give("ball", 2, 1)
 	_give("catch", 2, 1)
 	state.call("_changed")
@@ -179,7 +181,6 @@ func _story() -> void:
 	state.call("_changed")
 	check(progress.stat("path_stars") == 8 and str(progress.current_main_quest()) == "week_gate", "8 estrelas: falta abrir")
 	check(not state.call("open_yard_gate", 0).has("error") and str(progress.current_main_quest()) == "week_show", "abriu o portão: vem o show")
-	# Save de antes do portão, já depois do show: não volta de passo.
 	state.call("_dev_complete_quest", "week_show")
 	var old: Dictionary = state.call("to_dict")
 	old.progression.claimed_quests.erase("week_gate")
@@ -194,7 +195,7 @@ func _story() -> void:
 				check(int(goal.target) <= {"path_stage": 20, "path_stars": 60, "path_gate": 4}[str(goal.key)], "pedido cabe no trecho pintado: " + str(goal.label))
 	for phase: Dictionary in db.growth.phases:
 		for req: Dictionary in phase.get("requirements", []):
-			if str(req.get("counter", "")) == "path_stars":
+			if str(req.get("counter", "")) == "play_stars":
 				check(int(req.qty) <= 60 and bool(req.total), "o crescer pede estrelas que já dá para ganhar")
 
 

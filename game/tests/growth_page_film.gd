@@ -1,6 +1,6 @@
 extends SceneTree
 ## Filme da tela do crescer para o Vitor ver no celular. NÃO é teste da suíte.
-##   godot --path game --resolution 780x1688 --fixed-fps 60 -s res://tests/growth_page_film.gd -- --out=crescer_a --cena=abrir|pronto
+##   godot --path game --resolution 780x1688 --fixed-fps 60 -s res://tests/growth_page_film.gd -- --out=crescer_a --cena=abrir|pronto|pular
 ## Quadros em build/screenshots/<out>/f%05d.jpg; juntar com ffmpeg (H.264, yuv420p, faststart).
 
 var state: Node
@@ -101,6 +101,33 @@ func _run() -> void:
 		await _hold(5.0)
 		await _tap(_at("key_fish"))
 		await _hold(1.3)
+	elif scene == "pular":
+		# Um dia já foi dado com comida; as estrelas pagam os outros dois, um de cada vez.
+		state.call("finish_food_lesson")
+		state.call("_dev_path", "path_stars", 9)
+		state.call("_sync_path_stats")
+		state.get("progress").stats["well_fed_day"] = 1
+		_done(["key", "dishes", "star_dish", "key_egg", "key_fruit", "tricks"])
+		ui.call("open")
+		await _hold(2.0)
+		# Ainda não dá: diz quantas faltam e leva a jogar.
+		await _tap(_at("days"))
+		await _hold(1.8)
+		state.call("_dev_path", "path_stars", 32)
+		state.call("_sync_path_stats")
+		state.call("_changed")
+		await _hold(1.6)
+		for turn in 2:
+			if turn > 0:
+				await _tap(_at("days"))
+				await _hold(1.5)
+			var button := _page().find_child("SkipDay", true, false) as Control
+			if button == null:
+				print("FAIL: sem o botão: ", state.call("star_paw_error"))
+				break
+			await _tap(button.get_global_rect().get_center())
+			await _hold(2.9)
+		await _hold(1.0)
 	else:
 		_done(["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "stars", "tricks", "sit_good"])
 		for id: String in ["star_dish", "key_fruit", "key_fish", "stars", "sit_good"]: script.get("fresh").append(id)

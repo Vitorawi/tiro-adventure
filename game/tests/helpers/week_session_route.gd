@@ -591,6 +591,26 @@ func crop(id: String, qty: int) -> void:
 	verify.call(false, "Estoque de " + id)
 
 
+## Caixas do Feirante: cozinha de verdade três pratos por caixa (um de cada tipo), até o total de caixas que um
+## jogador médio leva para chegar ao nível pedido, e recebe 5 moedas por estrela (média de 5,5 estrelas).
+const BOXES := {1: 1, 2: 2, 3: 3, 4: 5}
+
+func box(level: int) -> void:
+	while int(state.progress.stats.get("box_closed", 0)) < int(BOXES[level]):
+		in_service = true  # o serviço de refeições não come o que é da caixa
+		var items: Array[String] = [dish("papinha", {"potato": 1, "carrot": 1}), recipe("vegetable_soup"), dish("petisco", {"potato": 2})]
+		for item in items:
+			action("carroça")
+			ok("" if state.inventory.remove(item, 1) else "sem " + item, "Prato da caixa")
+		for step in 6:
+			action("carroça")  # pensar em como encaixar
+		state.coins += 27
+		in_service = false
+		serve_live()
+		cart_done += 1
+		super.box(level if int(state.progress.stats.get("box_closed", 0)) + 1 >= int(BOXES[level]) else 1)
+
+
 # ---------------------------------------------------------------- capítulos
 
 func chapter_two() -> void:
@@ -632,7 +652,6 @@ func chapter_three() -> void:
 		wait_for_work(3600.0)
 	first_wish()
 	first_cart()
-	cart_done += 1
 
 
 func chapter_four() -> void:
@@ -647,6 +666,8 @@ func chapter_four() -> void:
 
 
 func chapter_five() -> void:
+	path(3)
+	claim("week_fetch")
 	recipe("week_oat_biscuit")
 	claim("week_biscuits")
 	lesson("sit")
@@ -660,6 +681,9 @@ func chapter_six() -> void:
 	catch_fish()
 	catch_fish()
 	claim("week_fish")
+	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
+	claim("week_fish_well")
+	claim("week_reeds")
 	state.inventory.add("fish_tilapia", 1)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
 	serve(recipe("fish_mash"))
 	claim("week_fish_dish")
@@ -674,20 +698,26 @@ func chapter_seven() -> void:
 	claim("week_orchard")
 	serve(recipe("banana_mash"))
 	claim("week_fruit_dish")
+	box(2)
+	claim("week_box_2")
 
 
 func chapter_eight() -> void:
-	serve(dish("papinha", {"pumpkin": 1, "potato": 1}))
-	make_space({"oat": 2})
-	claim("week_invent")
 	action("livro")
 	state.note_screen_opened("recipes")
 	claim("week_book")
+	path(5)
+	claim("week_rope")
+	lesson("paw")
+	lesson("sit")
+	claim("week_paw")
 
 
 func chapter_nine() -> void:
-	cart(true)  # o especial escolhido é o mais fácil do dia (os pedidos de ovos esperam 30 minutos)
-	claim("week_cart_special")
+	box(3)
+	claim("week_box_3")
+	state.call("_dev_lake", "lake_place:toca", 1)
+	claim("week_den")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")
@@ -696,13 +726,6 @@ func chapter_nine() -> void:
 
 
 func chapter_ten() -> void:
-	path(3)
-	claim("week_fetch")
-	path(5)
-	claim("week_rope")
-	lesson("paw")
-	lesson("sit")
-	claim("week_paw")
 	lesson("lie_down")
 	lesson("sit")
 	claim("week_down")
@@ -718,8 +741,7 @@ func chapter_ten() -> void:
 
 
 func chapter_eleven() -> void:
-	funds(50)
-	buy("week_teether")
+	box(4)
 	action("crescimento")
 	ok(state.deliver_growth("chew_ring"), "Entrega do mordedor")
 	claim("teeth_3_ring")

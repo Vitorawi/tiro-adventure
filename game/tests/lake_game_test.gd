@@ -237,6 +237,8 @@ func _run() -> void:
 	saver.free()
 	root.size = Vector2i(360, 780)
 	state = root.get_node("GameState")
+	# Aqui é a pescaria em si; o mapa das estrelas, que abre antes dela, é do `lake_map_test`.
+	(load("res://scripts/state/lake_stars.gd") as GDScript).call("data")["active"] = false
 	(load("res://scripts/ui/motion.gd") as GDScript).set("reduced", true)
 	state.call("reset")
 	state.get("progress").seen["intro"] = true

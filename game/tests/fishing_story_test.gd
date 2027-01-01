@@ -83,11 +83,11 @@ func _run() -> void:
 	var big: Dictionary = db.quests.bloblo_big_tilapia
 	check(big.requirements.quests.has("week_fish_dish"), "bloblo_big_tilapia depende da papinha")
 	var key := str(big.goals[0].key)
-	check(key == "fish_size:large:fish_tilapia", "chave do objetivo: " + key)
+	check(key == "fish_size:giant:fish_tilapia", "chave do objetivo: " + key)
 	_fresh()
 	var base: int = state.progress.stat(key)
 	state.give_rod("bamboo_rod")
-	state._count("fish_size:large:fish_tilapia")
+	state._count("fish_size:giant:fish_tilapia")
 	check(state.progress.stat(key) == base + 1, "Grande conta")
 
 	# 7. Minhoca na colheita: 100 colheitas ≈ 15 (±6) com a vara; nenhuma sem.

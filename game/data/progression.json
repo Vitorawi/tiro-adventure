@@ -32,6 +32,10 @@
       "leash_training": "caminhada até a Praça",
       "path_stage": "fase do quintal",
       "path_stars": "estrelas do quintal",
+      "play_stars": "estrelas",
+      "lake_stars": "estrelas da lagoa",
+      "lake_well": "peixes bem pescados",
+      "lake_rare": "peixes raros",
       "path_gate": "portão do quintal",
       "sold:village": "produtos vendidos ao Feirante",
       "sold:farm": "produtos vendidos no Sítio",
@@ -2247,285 +2251,6 @@
     "3": 1.5
   },
   "cart_catalog": {
-    "cart_papinha": {
-      "name": "Papinha para a vizinhança",
-      "dishes": [
-        {
-          "type": "papinha",
-          "count": 1
-        }
-      ],
-      "coins": 25,
-      "special": false,
-      "requirements": {
-        "story_day": 3
-      },
-      "trick": "sit",
-      "tip": 5
-    },
-    "cart_papinha_pumpkin": {
-      "name": "Papinha de abóbora",
-      "dishes": [
-        {
-          "type": "papinha",
-          "with": "abobora",
-          "count": 1
-        }
-      ],
-      "coins": 50,
-      "special": false,
-      "requirements": {
-        "story_day": 8
-      }
-    },
-    "cart_soup": {
-      "name": "Sopinha quentinha",
-      "dishes": [
-        {
-          "type": "sopinha",
-          "count": 1
-        }
-      ],
-      "coins": 40,
-      "special": false,
-      "requirements": {
-        "story_day": 3
-      }
-    },
-    "cart_soup_egg": {
-      "name": "Sopinha com ovo",
-      "dishes": [
-        {
-          "type": "sopinha",
-          "with": "ovo",
-          "count": 1
-        }
-      ],
-      "coins": 60,
-      "special": false,
-      "requirements": {
-        "story_day": 8
-      }
-    },
-    "cart_egg_pair": {
-      "name": "Dois pratos com ovo",
-      "dishes": [
-        {
-          "with": "ovo",
-          "count": 2
-        }
-      ],
-      "coins": 65,
-      "special": false,
-      "requirements": {
-        "story_day": 4
-      }
-    },
-    "cart_biscuits": {
-      "name": "Biscoitos para a estrada",
-      "dishes": [
-        {
-          "type": "biscoito",
-          "count": 2
-        }
-      ],
-      "coins": 30,
-      "special": false,
-      "requirements": {
-        "story_day": 5
-      }
-    },
-    "cart_fish_dish": {
-      "name": "Prato da lagoa",
-      "dishes": [
-        {
-          "with": "peixe",
-          "count": 1
-        }
-      ],
-      "coins": 40,
-      "special": false,
-      "requirements": {
-        "story_day": 6
-      }
-    },
-    "cart_porridge": {
-      "name": "Mingau cremoso",
-      "dishes": [
-        {
-          "type": "mingau",
-          "count": 1
-        }
-      ],
-      "coins": 45,
-      "special": false,
-      "requirements": {
-        "story_day": 7
-      }
-    },
-    "cart_fruit_snacks": {
-      "name": "Petiscos de fruta",
-      "dishes": [
-        {
-          "type": "petisco",
-          "with": "fruta",
-          "count": 2
-        }
-      ],
-      "coins": 55,
-      "special": false,
-      "requirements": {
-        "story_day": 8
-      },
-      "trick": "paw",
-      "tip": 5
-    },
-    "cart_special_soups": {
-      "name": "Sopinhas de viagem",
-      "dishes": [
-        {
-          "type": "sopinha",
-          "count": 2
-        }
-      ],
-      "coins": 100,
-      "special": true,
-      "requirements": {
-        "story_day": 3
-      }
-    },
-    "cart_special_biscuits": {
-      "name": "Biscoitos de viagem",
-      "dishes": [
-        {
-          "type": "biscoito",
-          "count": 3
-        }
-      ],
-      "coins": 60,
-      "special": true,
-      "requirements": {
-        "story_day": 5
-      }
-    },
-    "cart_special_fish": {
-      "name": "Banquete da lagoa",
-      "dishes": [
-        {
-          "with": "peixe",
-          "count": 2
-        }
-      ],
-      "coins": 100,
-      "special": true,
-      "requirements": {
-        "story_day": 6
-      }
-    },
-    "cart_special_breakfast": {
-      "name": "Café do Feirante",
-      "dishes": [
-        {
-          "type": "mingau",
-          "count": 1
-        },
-        {
-          "with": "ovo",
-          "count": 1
-        }
-      ],
-      "coins": 110,
-      "special": true,
-      "requirements": {
-        "story_day": 7
-      }
-    },
-    "cart_big_fish_soup": {
-      "name": "Sopinha de peixe grande",
-      "dishes": [
-        {
-          "type": "sopinha",
-          "with": "peixe_grande",
-          "count": 1
-        }
-      ],
-      "coins": 70,
-      "special": false,
-      "requirements": {
-        "story_day": 15,
-        "rod": "reel_rod"
-      }
-    },
-    "cart_fish_cakes": {
-      "name": "Bolinhos para a estrada",
-      "dishes": [
-        {
-          "type": "biscoito",
-          "with": "peixe_grande",
-          "count": 2
-        }
-      ],
-      "coins": 110,
-      "special": false,
-      "requirements": {
-        "story_day": 15,
-        "rod": "reel_rod"
-      }
-    },
-    "cart_special_stew": {
-      "name": "Ensopado da lagoa",
-      "dishes": [
-        {
-          "type": "sopinha",
-          "with": "peixe_grande",
-          "count": 2
-        }
-      ],
-      "coins": 165,
-      "special": true,
-      "requirements": {
-        "story_day": 15,
-        "quests": [
-          "lais_fish_stew"
-        ]
-      }
-    },
-    "cart_milk_porridge": {
-      "name": "Mingau cremoso de leite",
-      "dishes": [
-        {
-          "type": "mingau",
-          "with": "leite",
-          "count": 1
-        }
-      ],
-      "coins": 80,
-      "special": false,
-      "requirements": {
-        "story_day": 16,
-        "quests": [
-          "farm_milk"
-        ]
-      }
-    },
-    "cart_milk_treats": {
-      "name": "Petiscos cremosos",
-      "dishes": [
-        {
-          "type": "petisco",
-          "with": "leite",
-          "count": 2
-        }
-      ],
-      "coins": 90,
-      "special": false,
-      "requirements": {
-        "story_day": 16,
-        "quests": [
-          "farm_milk"
-        ]
-      }
-    },
     "cart_wood_sticks": {
       "name": "Feixe de gravetos",
       "kind": "wood",
@@ -3090,21 +2815,21 @@
     {
       "name": "O Feirante chegou",
       "opens": {"text": "O galinheiro abriu!", "icon": "res://assets/sprites/ui/missions/open_galinheiro.png"},
-      "description": "Atenda o primeiro desejo do Tiro, conheça o Feirante e leve a primeira encomenda.",
+      "description": "Conheça o Feirante, invente um prato e mande a primeira caixa.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "As galinhas",
-      "opens": {"text": "Biscoito novo!", "icon": "res://assets/sprites/ui/missions/biscuit.png"},
+      "opens": {"text": "O quintal abriu!", "icon": "res://assets/sprites/ui/missions/open_quintal.png"},
       "description": "Monte o galinheiro, pegue ovos e faça um prato com ovo.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "Senta!",
+      "name": "O quintal",
       "opens": {"text": "A lagoa abriu!", "icon": "res://assets/sprites/ui/missions/open_lagoa.png"},
-      "description": "Prepare biscoitos e ensine o Senta.",
+      "description": "Brinque no quintal, prepare biscoitos e ensine o Senta.",
       "target": "",
       "rewards": {}
     },
@@ -3117,29 +2842,29 @@
     },
     {
       "name": "O pomar",
-      "opens": {"text": "Dá para inventar!", "icon": "res://assets/sprites/ui/missions/open_inventar.png"},
-      "description": "Colha frutas e faça um prato com fruta.",
+      "opens": {"text": "Livro de receitas!", "icon": "res://assets/sprites/ui/missions/book.png"},
+      "description": "Colha frutas, faça um mingau e suba o nível da caixa.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "Cozinheiro inventor",
-      "opens": {"text": "Pedidos especiais!", "icon": "res://assets/sprites/ui/missions/open_carroca.png"},
-      "description": "Invente pratos e abra o Livro de receitas.",
+      "name": "Sempre aprendendo",
+      "opens": {"text": "Xampu de filhote!", "icon": "res://assets/sprites/ui/missions/shampoo.png"},
+      "description": "Veja o Livro de receitas, chegue ao trampolim e ensine o Dá a pata.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "A carroça",
-      "opens": {"text": "O quintal abriu!", "icon": "res://assets/sprites/ui/missions/open_quintal.png"},
-      "description": "Entregue uma encomenda especial na carroça e dê um banho com xampu.",
+      "name": "Mais caixas",
+      "opens": {"text": "O show vem aí!", "icon": "res://assets/sprites/ui/missions/open_palco.png"},
+      "description": "Suba o nível da caixa, abra a Toca da lagoa e dê um banho com xampu.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "O quintal",
+      "name": "O show",
       "opens": {"text": "Dentinhos chegando!", "icon": "res://assets/sprites/ui/missions/open_mordedor.png"},
-      "description": "Brinque no quintal, aprenda mais truques e faça um show.",
+      "description": "Ensine o Deita, abra o portão do quintal e faça um show.",
       "target": "",
       "rewards": {}
     },
@@ -3456,25 +3181,6 @@
       },
       "ready": "Caminha montada!"
     },
-    "week_teether": {
-      "shop": "farm_stall",
-      "name": "Kit do mordedor",
-      "items": {
-        "chew_ring": 1
-      },
-      "unique": true,
-      "price": 50,
-      "icon": "item_chew_ring",
-      "max": 1,
-      "requirements": {
-        "story_day": 11
-      },
-      "description": "Um mordedor para dar ao Tiro pelo painel Para crescer.",
-      "destination": {
-        "growth": true
-      },
-      "ready": "Mordedor pronto!"
-    },
     "week_oat": {
       "shop": "farm_stall",
       "name": "Aveia",
@@ -3549,6 +3255,19 @@
         ]
       },
       "daily": 2
+    },
+    "lure_farm": {
+      "shop": "farm_stall",
+      "name": "Isca artificial",
+      "items": {
+        "bait_lure": 1
+      },
+      "price": 25,
+      "icon": "item_bait_lure",
+      "requirements": {
+        "rod": "angler_rod"
+      },
+      "max": 3
     },
     "worm_pack": {
       "shop": "farm_stall",
@@ -3741,7 +3460,7 @@
       "icon": "trick_paw",
       "animation": "give_paw",
       "requirements": {
-        "story_day": 10
+        "story_day": 8
       },
       "lesson": {
         "hint": "Desça o dedo e vire para o lado.",

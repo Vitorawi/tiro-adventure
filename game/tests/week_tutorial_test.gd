@@ -35,7 +35,7 @@ func run() -> void:
 		var folder := "e15_tutoriais" if "--e15-shots" in OS.get_cmdline_user_args() else "e14_tutoriais"
 		output = ProjectSettings.globalize_path("res://../build/screenshots/%s/%dx%d" % [folder, root.size.x, root.size.y])
 		DirAccess.make_dir_recursive_absolute(output)
-	check(db.week_tutorials.size() == 63, "63 lições: as 36 da primeira semana + 27 da Praça e mata")
+	check(db.week_tutorials.size() == 70, "70 lições: as 36 da primeira semana + 7 da caixa do Feirante + 27 da Praça e mata")
 	for gone: String in ["arrival", "home_tour", "home_claim"]:
 		check(not db.week_tutorials.any(func(row: Dictionary) -> bool: return row.id == gone), "a lição %s saiu" % gone)
 	# A chegada tem teste próprio (arrival_test): aqui ela já aconteceu.
@@ -240,6 +240,8 @@ func run() -> void:
 	route.claim("week_eggs")
 	route.serve(route.recipe("egg_mash"))
 	route.claim("week_egg_dish")
+	route.path(3)
+	route.claim("week_fetch")
 	route.recipe("week_oat_biscuit")
 	route.claim("week_biscuits")
 	await dismiss()

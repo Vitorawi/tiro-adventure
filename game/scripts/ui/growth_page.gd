@@ -9,6 +9,8 @@ extends Control
 const CHECK := preload("res://assets/sprites/ui/home/step_done.png")
 const DIR := "res://assets/sprites/ui/growth/"
 const MEADOW := preload("res://assets/sprites/ui/growth/meadow.webp")
+const STAR := preload("res://assets/sprites/ui/missions/star.png")
+const PAW := preload("res://assets/sprites/ui/day/paw_gold.png")
 const GIFT := "res://assets/sprites/ui/missions/gift.png"
 const PAPER := Color("fff6e6")
 const TILE := Color("fffdf7")
@@ -62,6 +64,8 @@ var _board_on := true
 var _grow_on := true  # na primeira aula o "Crescer!" só aparece na última fala
 var _entered := false
 var _clock := 0.0
+var _paying := false  # as estrelas estão voando até a patinha: a tela espera elas chegarem
+var _star_mark: Control  # a estrelinha em cima das patinhas quando já dá para pular um dia
 
 
 ## O balão do pedido: papel creme de borda dourada, com o rabinho na coisa tocada.
@@ -192,7 +196,7 @@ func place(area: Vector2, bottom: float) -> void:
 
 
 func refresh() -> void:
-	if size.x <= 0.0 or is_queued_for_deletion():
+	if size.x <= 0.0 or is_queued_for_deletion() or _paying:
 		return
 	_read()
 	if _phase != "" and _phase != str(info.phase):
@@ -200,7 +204,7 @@ func refresh() -> void:
 		_held.clear()
 	var rows: Array = steps.map(func(req: Dictionary) -> Array: return [req.id, req.have, done(req), req.get("types_have", 0)])
 	var gifts := GameState.deliverable_gifts()
-	var next := str([info.phase, rows, info.ready, info.wait, gifts, size, _board_on, _show_next, _grow_on, lesson])
+	var next := str([info.phase, rows, info.ready, info.wait, gifts, size, _board_on, _show_next, _grow_on, lesson, GameState.star_paw_error(), GameState.stars_to_trade()])
 	if next == _signature:
 		return
 	_signature = next
@@ -211,6 +215,7 @@ func refresh() -> void:
 		_build_dogs()
 	_header.visible = lesson == ""
 	_build_places(gifts)
+	_mark_days()
 	_layout_hero()
 	_build_count()
 	_color_next()
@@ -532,6 +537,7 @@ func _open_balloon() -> void:
 		button.name = "GiveGrowth_" + str(step.give) if gift else "GrowthNextAction"
 		button.pressed.connect(step.callback)
 	var tall := y + (57.0 if action else (32.0 if counted else 5.0))
+	if action and _stars_pay(req): tall = _build_star_way(inside, tall + 3.0, wide)
 	_balloon.size = Vector2(wide, tall)
 	inside.size = _balloon.size
 	# Nasce da coisa tocada: por cima dela se couber, senão embaixo da plaquinha.
@@ -545,6 +551,116 @@ func _open_balloon() -> void:
 	_balloon.tail = Vector2(at.x, above if up else under - 12.0) - _balloon.position
 	_balloon.pivot_offset = _balloon.tail
 	_balloon.queue_redraw()
+
+
+# --- Estrelas no lugar de um dia -------------------------------------------------------------------------------
+
+## As patinhas têm dois caminhos: dar comida de dia e de noite, ou pagar com as estrelas do quintal e da lagoa. O segundo
+## só aparece depois que a pessoa já sabe o que são as estrelas.
+func _stars_pay(req: Dictionary) -> bool:
+	return str(req.get("counter", "")) == "well_fed_day" and GameState.food_lesson_done() \
+			and (GameState.progress.stat("play_stars") > 0 or GameState.yard_open("ball"))
+
+
+func _days_id() -> String:
+	for req: Dictionary in steps:
+		if str(req.get("counter", "")) == "well_fed_day": return str(req.id)
+	return ""
+
+
+## Já dá para pular um dia: uma estrela em cima das patinhas, pulsando, chama a pessoa.
+func _mark_days() -> void:
+	_star_mark = null
+	var thing := _places.things.get(_days_id()) as Control
+	if thing == null or GameState.star_paw_error() != "": return
+	_star_mark = art(thing, STAR, Rect2(thing.size.x / 2.0 + 12.0, -7.0, 27.0, 27.0), "StarMark")
+	_star_mark.pivot_offset = _star_mark.size / 2.0
+
+
+## A faixa das estrelas, embaixo do pedido. Devolve a altura nova do balão.
+func _build_star_way(inside: Control, top: float, wide: float) -> float:
+	var price := GameState.star_paw_price()
+	var have := GameState.stars_to_trade()
+	var enough := have >= price
+	var row := HomeUi.patch(inside, Rect2(8.0, top, wide - 16.0, 64.0), Color("ffe9b0") if enough else Color("f6e6c8"), 16)
+	row.name = "StarWay"
+	var star := art(row, STAR, Rect2(9.0, 14.0, 36.0, 36.0), "WayStar")
+	star.pivot_offset = star.size / 2.0
+	var button_wide := 92.0
+	var words := row.size.x - 52.0 - button_wide - 14.0
+	var title_label := HomeUi.text(row, "", Rect2(51.0, 9.0, words, 24.0), 18, Palette.WOOD_INK, Palette.WOOD_INK, 0, "WayTitle")
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	HomeText.fit(title_label, "%d = 1 dia" % price, words, [19, 18, 17, 16] as Array[int], 1)
+	var note := HomeUi.text(row, "", Rect2(51.0, 33.0, words, 20.0), 15, Color(Palette.WOOD_INK, 0.88), Palette.WOOD_INK, 0, "WayNote")
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	HomeText.fit(note, "Você tem %d" % have if enough else ("Falta 1" if price - have == 1 else "Faltam %d" % (price - have)), words, [15, 14] as Array[int], 1)
+	var go := go_button(row, Rect2(row.size.x - button_wide - 9.0, 10.0, button_wide, 44.0), "Pular" if enough else "Jogar", enough, 20)
+	go.name = "SkipDay" if enough else "EarnStars"
+	if enough:
+		go.pressed.connect(_skip_day)
+	else:
+		go.pressed.connect(func() -> void: TaskHelp._go(Places.goal_target({"type": "stat", "key": "play_stars"})))
+	return top + 72.0
+
+
+## Paga na hora; depois as estrelas voam até as patinhas, a conta sobe e a cor do próximo Tiro sobe junto.
+func _skip_day() -> void:
+	if _paying: return
+	var id := _days_id()
+	var star := _balloon.find_child("WayStar", true, false) as Control
+	var from := star.global_position - global_position + star.size / 2.0
+	_paying = true
+	var error := GameState.buy_star_paw()
+	if error != "":
+		_paying = false
+		refresh()
+		Events.toast_requested.emit(error)
+		return
+	Haptics.success()
+	if Motion.reduced:
+		_skipped(id)
+		return
+	_balloon.visible = false
+	var to := _places.position + _places.middle(id)
+	var flock: Array[Control] = []
+	for i in 7:
+		var one := art(self, STAR, Rect2(from - Vector2(13, 13), Vector2(26, 26)), "FlyingStar")
+		one.pivot_offset = one.size / 2.0
+		flock.append(one)
+	_anim.run(&"skip", 860, func(p: float) -> void:
+		for i in flock.size():
+			if not is_instance_valid(flock[i]): continue
+			var t := clampf(p * 1.55 - i * 0.09, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			var side := sin(t * PI) * (26.0 if i % 2 == 0 else -26.0) * (1.0 + i * 0.16)
+			flock[i].position = from.lerp(to, ease_t) + Vector2(side, -sin(t * PI) * 54.0) - flock[i].size / 2.0
+			flock[i].rotation = t * 5.0
+			flock[i].modulate.a = 1.0 if t < 0.98 else 0.0, HomeAnim.LINEAR, 0.0, func() -> void:
+			for one in flock:
+				if is_instance_valid(one): one.queue_free()
+			_skipped(id))
+
+
+func _skipped(id: String) -> void:
+	_paying = false
+	selected = ""
+	refresh()
+	Haptics.success()
+	_places.celebrate(id)
+	if Motion.reduced or not _places.things.has(id): return
+	# A patinha ganha sobe do lugar, para ficar claro o que as estrelas compraram.
+	var at := _places.position + _places.middle(id)
+	var paw := art(self, PAW, Rect2(at - Vector2(29, 29), Vector2(58, 58)), "WonPaw")
+	paw.pivot_offset = paw.size / 2.0
+	var tag := HomeUi.patch(paw, Rect2(-19.0, -31.0, 96.0, 30.0), Palette.GO, 15)
+	tag.name = "WonTag"
+	HomeUi.text(tag, "+1 dia", Rect2(0.0, 1.0, 96.0, 28.0), 19, Color.WHITE, Palette.WOOD_INK, 0, "WonText")
+	_anim.run(&"won", 1500, func(p: float) -> void:
+		if not is_instance_valid(paw): return
+		paw.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.16, 0.28, 1.0], [0.2, 1.25, 1.0, 1.0], p))
+		paw.position.y = at.y - 29.0 - 46.0 * minf(1.0, p * 2.2)
+		paw.modulate.a = clampf((1.0 - p) * 5.0, 0.0, 1.0), HomeAnim.LINEAR, 0.0, func() -> void:
+		if is_instance_valid(paw): paw.queue_free())
 
 
 func _chosen() -> Dictionary:
@@ -658,6 +774,9 @@ func stamp(id: String) -> void:
 func _process(delta: float) -> void:
 	if Motion.reduced or not is_visible_in_tree(): return
 	_clock += delta
+	if is_instance_valid(_star_mark):
+		_star_mark.scale = Vector2.ONE * (1.0 + 0.12 * sin(_clock * 4.2))
+		_star_mark.rotation = 0.14 * sin(_clock * 2.1)
 	for i in _butterflies.size():
 		var t := _clock * (0.5 + i * 0.13) + i * 2.4
 		var center := Vector2(size.x * (0.30 + i * 0.36), minf(_hero.size.y * 0.24, 70.0) + i * 9.0)

@@ -1,6 +1,7 @@
 extends SceneTree
 
-const LakePlay := preload("res://tests/helpers/lake_play.gd")## F04b do plano "Novo fluxo": a missão secreta da vovó (Ensopado Dourado).
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
+## F04b do plano "Novo fluxo": a missão secreta da vovó (Ensopado Dourado).
 ## Só com `only_paws_left()`; minhoca gorda só com a missão aberta (garantia no 4º montinho); peixe dourado 1/dia e só
 ## Perfeito; ensopado só pelo Cozinhar junto com 3 estrelas; patinha extra só ao vivo na janela (1/dia, teto 2).
 
@@ -65,6 +66,9 @@ func run() -> void:
 	state.set_script(load("res://tests/helpers/week_story_clock.gd"))
 	var cfg: Dictionary = db.meals.get("secret", {})
 	check(not cfg.is_empty(), "config.json → meals.secret existe")
+
+	_switched_off(cfg)
+	cfg["active"] = true  # o resto do teste confere a missão como ela é quando está ligada
 
 	# 1. A missão só aparece quando faltam apenas as patinhas.
 	_fresh(false)
@@ -195,3 +199,27 @@ func run() -> void:
 
 	print("SECRET STEW TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+## Desligado (Vitor, 01/01/2027): nada do pedido dourado aparece, e quem já tinha alguma coisa continua com ela.
+func _switched_off(cfg: Dictionary) -> void:
+	check(not bool(cfg.get("active", true)), "o pedido dourado está desligado no jogo")
+	_fresh(true)
+	check(state.only_paws_left() and not state.secret_open() and state.progress.current_line_quest("secret") == "", "desligado: a missão não aparece")
+	var model: GDScript = load("res://scripts/ui/notebook/notebook_model.gd")
+	var almanac: GDScript = load("res://scripts/ui/fish_almanac.gd")
+	var tray: GDScript = load("res://scripts/ui/station_tray.gd")
+	check(not _in_notebook(model, "golden_worm") and not _in_notebook(model, "fish_golden"), "fora do Caderno")
+	check(not JSON.stringify(almanac.call("entries")).contains("fish_golden"), "fora do almanaque")
+	check("golden_stew" not in tray.call("recipe_ids", "stove", ""), "fora da cozinha")
+	check(not JSON.stringify(state.album_pages()).contains("s_golden_fish"), "fora do Álbum")
+	check(state.album_pages().size() == (db.album.pages as Array).size(), "as páginas continuam as mesmas")
+	state.inventory.add("golden_worm", 1)
+	check(_in_notebook(model, "golden_worm") and JSON.stringify(almanac.call("entries")).contains("fish_golden"), "quem tem a minhoca vê tudo")
+	check(_cast_error() == "", "e ainda pesca com ela")
+
+
+func _in_notebook(model: GDScript, id: String) -> bool:
+	for place: Dictionary in model.call("places"):
+		if id in place.items: return true
+	return false

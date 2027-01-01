@@ -60,6 +60,8 @@ static func describe(kind: String, id: String, amount: int = 1, trail: Array[Str
 			var missing := maxi(0, amount - GameState.inventory.count(id))
 			if missing == 0:
 				return _base(Database.item_name(id), "Você já tem.", {"screen": "tasks"}, "Missões")
+			if id == "chew_ring":
+				return _base(Database.item_name(id), "O Feirante dá de presente quando a caixa chega ao nível 4.", {"world": "farm", "place": "week_cart"}, "Ir")
 			var source := best_source(id)
 			if source.is_empty():
 				# Peça sem receita nem rota (ex.: o parafuso): vem do prêmio do passo de missão que está aberto.
@@ -549,7 +551,7 @@ static func _gift_source(item: String, amount: int, trail: Array[String]) -> Dic
 				result.target = {"growth": true}
 				result.action = "Ver crescimento"
 				result.detail = "Primeiro, ajude o Tiro a chegar a Dentinhos."
-		if item == str(Database.meals.get("secret", {}).get("bait", "")) and item != "":
+		if item == str(Database.meals.get("secret", {}).get("bait", "")) and item != "" and GameState.secret_active():
 			result = _base(Database.item_name(item), "Toque no montinho que o Tiro farejou no Sítio.", {"world": "farm", "place": "find"}, "Ir ao Sítio")
 			result["source_text"] = "Com o pedido secreto da vovó aberto, o Tiro pode achar uma minhoca gorda ao cavar. Ela só serve para o peixe dourado."
 	if result.is_empty():
@@ -772,15 +774,16 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 						"bathe": ["Dê banho: toque em Cuidar, escolha Banho e esfregue o Tiro.", "sponge"],
 						"play": ["Brinque: toque em Cuidar, escolha Brincar e jogue a bolinha para cima.", "ball"]}
 					result = _base(str(row.label), str(care[counter][0]), {"screen": "pet", "care": str(care[counter][1])}, "Ir")
-				elif counter in ["path_stars", "play_run"]:
+				elif counter in ["path_stars", "play_stars", "play_run"]:
 					var guide := {
 						"path_stars": "No quintal, ganhe até 3 estrelas em cada fase. Dá para jogar de novo e melhorar.",
+						"play_stars": "Vale no quintal e na lagoa: cada fase e cada peixe dão até 3. Dá para tentar de novo e melhorar.",
 						"play_run": "Deslize para trocar de faixa.",
 					}
 					if counter == "play_run" and not GameState.yard_open("run"):
 						result = _base(str(row.label), "A Corrida abre com o primeiro leite da vaca. Nela, deslize para trocar de faixa.", {"world": "farm", "place": "cow_barn"}, "Ir")
 					else:
-						result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "play:run" if counter == "play_run" else "week_yard"}, "Ir")
+						result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "play:run" if counter == "play_run" else "week_yard" if GameState.yard_open("ball") else "fishing"}, "Ir")
 				elif counter.begins_with("together:"):
 					var dish := counter.trim_prefix("together:")
 					result = _base(str(row.label), "Faça %s no fogão com o Cozinhar junto." % Database.item_name(dish).to_lower(),

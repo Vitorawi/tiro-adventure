@@ -402,7 +402,7 @@ func day_one(late_arrival: bool = true) -> void:
 	funds(40)
 	ok(state.buy_upgrade("fridge"), "Comprar a geladeira")
 	claim("week_fridge")
-	verify.call(state.cook_invented_error({"pumpkin": 1, "potato": 1}, "papinha") == "Continue a História", "Inventar espera o capítulo 8")
+	verify.call(state.cook_invented_error({"pumpkin": 1, "potato": 1}, "papinha") == "Continue a História", "Inventar espera o capítulo 3")
 	if not late_arrival:
 		at(1, 19)
 	var soup := recipe("vegetable_soup")
@@ -435,18 +435,26 @@ func first_wish() -> void:
 	claim("lais_first_wish")
 
 
-## Capítulo 3, depois do desejo: o Feirante se apresenta, pede uma sopinha e recebe a primeira encomenda.
+## Capítulo 3, depois do desejo: o Feirante se apresenta, o Tiro prova um prato inventado e a primeira caixa vai.
 func first_cart() -> void:
 	action("conversa")
 	state.talk_to("merchant")
 	claim("cart_meet")
-	var asked: Dictionary = db.quests.week_cart_order.goals[0]
-	recipe("vegetable_soup")
-	verify.call(state.goal_value(asked) >= 1, "A sopinha pronta cumpre o primeiro objetivo da encomenda")
-	action("carroça")
-	ok(state.fulfill_order("cart_soup"), "Primeira encomenda do Feirante")
-	verify.call(state.progress.stat("cart_delivery") == 1 and state.goal_value(asked) >= 1, "Entregue, o prato pedido segue feito")
+	serve(dish("papinha", {"pumpkin": 1, "potato": 1}))
+	claim("week_invent")
+	box(1)
 	claim("week_cart_order")
+
+
+## A caixa do Feirante tem teste próprio: aqui ela só conta (fechadas, nível e, no 4, o mordedor de presente).
+func box(level: int) -> void:
+	action("carroça")
+	state.call("_count", "box_closed")
+	if int(state.progress.stats.get("box_level", 1)) < level:
+		state.progress.stats["box_level"] = level
+	if level >= 4 and state.inventory.count("chew_ring") == 0:
+		state.inventory.add("chew_ring", 1)
+	state.call("_changed")
 
 
 func day_two() -> void:
@@ -470,7 +478,9 @@ func day_two() -> void:
 	serve(recipe("egg_mash"))
 	verify.call(key_done("egg"), "Ovo simultâneo na História e em Para crescer")
 	claim("week_egg_dish")
-	# Capítulo 5: biscoitos e Senta.
+	# Capítulo 5: quintal, biscoitos e Senta.
+	path(3)
+	claim("week_fetch")
 	recipe("week_oat_biscuit")
 	claim("week_biscuits")
 	lesson("sit")
@@ -492,6 +502,9 @@ func lake(day: int) -> void:
 	catch_fish()
 	verify.call(state.progress.stat("fish") == 2, "Duas pescarias reais")
 	claim("week_fish")
+	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
+	claim("week_fish_well")
+	claim("week_reeds")
 	# A papinha de peixe do fogão pede tilápia; a pescaria do teste sorteia qualquer peixe.
 	state.inventory.add("fish_tilapia", 1)
 	serve(recipe("fish_mash"))
@@ -506,7 +519,7 @@ func key_done(group: String) -> bool:
 		func(row: Dictionary) -> bool: return row.id == "key_" + group and row.done)
 
 
-## Capítulos 7 e 8: pomar e mingau; depois Inventar e Livro de receitas.
+## Capítulos 7 e 8: pomar, segunda caixa, Livro, quintal e Dá a pata.
 func day_four() -> void:
 	at(4, 11)
 	make_space({"apple": 2, "banana": 2})
@@ -518,26 +531,30 @@ func day_four() -> void:
 	serve(recipe("banana_mash"))
 	verify.call(key_done("fruit"), "Fruta simultânea na História e em Para crescer")
 	claim("week_fruit_dish")
-	verify.call(state.progress.chapter_index() == 8 and state.invent_open(), "Inventar abre no capítulo 8")
+	box(2)
+	claim("week_box_2")
+	verify.call(state.progress.chapter_index() == 8 and state.recipe_book_open(), "O Livro abre no capítulo 8")
 	at(4, 19)
-	serve(dish("papinha", {"pumpkin": 1, "potato": 1}))
-	make_space({"oat": 2})
-	claim("week_invent")
 	action("livro")
 	state.note_screen_opened("recipes")
 	claim("week_book")
+	path(5)
+	claim("week_rope")
+	lesson("paw")
+	lesson("sit")
+	claim("week_paw")
 
 
-## Capítulo 9: carroça e banho com xampu.
+## Capítulo 9: terceira caixa, a Toca e banho com xampu.
 func day_five() -> void:
 	at(5, 11)
 	eggs(4)
 	serve(recipe("egg_mash"))
 	verify.call(key_done("egg"), "O ovo fica registrado em Filhotinho antes do quintal")
-	# A encomenda especial do Feirante: pedido grande de pratos.
-	cart(true)
-	verify.call(state.progress.stat("cart_special") >= 1, "Uma encomenda especial da carroça")
-	claim("week_cart_special")
+	box(3)
+	claim("week_box_3")
+	state.call("_dev_lake", "lake_place:toca", 1)
+	claim("week_den")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")
@@ -546,17 +563,9 @@ func day_five() -> void:
 	meal(5, 19, dish("sopinha", {"carrot": 2, "potato": 1}))
 
 
-## Capítulo 10: quintal, mais truques e o show.
+## Capítulo 10: Deita, portão do quintal e o show.
 func day_six() -> void:
 	at(6, 11)
-	verify.call(state.yard_open("ball"), "O quintal abre no capítulo 10")
-	path(3)
-	claim("week_fetch")
-	path(5)
-	claim("week_rope")
-	lesson("paw")
-	lesson("sit")
-	claim("week_paw")
 	lesson("lie_down")
 	lesson("sit")
 	claim("week_down")
@@ -576,8 +585,7 @@ func day_six() -> void:
 ## Capítulo 11: mordedor, almoço de despedida e Dentinhos.
 func day_seven() -> void:
 	at(7, 11)
-	funds(50)
-	buy("week_teether")
+	box(4)
 	action("crescimento")
 	ok(state.deliver_growth("chew_ring"), "Entrega do mordedor")
 	claim("teeth_3_ring")

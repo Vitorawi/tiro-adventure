@@ -193,7 +193,7 @@ static func step_art(req: Dictionary) -> Texture2D:
 			var counter := str(req.get("counter", ""))
 			if counter.begins_with("together:"): return QuestArt.item(counter.trim_prefix("together:"))
 			file = str({"well_fed_day": "day/paw_gold", "feed": "home/bowl_full", "bathe": "missions/bath", "play": "missions/ball",
-				"path_stars": "missions/star", "play_run": "missions/frisbee", "trick_learned": "missions/trophy", "walk": "missions/leash",
+				"path_stars": "missions/star", "play_stars": "missions/star", "play_run": "missions/frisbee", "trick_learned": "missions/trophy", "walk": "missions/leash",
 				"leash_walk": "missions/leash", "routes": "missions/sign"}.get(counter, ""))
 		_: # os do pelo de seda não têm tipo
 			file = str({"coat": "missions/bath", "brush_days": "growth/thing_brush", "shampoo": "missions/shampoo"}.get(str(req.get("id", "")), ""))
@@ -233,7 +233,7 @@ static func week_icon(req: Dictionary) -> Texture2D:
 			match str(req.get("counter", "")):
 				"leash_walk": return UiKit.ui_icon("action_walk")
 				"routes": return UiKit.ui_icon("tab_map")
-				"play", "play_run", "path_stars": return UiKit.ui_icon("action_play")
+				"play", "play_run", "path_stars", "play_stars": return UiKit.ui_icon("action_play")
 				"feed": return UiKit.ui_icon("need_hunger")
 				"bathe": return UiKit.ui_icon("action_sponge")
 				"trick_learned": return UiKit.ui_icon("trick_paw")
@@ -282,7 +282,7 @@ static func _week_view(view: Dictionary, req: Dictionary) -> void:
 					view.short = "Comer"
 					view.unit = "refeições"
 				"bathe": view.short = "Banho"
-				"path_stars":
+				"path_stars", "play_stars":
 					view.short = "Estrelas"
 					view.unit = "estrelas"
 				"play_run": view.short = "Corrida"
@@ -328,7 +328,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 					view.hint = "Cada caminho novo conta"
 				"well_fed_day":
 					view.action = "Ver"
-					view.hint = "De dia e de noite"
+					view.hint = "De dia e de noite" if GameState.star_paw_error() != "" else "Dá para trocar %d estrelas" % GameState.star_paw_price()
 				"play":
 					view.action = "Brincar"
 					view.hint = "Cuidar → Brincar"
@@ -342,9 +342,9 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 				"bathe":
 					view.action = "Dar banho"
 					view.hint = "Cuidar → Banho"
-				"path_stars":
+				"path_stars", "play_stars":
 					view.action = "Jogar"
-					view.hint = "Nas fases do quintal"
+					view.hint = "No quintal ou na lagoa"
 				"play_run":
 					view.action = "Brincar"
 					view.hint = "Corrida no quintal" if GameState.yard_open("run") else "Abre com o primeiro leite"
@@ -356,7 +356,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 ## Onde nasce a lembrança, numa linha: quem dá, qual estação faz ou onde se acha.
 static func _source_hint(item: String) -> String:
 	if item == "chew_ring" and GameState.farm_week_active():
-		return "Logo ela chega na banca da vovó." if GameState.shop_item_locked("week_teether") != "" else "Compre na banca da vovó."
+		return "Presente do Feirante no nível 4."
 	var giver := TaskHelp.reward_source_text(item)
 	if giver != "": return giver.split(" · ")[0]
 	var source := TaskHelp.best_source(item)

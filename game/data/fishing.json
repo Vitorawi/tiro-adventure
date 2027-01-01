@@ -12,9 +12,9 @@
   },
   "classes": [
     {"id": "small", "name": "Pequeno", "min": 0},
-    {"id": "medium", "name": "Médio", "min": 0.35},
-    {"id": "large", "name": "Grande", "min": 0.7, "xp": 1.5},
-    {"id": "giant", "name": "Gigante", "min": 0.9, "xp": 2, "qty": 2}
+    {"id": "medium", "name": "Médio", "min": 0.3},
+    {"id": "large", "name": "Grande", "min": 0.5, "xp": 1.5},
+    {"id": "giant", "name": "Gigante", "min": 0.76, "xp": 2, "qty": 2}
   ],
   "pity_large": 8,
   "levels": [0, 30, 90, 200, 400, 650, 950, 1300, 1700, 2150],

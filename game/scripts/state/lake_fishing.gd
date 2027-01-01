@@ -89,7 +89,7 @@ static func help_for_fail(why: String, owned: Array, using: String) -> String:
 # --- Plano ----------------------------------------------------------------------------------------
 
 ## `opts`: {level, seed, rod, bait, piece, hour ("morning"/"afternoon"/"night"), streak, wanted: [ids],
-## want_large, pity, tutorial, legend ("" = nenhuma), chest_ok, help, rare_wait}. Mesma entrada = mesmo plano.
+## want_large, pity, well: [ids que já podem vir gigantes], tutorial, legend ("" = nenhuma), chest_ok, help, rare_wait}. Mesma entrada = mesmo plano.
 ## A lagoa tem peixe nos três fundos: trocar a isca só muda quem vem para a frente. `fish` traz TODOS os peixes da
 ## pescaria (índices fixos); `front` = quem já está na água em cada fundo; `queue` = quem entra depois pela borda.
 static func plan(opts: Dictionary) -> Dictionary:
@@ -130,7 +130,7 @@ static func plan(opts: Dictionary) -> Dictionary:
 		var late: Array[Dictionary] = []
 		while picks.size() > limit:
 			late.push_front(picks.pop_back())
-		var pool := _pool(band, hour, piece)
+		var pool := _pool(band, hour, piece, opts.get("closed", []))
 		var luck := wait if band == target else 0
 		var taken: Array[String] = []
 		for row: Dictionary in picks:
@@ -162,6 +162,8 @@ static func plan(opts: Dictionary) -> Dictionary:
 		for row: Dictionary in late:
 			line.append(_add_fish(fish, row, band, rng, bonus, false, tutorial, help, level))
 		queue[band] = line
+	for row: Dictionary in fish:
+		row["well"] = str(row.id) in opts.get("well", [])  # já pescou bem este: pode vir gigante
 	var result := {
 		"seed": int(opts.get("seed", 0)), "level": level, "rod": str(opts.get("rod", "bamboo_rod")), "bait": bait, "piece": piece,
 		"hour": hour, "streak": streak, "tutorial": tutorial, "legend": legend, "diff": 0.0 if tutorial else float(level_cfg(level).diff),
@@ -226,11 +228,12 @@ static func _bubble_prize(rng: RandomNumberGenerator) -> Dictionary:
 
 
 ## Peixes de um fundo que aparecem nesta hora (o vaga-lume traz os da noite a qualquer hora).
-static func _pool(band: String, hour: String, piece: String) -> Array:
+## `closed`: peixes de um canto que as estrelas ainda não abriram.
+static func _pool(band: String, hour: String, piece: String, closed: Array = []) -> Array:
 	var list: Array = []
 	for id: String in catalog().fish:
 		var def: Dictionary = catalog().fish[id]
-		if str(def.get("zone", "")) != band or bool(def.get("secret", false)):
+		if str(def.get("zone", "")) != band or bool(def.get("secret", false)) or id in closed:
 			continue
 		var when := str(def.get("hour", "any"))
 		var fits := not ((when == "night" and hour != "night" and piece != "glow") or (when == "morning" and hour != "morning"))
@@ -336,6 +339,7 @@ static func trial_plan(id: String, seed_value: int, diff: float, piece := "", ro
 	for i in 1 if id == "fish_cascudo" or is_legend(id) else 2:
 		front[band].append(_add_fish(fish, {"id": id, "keep": true}, band, rng, 0.0, false, false, {}, 1))
 		fish[-1].diff = diff
+		fish[-1]["well"] = true
 	return {"seed": seed_value, "level": 1, "rod": rod, "bait": GOLDEN_BAIT if id == GOLDEN else bait_of(band), "piece": piece, "hour": "afternoon",
 			"streak": 0, "tutorial": false, "legend": id if is_legend(id) else "", "diff": diff, "fish": fish, "front": front,
 			"queue": {"raso": [], "meio": [], "fundo": []}, "rare": false, "bubbles": [], "chest": false}
@@ -384,6 +388,7 @@ class Run:
 	var piece := ""  ## ajuda da vez (dá para trocar até ele morder)
 	var lake: LakeCall
 	var duel: LakeDuel  ## null até fisgar
+	var growth: LakeGrowth  ## o tamanho que ele vai ganhando na briga
 	var steps := 0
 	var inputs: Array = []
 	var bubbles: Array = []  ## as do plano, com `taken`
@@ -501,6 +506,7 @@ class Run:
 				bubbles[i].taken = lake.prizes[i].got
 		else:
 			duel.step()
+			growth.look(duel)
 			if duel.finished():
 				state = "caught" if duel.state == "won" else "escaped"
 
@@ -516,10 +522,12 @@ class Run:
 		var row: Dictionary = plan.fish[i]
 		duel = LakeDuel.new(str(row.id), {"seed": (int(plan.seed) + 101 * (i + 1)) & 0xFFFFFFFF, "diff": float(row.diff), "help": piece,
 				"knots": int(row.extra_knots), "warn": float(row.warn_scale), "power": 0.5 if clean else 0.0, "safe": bool(plan.tutorial)})
+		growth = LakeGrowth.new(duel, perfect_hook)
 
 	## Fecha a briga na hora com o fim pedido (testes e ferramentas de teste).
-	func settle(i: int, caught: bool, knots_lost: int = 0) -> void:
+	func settle(i: int, caught: bool, knots_lost: int = 0, quality: float = 0.7) -> void:
 		start_fight(i)
+		growth.q = quality
 		duel.knots = maxi(1 if caught else 0, duel.knots_max - knots_lost)
 		duel.state = "won" if caught else "lost"
 		duel.reason = "" if caught else "line"
@@ -527,6 +535,12 @@ class Run:
 		state = "caught" if caught else "escaped"
 
 	# --- Resultado ---
+
+	## Tamanho agora, de 0 a 1 (as lendas são sempre do tamanho máximo).
+	func size() -> float:
+		if growth == null or bool(plan.fish[hooked].legend):
+			return 1.0 if hooked >= 0 else 0.0
+		return LakeGrowth.size_of(growth.q, bool(plan.fish[hooked].get("well", false)))
 
 	func report() -> Dictionary:
 		return {"seed": int(plan.seed), "steps": steps, "inputs": inputs}
@@ -545,19 +559,21 @@ class Run:
 			for i in duel.prizes:  # as bolhas da briga: uma moeda cada
 				taken.append({"coins": 1, "items": {}})
 		var out := {"caught": caught, "done": finished(), "i": hooked, "id": "", "legend": false, "cm": 0.0, "class": "", "class_index": 0,
-				"qty": 0, "perfect_hook": perfect_hook, "knots_lost": 0, "paws": 0, "perfect": false, "bubbles": taken, "chest": chest,
+				"qty": 0, "perfect_hook": perfect_hook, "knots_lost": 0, "q": 0.0, "size": 0.0, "weak": "", "paws": 0, "perfect": false, "bubbles": taken, "chest": chest,
 				"reason": "", "why": "", "seconds": seconds()}
 		if hooked < 0:
 			return out
 		var row: Dictionary = plan.fish[hooked]
 		var qty := 0
+		var f := size()
+		var index := LakeFishing.class_index(f)
+		var cls: Dictionary = LakeFishing.catalog().classes[index]
 		if caught and not bool(row.legend):
-			var cls: Dictionary = LakeFishing.catalog().classes[int(row.class_index)]
 			qty = int(LakeFishing.species_def(str(row.id)).get("qty", cls.get("qty", 1)))
 			if str(row.id) == str(LakeFishing.data().plan.school) and not bool(plan.tutorial):
 				# O cardume vem atrás: fisgada no ponto e linha inteira trazem 2 ou 3.
 				qty = maxi(qty, 1 + int(duel.knots >= duel.knots_max) + int(perfect_hook))
-		out.merge({"id": str(row.id), "legend": bool(row.legend), "cm": float(row.cm), "class": str(row.size_class), "class_index": int(row.class_index),
-				"qty": qty, "knots_lost": duel.knots_max - duel.knots, "paws": duel.stars(), "perfect": duel.stars() == 3,
+		out.merge({"id": str(row.id), "legend": bool(row.legend), "cm": float(row.cm) if bool(row.legend) else LakeGrowth.cm_of(str(row.id), f),
+				"class": str(cls.id), "class_index": index, "q": growth.q, "size": f, "weak": growth.weak(), "qty": qty, "knots_lost": duel.knots_max - duel.knots, "paws": duel.stars(), "perfect": duel.stars() == 3,
 				"reason": duel.reason, "why": "" if caught else duel.last_fail}, true)
 		return out

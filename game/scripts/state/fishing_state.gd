@@ -27,6 +27,10 @@ var met: Dictionary = {}  ## fish_id -> {seen, tried, lost, why}: o que já se v
 var rare_wait: int = 0  ## lançamentos seguidos sem aparecer um raro (sorte que acumula)
 var lessons: Dictionary = {}  ## o que a tela já ensinou (chaves da `LakeLagoon` e da `LakeFight`)
 
+var stars: Dictionary = {}  ## fish_id -> [0|1, 0|1, 0|1]: os três desafios (`LakeStars`)
+var places: Array[String] = []  ## cantos abertos com estrelas (baú já pego)
+var shiny: Dictionary = {}  ## {visit: peixe raro passando agora, luck: pescarias sem raro, caught: {fish_id: vezes}}
+
 
 func reset() -> void:
 	rods.clear()
@@ -49,6 +53,9 @@ func reset() -> void:
 	met = {}
 	rare_wait = 0
 	lessons = {}
+	stars = {}
+	places.clear()
+	shiny = {}
 
 
 func has_rod(id: String) -> bool:
@@ -83,6 +90,7 @@ func to_dict() -> Dictionary:
 		"pieces": pieces.duplicate(), "piece": piece, "known": known.duplicate(), "streak": streak,
 		"legends": legends.duplicate(true), "floats": floats.duplicate(), "float_id": float_id, "challenge": challenge.duplicate(true),
 		"met": met.duplicate(true), "rare_wait": rare_wait, "lessons": lessons.duplicate(),
+		"stars": stars.duplicate(true), "places": places.duplicate(), "shiny": shiny.duplicate(true),
 	}
 
 
@@ -97,7 +105,7 @@ func from_dict(data: Dictionary) -> void:
 	for id: String in loaded:
 		var entry: Dictionary = loaded[id]
 		records[id] = {
-			"best_cm": float(entry.get("best_cm", 0.0)), "best_class": str(entry.get("best_class", "")),
+			"best_cm": float(entry.get("best_cm", 0.0)), "best_q": float(entry.get("best_q", 0.0)), "best_class": str(entry.get("best_class", "")),
 			"count": maxi(0, int(entry.get("count", 0))), "gigantes": maxi(0, int(entry.get("gigantes", 0))),
 			"perfects": maxi(0, int(entry.get("perfects", 0))), "first_at": float(entry.get("first_at", 0.0)),
 		}
@@ -133,6 +141,19 @@ func from_dict(data: Dictionary) -> void:
 				"lost": maxi(0, int(seen.get("lost", 0))), "why": str(seen.get("why", ""))}
 	rare_wait = maxi(0, int(data.get("rare_wait", 0)))
 	lessons = (data.get("lessons", {}) as Dictionary).duplicate()
+	var saved_stars: Dictionary = data.get("stars", {})
+	for id: String in saved_stars:
+		var row: Array = saved_stars[id]
+		stars[id] = [0, 1, 2].map(func(i: int) -> int: return clampi(int(row[i]), 0, 1) if i < row.size() else 0)
+	for id: Variant in data.get("places", []):
+		if str(id) not in places:
+			places.append(str(id))
+	var saved_shiny: Dictionary = data.get("shiny", {})
+	if not saved_shiny.is_empty():
+		var caught := {}
+		for id: String in saved_shiny.get("caught", {}):
+			caught[id] = maxi(0, int(saved_shiny.caught[id]))
+		shiny = {"visit": str(saved_shiny.get("visit", "")), "luck": maxi(0, int(saved_shiny.get("luck", 0))), "caught": caught}
 	var saved_challenge: Dictionary = data.get("challenge", {})
 	if not saved_challenge.is_empty():
 		challenge = {"day": int(saved_challenge.get("day", 0)), "kind": str(saved_challenge.get("kind", "")),

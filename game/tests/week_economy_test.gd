@@ -324,8 +324,8 @@ func _prices() -> void:
 
 const LINE := [
 	["bloblo_more_crops", 2], ["bloblo_sell_surplus", 2], ["bloblo_dig", 2], ["bloblo_stars", 3], ["bloblo_stew", 3],
-	["bloblo_eggs", 4], ["bloblo_cart", 5], ["bloblo_three_fish", 6], ["bloblo_big_tilapia", 6], ["bloblo_fruit", 7],
-	["farm_deed", 8], ["bloblo_special", 9], ["bloblo_chew_ring", 11],
+	["bloblo_eggs", 4], ["bloblo_cart", 5], ["bloblo_three_fish", 6], ["bloblo_fruit", 7],
+	["farm_deed", 8], ["bloblo_special", 9],
 ]
 
 
@@ -407,25 +407,13 @@ func _bloblo_line() -> void:
 				check(int(_progress().stat("produce:egg")) >= 6, "seis ovos pegos (%d)" % int(_progress().stat("produce:egg")))
 			"bloblo_cart":
 				state.call("dev_content_day", 5)
-				var done := 0
-				for order: String in state.call("cart_order_ids"):
-					if bool(db.get("progression").cart_catalog[order].special) or done >= 2:
-						continue
-					for line: Dictionary in db.get("progression").cart_catalog[order].dishes:
-						for combo: Dictionary in rules.call("combinations", 11):
-							var item: String = rules.call("make_id", str(combo.type), combo.ingredients, 1)
-							if int(state.call("cart_line_stars", line, item)) > 0:
-								state.get("inventory").add(item, int(line.count))
-								break
-					check(state.call("fulfill_order", order) == "", "entrega pedido " + order)
-					done += 1
-				while int(_progress().stat("cart_delivery")) < 3:
-					state.call("_count", "cart_delivery")  # só a contagem do terceiro: o dia da carroça tem dois comuns
+				for i in 3:
+					state.call("_count", "box_closed")  # a caixa do Feirante tem teste próprio
 			"bloblo_three_fish":
 				for key: String in ["fish:fish_lambari", "fish:fish_cara", "fish:fish_tilapia"]:
 					state.call("_count", key)
 			"bloblo_big_tilapia":
-				state.call("_count", "fish_size:large:fish_tilapia")
+				state.call("_count", "fish_size:giant:fish_tilapia")
 			"bloblo_fruit":
 				state.get("inventory").add("apple", 3)
 				state.get("inventory").add("banana", 3)
@@ -436,20 +424,7 @@ func _bloblo_line() -> void:
 				var deed: String = state.call("buy_upgrade", "farm")
 				check(deed == "", "compra a escritura: " + deed)
 			"bloblo_special":
-				for order: String in state.call("cart_order_ids"):
-					var def: Dictionary = db.get("progression").cart_catalog[order]
-					if not bool(def.special) or def.has("items"):
-						continue
-					for line: Dictionary in def.dishes:
-						for combo: Dictionary in rules.call("combinations", 11):
-							var item: String = rules.call("make_id", str(combo.type), combo.ingredients, 3)
-							if int(state.call("cart_line_stars", line, item)) > 0:
-								state.get("inventory").add(item, int(line.count))
-								break
-					check(state.call("fulfill_order", order) == "", "entrega o especial com 3 estrelas")
-			"bloblo_chew_ring":
-				state.get("inventory").add("carrot", 6)
-				state.get("inventory").add("strawberry", 3)
+				state.call("_count", "box_full")
 		var error := "" if _progress().claimed_quests.has(id) else str(state.call("claim_quest", id))  # as automáticas já entraram
 		check(error == "", "%s se conclui: %s" % [id, error])
 		check(_active() != id, "%s não reabre" % id)

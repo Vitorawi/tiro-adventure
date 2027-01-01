@@ -183,6 +183,7 @@ func _show(id: String) -> void:
 
 
 func _all_pages() -> void:
+	(root.get_node("Database").get("meals").secret as Dictionary)["active"] = true  # as páginas do pedido dourado continuam prontas; desligadas, quem confere é o secret_stew_test
 	var list: Array = book.call("entries")
 	check(list.size() == 22, "22 páginas (18 + dourado + 3 lendas): %d" % list.size())
 	for round_level: int in [1, 3]:

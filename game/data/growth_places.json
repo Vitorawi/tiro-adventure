@@ -4,7 +4,7 @@
   "places": {
     "cozinha": {"name": "Na cozinha", "color": "d9771f", "back": "back_cozinha.webp", "ground": "ground_cozinha.webp", "shelf": true},
     "praca": {"name": "Na Praça", "color": "1f8f86", "back": "back_praca.webp", "ground": "ground_praca.png"},
-    "quintal": {"name": "No quintal", "color": "4f9a2a", "back": "back_quintal.webp", "ground": "ground_quintal.png"},
+    "quintal": {"name": "Brincando", "color": "4f9a2a", "back": "back_quintal.webp", "ground": "ground_quintal.png"},
     "palco": {"name": "Nos truques", "color": "c8433a", "back": "back_palco.webp", "ground": "ground_palco.webp"},
     "casa": {"name": "Em casa", "color": "a0683a", "back": "back_casa.webp", "ground": "ground_casa.webp"},
     "dia": {"name": "Dia e noite", "color": "4b55b8", "back": "back_dia.webp", "ground": "ground_dia.webp"},
@@ -24,7 +24,7 @@
       "key_fruit": {"place": "cozinha", "name": "Com fruta", "from": "do pomar"},
       "key_fish": {"place": "cozinha", "name": "Com peixe", "from": "da lagoa"},
       "milk_meal": {"place": "cozinha", "name": "Com leite", "from": "da vaquinha"},
-      "stars": {"place": "quintal", "name": "Estrelas", "from": "no caminho"},
+      "stars": {"place": "quintal", "name": "Estrelas", "from": "quintal e lagoa"},
       "run": {"place": "quintal", "name": "Corrida", "from": "uma partida"},
       "care_smart": {"place": "quintal", "name": "Brincar"},
       "tricks": {"place": "palco", "name": "Truques"},
@@ -42,7 +42,7 @@
       "bow": {"place": "presente", "name": "Lacinho", "from": "da costura"}
     },
     "teething": {
-      "key": {"place": "presente", "name": "Argolinha", "from": "da banca"}
+      "key": {"place": "presente", "name": "Mordedor", "from": "do Feirante"}
     },
     "explorer": {
       "leash": {"place": "presente", "name": "Coleira", "from": "da história"},

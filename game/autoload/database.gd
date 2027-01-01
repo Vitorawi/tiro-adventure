@@ -74,6 +74,7 @@ var buy: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
 var dishes: Dictionary = {}
 var recipe_book: Dictionary = {}
+var merchant_box: Dictionary = {}
 var growth: Dictionary = {}
 ## Álbum de recordações (data/album.json): fotos, cenários e adereços.
 var album: Dictionary = {}
@@ -227,6 +228,7 @@ func fishing_problems() -> Array[String]:
 			problems.append("fishing: níveis fora de ordem")
 		last_xp = int(xp_needed)
 	_lake_problems(problems)
+	problems.append_array(LakeStars.problems(fishing))
 	var source: String = str(fishing.get("moment_first", {}).get("source", ""))
 	if source != "" and not growth.get("moments", {}).get("sources", {}).has(source):
 		problems.append("fishing: fonte de momento inexistente " + source)
@@ -655,6 +657,7 @@ func _init() -> void:
 	invent = _load("res://data/invent.json")
 	dishes = _load("res://data/dishes.json")
 	recipe_book = _load("res://data/recipe_book.json")
+	merchant_box = _load("res://data/merchant_box.json")
 	cooking = _load("res://data/cooking.json")
 	dish_art = _load("res://data/dish_art.json")
 	stage = _load("res://data/stage.json")
@@ -1137,6 +1140,29 @@ func cooking_problems() -> Array[String]:
 		if not colors.has(id):
 			problems.append("cooking: ingrediente %s sem cor" % id)
 	return problems + cook_play_problems()
+
+
+## Problemas do merchant_box.json (a caixa do Feirante): níveis em ordem, prêmios que existem e quem pede.
+func merchant_box_problems() -> Array[String]:
+	var problems: Array[String] = []
+	var levels: Array = merchant_box.get("levels", [])
+	if int(merchant_box.get("schema", 0)) != 1 or levels.is_empty():
+		return ["merchant_box: schema inválido"]
+	for index in levels.size():
+		var level: Dictionary = levels[index]
+		if int(level.ways[0]) < 1 or int(level.ways[1]) < int(level.ways[0]) or int(level.max) not in [1, 2, 3]:
+			problems.append("merchant_box: nível %d com limites errados" % (index + 1))
+		if (int(level.up) <= 0) != (index == levels.size() - 1):
+			problems.append("merchant_box: estrelas do nível %d" % (index + 1))
+		if index > 0 and int(level.ways[1]) >= int(levels[index - 1].ways[1]):
+			problems.append("merchant_box: o nível %d não aperta" % (index + 1))
+		for id: String in level.get("rewards", {}).get("items", {}):
+			if not items.has(id):
+				problems.append("merchant_box: item desconhecido " + id)
+	for client: Dictionary in merchant_box.get("clients", []):
+		if not npcs.has(str(client.npc)):
+			problems.append("merchant_box: quem pede não existe: " + str(client.npc))
+	return problems
 
 
 ## Problemas do cook_play.json (minigame "Capricha, chef!"): gesto conhecido, tiras de corte e peças com arte.

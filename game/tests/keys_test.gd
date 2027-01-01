@@ -56,38 +56,21 @@ func run() -> void:
  for recipe_id in ['stick_chew','soft_brush','sew_topknot_bow']:
   for input: String in db.recipes[recipe_id].inputs:
    check(db.item_sources(input).size()>0,'origem de '+input+' ('+recipe_id+')')
- # Missão da vovó: entrega uma vez, consome os ingredientes, dá argolinha + 10 moedas.
+ # O mordedor é presente do Feirante: as ajudas levam até ele.
  fresh('puppy')
  var help: Script = load('res://scripts/ui/task_help.gd')
  var origin: Dictionary = help.call('describe','growth_req','key')
- check(origin.target.get('world','') == 'farm' and origin.target.get('place','') == 'shop:week_teether','origem aponta para o kit da banca')
- check('Continue a História' in str(origin.detail),'origem informa o dia de abertura')
+ check(origin.target.get('world','') == 'farm' and origin.target.get('place','') == 'week_cart','origem aponta para o Feirante')
+ check('nível 4' in str(origin.detail),'origem diz em que nível ele dá')
  check(origin.target.get('screen','')!='bag','sem argolinha não manda procurar na mochila')
  var growth_ui: Script = load('res://scripts/ui/growth_ui.gd')
  for req: Dictionary in state.growth_info().requirements:
-  if req.id == 'key': check('banca da vovó' in str(growth_ui.call('how',req,growth_ui.call('step_view',req))),'o cartão do pedido diz de onde vem a argolinha')
+  if req.id == 'key': check('Feirante' in str(growth_ui.call('how',req,growth_ui.call('step_view',req))),'o cartão do pedido diz de onde vem a argolinha')
  fresh()
- state.dev_content_day(11)
- state.dev_complete_quest('bloblo_special')
- check(state.quest_unlocked('bloblo_chew_ring'),'missão da vovó aparece no capítulo 11, depois dos outros pedidos')
- check(state.claim_quest('bloblo_chew_ring')!='','sem ingredientes não entrega')
- state.inventory.add('carrot',6)
- state.inventory.add('strawberry',3)
- var coins: int = state.coins
- check(state.claim_quest('bloblo_chew_ring')=='','entrega a argolinha')
- check(state.inventory.count('chew_ring')==1 and state.inventory.count('carrot')==0 and state.inventory.count('strawberry')==0,'argolinha e ingredientes')
- check(state.coins-coins==10,'dez moedas')
+ state.inventory.add('chew_ring',1)
  state.growth.phase = 'puppy'
  origin = help.call('describe','growth_req','key')
  check('Você já tem' in str(origin.detail) and origin.target.get('screen','')=='pet','depois de receber orienta Dar no Tiro')
- var rewards: Control = load('res://scripts/ui/progression_ui.gd').reward_chips(db.quests.bloblo_chew_ring.rewards)
- root.add_child(rewards)
- var named_reward := false
- for label: Label in rewards.find_children('*','Label',true,false):
-  if 'Argolinha de morder' in label.text: named_reward = true
- check(named_reward,'recompensa mostra o nome, além do ícone')
- rewards.queue_free()
- check(state.claim_quest('bloblo_chew_ring')!='' and state.inventory.count('chew_ring')==1,'uma vez só')
  # Dar: erro sem item, definitivo, some depois de entregar, exigido para crescer.
  fresh('puppy')
  check(state.deliver_growth_error('chew_ring')=='Falta Argolinha de morder','erro sem item')
