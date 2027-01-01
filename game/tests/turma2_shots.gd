@@ -6,6 +6,7 @@ extends "res://tests/turma_shots.gd"
 
 
 func _initialize() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	out = "turma2"
 	_shots2.call_deferred()
 	create_timer(420.0).timeout.connect(func() -> void:

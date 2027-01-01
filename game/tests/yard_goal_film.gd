@@ -12,6 +12,7 @@ var frame := 0
 
 
 func _initialize() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--phases="):
 			phases = Array(arg.trim_prefix("--phases=").split(",")).map(func(v: String) -> int: return int(v))

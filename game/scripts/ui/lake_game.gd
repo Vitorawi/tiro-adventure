@@ -234,6 +234,7 @@ func _show_map(out: Dictionary) -> void:
 	hud.refresh()
 	map.show()
 	map.enter(out)
+	guide.call("map_entered")
 
 
 ## Do cartão ou da lagoa de volta ao mapa: as estrelas que acenderam são contadas lá.
@@ -306,6 +307,7 @@ func new_round() -> void:
 		return
 	_start(plan)
 	hud.refresh()
+	guide.call("round_started")
 
 
 ## Lagoa só para olhar (não é uma pescaria de verdade: nada gasta, nada entra).
@@ -341,8 +343,9 @@ func _tick(delta: float) -> void:
 	if phase == "map":
 		if not almanac_open():
 			map.tick(delta)
+			guide.call("map_tick")
 		return
-	if not confirming and not is_instance_valid(helps) and not almanac_open():
+	if not confirming and not is_instance_valid(helps) and not almanac_open() and not bool(guide.call("busy")):
 		scene.update(delta)
 	hud.tick(delta)
 	if is_instance_valid(card) and card.has_method("tick"):
@@ -543,11 +546,11 @@ func _input(event: InputEvent) -> void:
 
 ## A cena recebe o toque só quando nada está por cima dela.
 func _playing() -> bool:
-	return phase == "play" and _cover == null and not confirming and not is_instance_valid(helps) and not almanac_open()
+	return phase == "play" and _cover == null and not confirming and not is_instance_valid(helps) and not almanac_open() and not bool(guide.call("busy"))
 
 
 func _on_map() -> bool:
-	return phase == "map" and _cover == null and not almanac_open()
+	return phase == "map" and _cover == null and not almanac_open() and bool(guide.call("lets_map"))
 
 
 func _finger_down(id: int, point: Vector2) -> void:

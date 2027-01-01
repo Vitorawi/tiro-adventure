@@ -35,7 +35,6 @@ var long_waits: Array = []
 ## Etapa B da economia da semana: pratos reservados para a carroça (o serviço de refeições não os come),
 ## compras do robô com o caixa (id -> dia de calendário da primeira compra), renda por fonte e moedas que faltaram.
 var held := {}
-var cart_mode := false
 var bought := {}
 var income_src := {"carroça": 0, "banca": 0, "história": 0, "outros": 0}
 var income_other := {}
@@ -238,143 +237,10 @@ func funds(amount: int) -> void:
 	super.funds(amount)
 
 
-## Dentro do modo carroça os pratos saem com as estrelas do perfil (Cozinhar junto), como um jogador que capricha.
 func recipe(id: String, stars: int = 1, together: bool = false) -> String:
 	if not in_service:
 		action("fogão")  # o serviço de refeições (papinha) roda aqui e não pode comer os ingredientes depois de colhidos
-	if cart_mode and stars == 1 and cooking_stars > 1:
-		return super.recipe(id, cooking_stars, true)
 	return super.recipe(id, stars, together)
-
-
-func cart_dish(line: Dictionary) -> String:
-	var item := super.cart_dish(line)
-	if item != "":
-		held[item] = int(held.get(item, 0)) + 1
-	return item
-
-
-## Pedido que a história exige (comum no capítulo 4, especial no 9): cozinha e entrega; se o dia da carroça virar no
-## meio do preparo (ovos levam 30 minutos), recomeça com os pedidos do dia novo, aproveitando os pratos reservados.
-func cart(special: bool, limit: int = 1) -> void:
-	cart_mode = true
-	var delivered := 0
-	for attempt in 4:
-		var key: int = state.cart_day()
-		var again := false
-		var ids: Array[String] = state.cart_order_ids()
-		ids.sort_custom(func(x: String, y: String) -> bool: return order_effort(x) < order_effort(y))  # o mais fácil primeiro
-		for id: String in ids:
-			var def: Dictionary = db.progression.cart_catalog[id]
-			if not def.has("dishes"):
-				continue
-			if bool(def.special) != special or delivered >= limit or state.cart_order_delivered(id):
-				continue
-			for line: Dictionary in def.dishes:
-				for i in int(line.get("count", 1)):
-					cart_dish(line)
-			if state.cart_day() != key:
-				again = true
-				break
-			action("carroça")
-			ok(state.fulfill_order(id), "Encomenda " + id)
-			cart_done += 1
-			delivered += 1
-		if not again:
-			break
-	cart_mode = false
-	held.clear()
-
-
-## Entrega os pedidos da carroça de HOJE que o robô consegue cozinhar na hora. `story` = o pedido que a história exige
-## (comum no capítulo 4, especial no 9) e falha de verdade se não sair; os demais são opcionais e só valem se o dia da
-## carroça não virou no meio do preparo (pratos de 30 minutos de ovos mandam o robô para casa).
-func daily_cart(story_special: bool = false) -> void:
-	if state.shop_error("week_cart") != "" or in_service:
-		return
-	var key: int = state.cart_day()
-	var ids: Array[String] = state.cart_order_ids()
-	for id: String in ids:
-		if state.cart_day() != key or state.cart_order_delivered(id):
-			continue
-		var def: Dictionary = db.progression.cart_catalog[id]
-		if not def.has("dishes"):
-			continue  # pedido de madeira (Praça e mata): quem entrega é o robô da Praça
-		if int(def.get("requirements", {}).get("story_day", 0)) > done_chapter or done_chapter < 3:
-			continue
-		if not in_stock(def):
-			continue
-		cart_mode = true
-		for line: Dictionary in def.dishes:
-			for i in int(line.get("count", 1)):
-				if state.cart_day() != key:
-					break
-				cart_dish(line)
-		cart_mode = false
-		if state.cart_day() != key:
-			held.clear()
-			return
-		action("carroça")
-		var error: String = state.fulfill_order(id)
-		if error != "":
-			errors.append("Encomenda " + id + " · " + error)
-		else:
-			cart_done += 1
-		held.clear()
-
-
-## Ingredientes de um prato do pedido (a receita que o robô sabe fazer para a linha); {} = o robô não faz sem pescar.
-func line_needs(line: Dictionary) -> Dictionary:
-	var type := str(line.get("type", ""))
-	var key := str(line.get("with", ""))
-	if key == "peixe":
-		return {"fish_tilapia": 1, "potato": 1}
-	if type == "mingau":
-		return {"oat": 1, "banana": 1}
-	if type == "biscoito":
-		return {"oat": 1, "carrot": 1}
-	if type == "petisco":
-		return {"banana": 1}
-	if type == "sopinha" and key == "ovo":
-		return {"carrot": 1, "potato": 1, "egg": 1}
-	if type == "sopinha":
-		return {"carrot": 2, "potato": 1}
-	if key == "ovo":
-		return {"egg": 1, "potato": 1}
-	if type == "papinha" and key == "abobora":
-		return {"pumpkin": 1, "potato": 1}
-	return {"carrot": 1, "potato": 1}
-
-
-## Esforço de um pedido para quem escolhe o mais fácil: ovos e peixe esperam (30 min e pescaria), banana depende do pomar.
-func order_effort(id: String) -> float:
-	var total := 0.0
-	for line: Dictionary in db.progression.cart_catalog[id].get("dishes", []):
-		var weight := 1.0
-		var per := line_needs(line)
-		if per.has("egg") or per.has("fish_tilapia"):
-			weight = 4.0
-		elif per.has("banana"):
-			weight = 2.0
-		total += weight * float(line.get("count", 1))
-	return total
-
-
-## O pedido só sai se tudo já está na mochila (o robô não espera plantação, pescaria nem ovos só por um pedido opcional).
-func in_stock(def: Dictionary) -> bool:
-	var need := {}
-	for line: Dictionary in def.dishes:
-		var count := int(line.get("count", 1))
-		var batches := ceili(float(count) / 3.0) if str(line.get("type", "")) == "biscoito" else count
-		var per := line_needs(line)
-		for item: String in per:
-			need[item] = int(need.get(item, 0)) + int(per[item]) * batches
-	for item: String in need:
-		if relaxed and item != "fish_tilapia":
-			continue  # esperando as patinhas o robô está livre: planta e cozinha o que faltar (peixe só se já pescou)
-		if state.inventory.count(item) - int(held.get(item, 0)) < int(need[item]):
-			return false
-	return true
 
 
 ## Pedidos da vovó: pega o prêmio do passo ativo quando está pronto e cumpre os que saem quase de graça.
@@ -408,7 +274,6 @@ func cheap_grandma(id: String) -> bool:
 			if state.inventory.count("vegetable_soup") == 0:
 				if state.inventory.count("carrot") < 2 or state.inventory.count("potato") < 1:
 					return false
-				cart_mode = false
 				held["vegetable_soup"] = 1
 				recipe("vegetable_soup")
 				return state.inventory.count("vegetable_soup") > 0
@@ -527,7 +392,7 @@ func spend_extras() -> void:
 		bought["stove_queue"] = cal
 
 
-## Depuração da calibração: WEEK_OFF=cart,grandma,buy,over desliga partes do robô (vazio = tudo ligado).
+## Depuração da calibração: WEEK_OFF=grandma,buy,over desliga partes do robô (vazio = tudo ligado).
 var off: String = OS.get_environment("WEEK_OFF")
 
 
@@ -535,8 +400,6 @@ func daily_extras() -> void:
 	if in_service:
 		return
 	take()
-	if not off.contains("cart"):
-		daily_cart()
 	if not off.contains("grandma"):
 		grandma_line()
 	if not off.contains("buy"):

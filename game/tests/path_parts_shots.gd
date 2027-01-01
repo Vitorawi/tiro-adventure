@@ -13,6 +13,7 @@ var folder := ProjectSettings.globalize_path("res://../build/screenshots/caminho
 
 
 func _initialize() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	create_timer(300).timeout.connect(func() -> void: quit(1))
 	_run.call_deferred()
 

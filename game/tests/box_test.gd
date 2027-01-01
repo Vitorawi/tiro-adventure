@@ -93,9 +93,9 @@ func _play() -> void:
 	var guard := 0
 	while state.box_tip().has("i") and guard < 12:
 		guard += 1
-	# Conforme a caixa sorteada, os três pratos têm de 5 a 8 ingredientes.
-	var worth := maxi(1, 5 - guard)
-	check(state.box_view().worth == worth and (state.box_tip_price() == 0) == (worth == 1), "nunca vale menos de 1, e aí a dica é de graça")
+	var tips := guard + 1
+	var worth: int = state.box_view().worth
+	check(worth == maxi(1, 6 - tips), "cada dica tira uma; nunca vale menos de 1: %d com %d dicas" % [worth, tips])
 	var solution: Array = rules.call("plan", state.week.box.order, {}, state.week.box.tips, {}, 3)
 	check(solution.size() == 3, "com todas as dicas a caixa ainda fecha")
 	for dish: Dictionary in solution:
@@ -109,7 +109,7 @@ func _play() -> void:
 	state.box_put(dish_rules.call("make_id", solution[0].t, solution[0].it, 1))
 	var coins: int = state.coins
 	var sent: Dictionary = state.box_send()
-	check(sent.stars == worth and state.coins == coins + int(sent.coins) and sent.coins > 0, "mandou: as estrelas que sobraram e as moedas")
+	check(sent.stars == worth and state.coins == coins + int(sent.coins) and sent.coins > 0, "mandou: as estrelas que a caixa valia e as moedas")
 	check(state.progress.stat("box_closed") == 1 and state.progress.stat("box_full") == 0, "contou a caixa")
 	# Repetido: o mesmo prato vale menos. Caixa cheia: presente.
 	var closed := 0

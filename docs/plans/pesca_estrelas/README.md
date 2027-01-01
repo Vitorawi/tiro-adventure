@@ -92,3 +92,20 @@ Só na prévia (`tools/art/pesca_estrelas/prototipo/`, montar com `python3 monta
 Aprovado pelo Vitor em 31/12. Regras: 1 estrela por pegar, 2 por pescar bem, 3 pelo gigante (só depois de pescar bem aquela espécie), raro +2. Segurar sem avançar não paga: o peixe para de crescer e depois encolhe até zerar. Missões, troca de 15 estrelas por um dia (quantos quiser, também na tela do crescer) e contadores: resumo no fim do `CLAUDE.md`.
 
 Medida no jogo (`tests/lake_stars_measure.gd`, só minhoca, sem abrir cantos): 4 estrelas em 2 a 4 pescarias (cerca de 1 min); 8 em 5 a 8 pescarias (2 a 4 min), nas três habilidades. Sozinho, o Raso para em 9: o resto pede abrir cantos ou o quintal. Números provisórios.
+
+## Aulas (01/01/2027)
+
+A vovó ensina uma coisa por vez, na hora em que ela aparece, pela faixa das outras telas (`PageTalk`): um toque por fala,
+nada escurece, um contorno dourado mostra do que ela fala. Os gestos da briga já tinham aula na própria cena.
+
+| Quando | Aula (`lessons.t_*`) |
+|---|---|
+| 1ª briga, na folga depois dos toques | `bar`: jogou bem, o peixe cresce |
+| 1º cartão | `stars`: pegou, pescou bem, gigante (uma fala em cada) |
+| 1ª vez no mapa | `map`: somam com as do quintal, o próximo canto, arrastar desce a isca, quem acende vem, Pescar |
+| antes da 2ª pescaria | `grow`: desenho animado "Não enrole!" (`LakeGrowDemo`) |
+| 2ª vez no mapa | `fish`: tocar num peixe, as três estrelas, o raro, Ver mais (almanaque) |
+| 1º raro | `rare` · 1ª vara nova: `rod` |
+
+No máximo uma aula por visita ao mapa. O "?" da lagoa repete `map`, `fish` e `grow`. Na briga, quem demora lê "Encha o anel!".
+Código: `lake_tutorial.gd`. Teste e filme: `lake_lessons_test.gd` (joga do zero só com toques).
