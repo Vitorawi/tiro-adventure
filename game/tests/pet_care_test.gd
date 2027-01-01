@@ -435,6 +435,13 @@ func _test_care_pointer() -> void:
 		await frames()
 		var tile: Control = tray.call("item_node", pair[1])
 		var hand: Control = main_hand()
+		if pair[1] == "ball" and bool(tray.call("_play_menu_ready")):
+			var box: GDScript = load("res://scripts/ui/play_box.gd")
+			check((tray.get("_choice") as Control).visible or box.call("current") != null, "Ir de brincar já chega com o menu aberto")
+			tray.call("close_food_menu")
+			box.call("close_current", true)
+			await frames()
+			continue
 		check(hand != null and str(hand.get("kind")) == "tap" and bool(tile.get("hot")), "Ir: o botão pulsa e a mãozinha aponta " + str(pair[1]))
 		if hand != null and str(hand.get("kind")) == "tap":
 			check(tile.get_global_rect().has_point((hand.get("_from") as Callable).call()), "a mãozinha está no botão")

@@ -2157,6 +2157,85 @@ func _dev_lake(counter: String, target: int) -> void:
 					break
 
 
+## Atalho DEV: a próxima fase do quintal ainda sem `stars` estrelas (ou a fase `index`) fica jogada, com essas estrelas.
+## Devolve {error} ou {index}.
+func dev_skip_stage(stars: int, index: int = -1) -> Dictionary:
+	if not BuildInfo.is_dev():
+		return {"error": "Só na versão DEV"}
+	if index >= 0 and not yard_stage_open(index):
+		index = -1
+	# Primeiro o que ainda não tem nenhuma estrela; depois, o que dá para melhorar.
+	for want: int in [1, stars]:
+		if index >= 0:
+			break
+		for i in yard_stage_count():
+			if yard_stage_open(i) and yard_stage_stars(PATH_KINDS[i % 2], i / 2 + 1) < want:
+				index = i
+				break
+	if index < 0:
+		return {"error": "Nada para pular: abra o portão" if yard_gates_open() < (yard_path_rules().gates as Array).size() else "O caminho já está completo"}
+	var kind := PATH_KINDS[index % 2]
+	_note_stage_stars(kind, index / 2 + 1, stars)
+	_count("play")
+	_count("yard:" + kind)
+	if kind == "catch":
+		_count("play_catch")
+	_sync_path_stats()
+	_changed()
+	return {"index": index}
+
+
+## Atalho DEV: pesca de verdade (entrega, recordes, missões) o peixe `id`, ou o próximo que ainda não tem `stars` estrelas.
+## `rare` = o raro dele também. Devolve {error} ou o resultado de `lake_finish`.
+func dev_skip_fish(stars: int, id: String = "", rare: bool = false) -> Dictionary:
+	if not BuildInfo.is_dev():
+		return {"error": "Só na versão DEV"}
+	if not LakeStars.active() or current_rod() == "":
+		return {"error": "A lagoa ainda não abriu"}
+	# Primeiro quem ainda não tem estrela nenhuma; depois, quem dá para melhorar.
+	for star: int in [0, stars - 1]:
+		for one: Dictionary in LakeStars.places():
+			for fish_id: String in one.fish:
+				if id == "" and lake_fish_open(fish_id) and not LakeStars.goals(fish_id).is_empty() \
+						and (not lake_fish_rare(fish_id) if rare else lake_fish_stars(fish_id)[star] == 0):
+					id = fish_id
+	if id == "" or LakeStars.goals(id).is_empty():
+		return {"error": "Nada para pular: abra o próximo canto"}
+	if not lake_fish_open(id):
+		return {"error": "Esse canto ainda está fechado"}
+	var size: float = [0.3, 0.6, 0.9][stars - 1]
+	var index := LakeFishing.class_index(size)
+	fishing.cast = {"lake": true, "state": "fighting", "fish": id, "bait": str(LakeFishing.species_def(id).bait)}
+	return _lake_deliver({"caught": true, "fish": id, "legend": false, "cm": LakeGrowth.cm_of(id, size), "class": str(Database.fishing.classes[index].id),
+		"class_index": index, "qty": 1 if storage_error({id: 1}) == "" else 0, "perfect": stars == 3, "paws": stars, "knots_lost": 3 - stars,
+		"q": [0.3, 0.7, 0.95][stars - 1], "size": size, "weak": "", "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
+		"level": fishing_level(), "level_up": false, "streak": fishing.streak, "bubbles": 0, "items": {}, "chest": {}, "coins": 0, "full": "",
+		"reason": "", "why": "", "help": "", "piece": "", "challenge": {}, "almanac": [], "new_floats": [], "quick": false, "calm": true,
+		"night": false, "shiny": rare, "stars": [], "new_stars": [], "visit": ""})
+
+
+## Atalho DEV: enche a caixa do Feirante com três pratos novos que fecham, valendo `stars` estrelas. Quem manda é `box_send`.
+func dev_fill_box(stars: int) -> String:
+	if not BuildInfo.is_dev():
+		return "Só na versão DEV"
+	if not box_open():
+		return "A caixa ainda não chegou"
+	var order := _box_order()
+	var dishes: Variant = BoxRules.plan(order, {}, {}, week.box.get("seen", {}), int(order.day))
+	if dishes == null:
+		dishes = BoxRules.plan(order, {}, {}, {}, int(order.day))
+	if dishes == null:
+		return "Esta caixa não fecha"
+	week.box["inside"] = {}
+	for dish: Dictionary in dishes:
+		var item := DishRules.make_id(str(dish.t), dish.it)
+		inventory.add(item, 1)
+		week.box.inside[str(dish.t)] = item
+	week.box["paid"] = maxi(0, int(Database.merchant_box.value) - stars)
+	_changed()
+	return ""
+
+
 ## Atalho DEV: anda no caminho de verdade até o contador valer `target` (2 estrelas em cada fase).
 func _dev_path(counter: String, target: int) -> void:
 	for index in yard_stage_count():

@@ -3,7 +3,7 @@ extends RefCounted
 ## Painel "Ferramentas DEV" (só na versão dev; aberto pelo selo DEV da barra superior).
 ## Cada botão chama um GameState.dev_*() ou o SaveManager. Ver docs/DEPLOY.md ("Versão dev").
 
-const PAGES := {"resources": "Recursos", "progress": "Progresso", "growth": "Crescimento", "time": "Tempo", "pace": "Ritmo", "week": "Semana", "fishing": "Pesca", "park": "Praça", "perf": "Desempenho", "save": "Save"}
+const PAGES := {"resources": "Recursos", "progress": "Progresso", "growth": "Crescimento", "time": "Tempo", "pace": "Ritmo", "week": "Semana", "fishing": "Pesca", "park": "Praça", "stars": "Estrelas", "perf": "Desempenho", "save": "Save"}
 
 static var _page: String = "resources"
 ## Toque duplo para recomeçar do zero: guarda até quando o segundo toque vale.
@@ -29,6 +29,8 @@ static func panel() -> Control:
 				_fishing(box)
 			"park":
 				_park(box)
+			"stars":
+				_stars(box)
 			"perf":
 				_perf(box)
 			"save":
@@ -242,6 +244,29 @@ static func _cook_together(items: Array) -> String:
 		"cook": func(stars: int, together: bool) -> String: return GameState.cook_invented(chosen, "papinha", stars, together),
 		"mastery_key": str(view.get("mastery_key", ""))})
 	return "Aberto"
+
+
+## Aba "Estrelas": pula uma fase, um peixe ou uma caixa já ganhando as estrelas. Nas três telas há o mesmo atalho (`DevSkip`).
+static func _stars(box: VBoxContainer) -> void:
+	_section(box, "Brincadeiras", "Fase alcançada: %d · %d estrelas. Pula a próxima fase do caminho." % [GameState.yard_stage_reached(), GameState.yard_stars_total()])
+	var play := _grid(box, 3)
+	for stars in range(1, 4):
+		_tool(play, "%d ★" % stars, func() -> String: return str(GameState.dev_skip_stage(stars).get("error", "")))
+	_tool(_grid(box, 1), "Abrir o portão", func() -> String: return str(GameState.open_yard_gate(GameState.yard_gates_open()).get("error", "")))
+	_section(box, "Pesca", "%d estrelas. Pega o próximo peixe." % GameState.lake_star_total())
+	var lake := _grid(box, 3)
+	for stars in range(1, 4):
+		_tool(lake, "%d ★" % stars, func() -> String: return str(GameState.dev_skip_fish(stars).get("error", "")))
+	var more := _grid(box)
+	_tool(more, "Pegar um raro", func() -> String: return str(GameState.dev_skip_fish(2, "", true).get("error", "")))
+	_tool(more, "Abrir o próximo canto", func() -> String:
+		return "Faltam estrelas" if GameState.open_lake_place(GameState.lake_place_ready()).is_empty() else "")
+	_section(box, "Caixa do Feirante", "Nível %d · %d estrelas. Manda a caixa da vez." % [GameState.box_level(), GameState.box_stars()])
+	var boxes := _grid(box, 3)
+	for stars: int in [1, 3, 6]:
+		_tool(boxes, "%d ★" % stars, func() -> String:
+			var error := GameState.dev_fill_box(stars)
+			return error if error != "" else str(GameState.box_send().get("error", "")))
 
 
 ## Aba "Praça": coragem (plano Praça e mata, etapa 00).

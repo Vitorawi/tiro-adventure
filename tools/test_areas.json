@@ -130,6 +130,7 @@
     "flavors_test",
     "finds_test",
     "dig_site_test",
+    "quick_fixes_test",
     "park_test",
     "park_life_test",
     "walks_test",
@@ -720,6 +721,7 @@
         "game/tests/treasure_test.gd"
       ],
       "tests": [
+        "quick_fixes_test",
         "recipe_book_test",
         "finds_test",
         "dig_site_test",
@@ -1070,6 +1072,7 @@
         "game/tests/dev_tools_test.gd"
       ],
       "tests": [
+        "quick_fixes_test",
         "dev_tools_test",
         "dev_tools_test_prod",
         "week_clock_test",

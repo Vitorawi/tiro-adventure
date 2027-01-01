@@ -1,7 +1,7 @@
 extends "res://scripts/ui/lake_result.gd"
 ## Fim da pescaria na lagoa das estrelas: o peixe cresce enquanto os centímetros contam, as três barrinhas enchem e cada
 ## estrela acende na hora em que é alcançada. Embaixo, uma frase com o próximo passo. O raro acende as duas dele no fim.
-## Ganhou coisa grande: um botão só, que leva ao mapa. Senão, Lagoa ou De novo. Geladeira cheia segue no cartão de sempre.
+## Ganhou coisa grande: um botão só, Continuar, que leva ao mapa. Senão, De novo ou Continuar. Geladeira cheia segue no cartão de sempre.
 ## Nós: `ResultGoals`, `ResultMap`, `ResultAgain`, `ResultHint`, `ResultCm`.
 
 const START := 0.6
@@ -90,10 +90,10 @@ func setup(p_game: LakeGame, p_out: Dictionary) -> void:
 
 func _two_buttons(body: Control, y: float, one: bool) -> void:
 	if one:
-		_button(body, "Oba!" if bool(out.caught) else "Lagoa", "green", minf(260.0, _width), "ResultMap", game.to_map, Vector2(_width * 0.5, y))
+		_button(body, "Continuar", "green", minf(260.0, _width), "ResultMap", game.to_map, Vector2(_width * 0.5, y))
 	else:
-		_button(body, "Lagoa", "yellow", 118.0, "ResultMap", game.to_map, Vector2(_width * 0.5 - 88.0, y))
-		_button(body, "De novo", "green", 164.0, "ResultAgain", game.again, Vector2(_width * 0.5 + 62.0, y))
+		_button(body, "De novo", "yellow", 118.0, "ResultAgain", game.again, Vector2(_width * 0.5 - 88.0, y))
+		_button(body, "Continuar", "green", 164.0, "ResultMap", game.to_map, Vector2(_width * 0.5 + 62.0, y))
 	for found in ["ResultMap", "ResultAgain"]:
 		var button := body.find_child(found, true, false) as Control
 		if button != null:

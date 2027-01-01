@@ -2,8 +2,8 @@ class_name FindBubble
 extends Control
 ## Achado do faro num balão junto do buraco, sem tela cheia: o achado grande salta por cima da borda, o nome embaixo e
 ## os quatro lugares da coleção daquele mundo (ou os quatro pedaços do mapa), com o novo entrando no dele.
-## Um balão só por cavada junta tudo o que veio. Não bloqueia nada: some sozinho em alguns segundos; tocar leva à
-## Coleção → Achados. Fica abaixo das folhas e do HUD.
+## Um balão só por cavada junta tudo o que veio. Não bloqueia nada: some sozinho em alguns segundos ou na hora,
+## ao tocar em qualquer lugar fora dele (o toque segue valendo lá); tocar nele leva à Coleção → Achados. Fica abaixo das folhas e do HUD.
 
 const MIN_WIDTH := 224.0
 const MAX_WIDTH := 316.0
@@ -279,6 +279,17 @@ func _process(delta: float) -> void:
 		close()
 
 
+## Tocou fora: fecha na hora, sem gastar o toque.
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	var touch := event as InputEventScreenTouch
+	if _closing or not is_instance_valid(_card) or not ((click != null and click.pressed) or (touch != null and touch.pressed)):
+		return
+	var at: Vector2 = click.position if click != null else touch.position
+	if not _card.get_global_rect().merge(_hero.get_global_rect()).has_point(at):
+		close()
+
+
 func close() -> void:
 	if _closing:
 		return
@@ -288,8 +299,9 @@ func close() -> void:
 	if Motion.reduced or not is_instance_valid(_card):
 		queue_free()
 		return
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.25)
+	tween.tween_property(self, "modulate:a", 0.0, 0.12)
 	tween.tween_callback(queue_free)
 
 

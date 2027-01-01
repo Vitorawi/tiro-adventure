@@ -4,9 +4,11 @@ extends Node2D
 ## o nome quando o lugar entra bem na vista. Mapa afastado ou lugar na beirada: só o disco. Quem monta e decide quando ela
 ## aparece é o `RoomLife`; a origem é o bico. As medidas são em pontos de tela.
 
-const HEIGHT := 34.0
+const HEIGHT := 36.0
 const LIFT := 7.0  # do bico até a base do papel
 const FONT_SIZE := 15
+const DISC_R := 16.0
+const ART := 24.0  # lado do desenho: até a ponta da cenoura fica dentro do disco (`world_life_test` confere)
 const PAPER := Color("fff6df")
 const DISC := Color("ffe3a3")
 const EDGE := Color("c98f4e")
@@ -124,8 +126,8 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(-6, -LIFT - 3), Vector2(6, -LIFT - 3), Vector2(0, -1)]), PAPER)
 	draw_polyline(PackedVector2Array([Vector2(-7, -LIFT - 1), Vector2(0, 0), Vector2(7, -LIFT - 1)]), EDGE, 2.0, true)
 	var center := Vector2(-half + HEIGHT * 0.5, middle)
-	draw_circle(center, HEIGHT * 0.5 - 4.0, DISC, true, -1.0, true)
-	draw_texture_rect(_picture, UiKit.fit_rect(_picture, center, 28.0), false)
+	draw_circle(center, DISC_R, DISC, true, -1.0, true)
+	draw_texture_rect(_picture, UiKit.fit_rect(_picture, center, ART), false)
 	if _open > 0.55:
 		draw_string(_font, Vector2(-half + HEIGHT + 2.0, middle + FONT_SIZE * 0.36), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(INK, (_open - 0.55) / 0.45))
 	if fresh:

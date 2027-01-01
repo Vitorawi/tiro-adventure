@@ -19,7 +19,10 @@ static func states() -> Dictionary:
 	var paid: Array = art.call("prizes", {"coins": 15}, 1)
 	var many: Array = art.call("prizes", {"coins": 65, "items": {"bolt": 2, "carrot": 3, "egg": 1}}, 2)
 	var lais := {"key": "lais", "tag": "Laís", "tint": art.call("look", "lais").tint, "bust": art.call("person", "lais")}
+	var merchant := {"key": "merchant", "tag": "Feirante", "tint": art.call("look", "merchant").tint, "bust": art.call("person", "merchant")}
 	return {
+		"feirante_duas_linhas": merchant.merged({"text": "Entregar o pedido especial", "prizes": paid, "btn": "go", "btn_text": "Ir"}),
+		"feirante_caixa": merchant.merged({"text": "Mandar a primeira caixa", "prizes": paid, "btn": "go", "btn_text": "Ir"}),
 		"16_faixa_pedido": vovo.merged({"text": "Colher cenouras", "pips": carrot, "have": 1, "need": 4, "prizes": paid,
 			"btn": "", "btn_text": ""}),
 		"17_faixa_pronta": vovo.merged({"text": "Completou!", "gold": true, "prizes": paid, "btn": "claim", "btn_text": "Pegar"}),

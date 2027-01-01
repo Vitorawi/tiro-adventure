@@ -222,9 +222,18 @@ func point_at(id: String) -> void:
 	_pointed_item = id
 	_sync_hot()
 	if _lesson_on(): return
+	if id == "ball" and _play_menu_ready():
+		# O Ir de brincar já chega com o menu aberto (o caminho do quintal ou a janelinha); só a bolinha = a mãozinha.
+		choose_care("ball")
+		return
 	# O balão do desejo pode estar esperando a fala dele acabar: a mãozinha aparece junto com o balão.
 	_show_hand(POINT_SECONDS if target.is_visible_in_tree() else POINT_SECONDS * 2.0).tap(func() -> Vector2:
 		return target.get_global_rect().get_center() if is_instance_valid(target) and target.is_visible_in_tree() else Vector2.INF)
+
+
+## Há mais de uma brincadeira para escolher agora? (dormindo ou passeando, nada abre)
+func _play_menu_ready() -> bool:
+	return not GameState.dog.sleeping and not GameState.walking() and (GameState.yard_open("ball") or GameState.hide_unlocked())
 
 
 ## A mãozinha mostra o carinho na cabeça dele.

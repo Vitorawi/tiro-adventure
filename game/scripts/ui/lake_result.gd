@@ -1,11 +1,11 @@
 extends Control
 ## Cartão do fim, compacto, na própria lagoa (o Tiro no deque continua à vista). "Pegou!": faixa mordendo a
 ## borda, o peixe nadando na vinheta com a fala num balão, nome e apelido, tamanho com régua fina e recorde, três
-## patinhas + ganhos, prêmios à parte e uma linha de botões (almanaque redondo + "Pescar de novo"). Tocar adianta.
-## "Cará escapou!", no mesmo molde: o peixe indo embora, o motivo com a patinha da cor, a ajuda sugerida e "Tentar de novo".
+## patinhas + ganhos, prêmios à parte e uma linha de botões (almanaque redondo, "De novo" e "Continuar"). Tocar adianta.
+## "Cará escapou!", no mesmo molde: o peixe indo embora, o motivo com a patinha da cor, a ajuda sugerida e os mesmos botões.
 ## Com a geladeira cheia: "Abrir espaço" ou "Soltar". O X da lagoa fica por cima (é do `LakeGame`).
 ## Nós (testes): `ResultCard`, `ResultFish`, `ResultName`, `ResultSays`, `ResultCm`, `ResultNew`, `ResultRecord`,
-## `ResultPaws`, `ResultGains`, `ResultAgain`, `ResultAlmanac`, `ResultRoom`, `ResultRelease`, `ResultStreak`, `ResultWhy`,
+## `ResultPaws`, `ResultGains`, `ResultAgain`, `ResultMap` (Continuar), `ResultAlmanac`, `ResultRoom`, `ResultRelease`, `ResultStreak`, `ResultWhy`,
 ## `ResultTry`, `ResultXp`, `ResultCoins`.
 
 const COIN := "res://assets/sprites/ui/home/step_coin.png"
@@ -84,7 +84,7 @@ func setup(p_game: LakeGame, p_out: Dictionary) -> void:
 		_button(body, "Abrir espaço", "green", 172.0, "ResultRoom", game.make_room, Vector2(_width * 0.5 - 62.0, row_y))
 		_button(body, "Soltar", "yellow", 108.0, "ResultRelease", game.release_fish, Vector2(_width * 0.5 + 88.0, row_y))
 	elif ResourceLoader.exists(ALMANAC):
-		_book_and_again(body, "Pescar de novo", "" if legend else id, row_y)
+		_book_and_again(body, "" if legend else id, row_y)
 	else:
 		_button(body, "Pescar de novo", "green", 232.0, "ResultAgain", game.again, Vector2(_width * 0.5, row_y))
 	if bool(out.first) and not full and not legend:
@@ -179,7 +179,7 @@ func _build_escape(id: String, legend: bool) -> void:
 		_center(body, _xp_pill(xp, "ResultXp"), y + 17.0)
 		y += 38.0
 	if ResourceLoader.exists(ALMANAC):
-		_book_and_again(body, "Tentar de novo", "" if legend else id, y + 32.0)
+		_book_and_again(body, "" if legend else id, y + 32.0)
 	else:
 		_button(body, "Tentar de novo", "green", 232.0, "ResultAgain", game.again, Vector2(_width * 0.5, y + 32.0))
 	if Motion.reduced:
@@ -367,12 +367,15 @@ func _book_button(body: Control, center: Vector2, page: String) -> void:
 	body.add_child(button)
 
 
-## O livro e o botão verde, centrados juntos no miolo.
-func _book_and_again(body: Control, caption: String, page: String, y: float) -> void:
-	var wide := minf(210.0, _width - BOOK - 8.0)
-	var x := roundf((_width - BOOK - 8.0 - wide) * 0.5)
+## O livro, "De novo" e "Continuar" (o verde, que leva ao mapa ou fecha a lagoa), centrados juntos no miolo.
+func _book_and_again(body: Control, page: String, y: float) -> void:
+	var left := 104.0
+	var right := minf(150.0, _width - BOOK - left - 14.0)
+	var x := roundf((_width - BOOK - left - right - 14.0) * 0.5)
 	_book_button(body, Vector2(x + BOOK * 0.5, y), page)
-	_button(body, caption, "green", wide, "ResultAgain", game.again, Vector2(x + BOOK + 8.0 + wide * 0.5, y))
+	x += BOOK + 7.0
+	_button(body, "De novo", "yellow", left, "ResultAgain", game.again, Vector2(x + left * 0.5, y))
+	_button(body, "Continuar", "green", right, "ResultMap", game.go_on, Vector2(x + left + 7.0 + right * 0.5, y))
 
 
 ## Nó sem desenho só para testes e leitores: o texto do que está pintado.

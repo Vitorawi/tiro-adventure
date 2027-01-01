@@ -17,9 +17,11 @@ signal height_changed(height: float)
 
 const BASE_HEIGHT := 58.0
 const WORDS_X := 109.0
+# Com uma pessoa a frase começa depois do braço dela: o do Feirante vai até 110 e encostava na letra.
+const BUST_X := 120.0
 # Com desenhos embaixo da frase a faixa cresce e eles se afastam do cotovelo de quem fala e da borda de baixo.
 const PRIZE_HEIGHT := 68.0
-const PRIZE_X := 118.0
+const PRIZE_X := 120.0
 const PIPS_HEIGHT := 64.0
 const PIPS_X := 115.0
 const BUTTON_NAMES := {"go": "StepGo", "claim": "StepClaim", "give": "StepGive", "open": "StepOpen", "help": "StepHelp", "next": "VoiceNext"}
@@ -520,7 +522,8 @@ func _put_words(content: Dictionary) -> void:
 	elif btn != "":
 		right = 86.0
 	var prizes: Array = content.get("prizes", []) if gold else []
-	_words_x = WORDS_X if prizes.is_empty() else PRIZE_X
+	var start := BUST_X if content.get("bust") is Texture2D else WORDS_X
+	_words_x = start if prizes.is_empty() else PRIZE_X
 	var width := size.x - _words_x - right
 	var need := int(content.get("need", 0))
 	var text := str(content.get("text", ""))
@@ -536,7 +539,7 @@ func _put_words(content: Dictionary) -> void:
 	elif drawn:
 		# Com desenhos a frase fica numa linha só; se nem mais perto de quem fala ela couber, eles saem.
 		drawn = false
-		for x: float in [PIPS_X, WORDS_X]:
+		for x: float in [maxf(start, PIPS_X), start - 5.0]:
 			_words_x = x
 			width = size.x - x - right
 			plan = HomeText.fit(_line, text, width, SIZES, 1)

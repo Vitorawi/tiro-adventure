@@ -311,6 +311,7 @@ func _ready() -> void:
 	_build_balloon()
 	_group(_stage, self, "Stage")
 	_group(_air, self, "Air")
+	DevSkip.put(self, _dev_skip, Vector2(8, 4))
 	_ready_once = true
 	Events.state_changed.connect(_on_state)
 	_place()
@@ -1055,6 +1056,17 @@ func _shut(few: bool) -> void:
 		node.position.y = float(HomeAnim.keys([0.0, 0.5, 0.86, 1.0], [LID_WAIT, LID_ON - 92.0, LID_ON, LID_ON], p, HomeAnim.EASE_IN_OUT))
 		node.scale = HomeAnim.keys([0.0, 0.84, 0.9, 1.0], [Vector2.ONE, Vector2.ONE, Vector2(1.04, 0.86), Vector2.ONE], p)
 		node.rotation = sin(p * PI) * -0.05, HomeAnim.LINEAR, 0.0, _shut_done.bind(sent))
+
+
+## Atalho DEV: a caixa aparece cheia e vai embora valendo `stars` estrelas.
+func _dev_skip(stars: int) -> void:
+	if not phase in ["fill", "full"] or not _flying.is_empty():
+		return
+	var error := GameState.dev_fill_box([1, 3, 6][stars - 1])
+	if error != "":
+		say(error)
+		return
+	_shut(false)
 
 
 func _shut_done(sent: Dictionary) -> void:
