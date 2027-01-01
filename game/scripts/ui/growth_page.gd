@@ -496,7 +496,7 @@ func _open_balloon() -> void:
 	_places.mark(selected)
 	var step := view_of(req)
 	var finished := done(req)
-	var action := not finished and lesson == ""
+	var action := not finished and lesson in ["", "skip"]
 	var counted := not finished and int(step.need) > 1
 	var wide := minf(size.x - 28.0, 300.0)
 	var inner := wide - 32.0
@@ -813,7 +813,7 @@ func _begin_lesson() -> void:
 
 func _say(key: String) -> String:
 	var texts: Dictionary = Database.week_story.growth_lesson[lesson]
-	return str(texts[key]).replace("{now}", str(info.current.name)).replace("{next}", str(info.next.get("name", ""))).replace("{left}", str(steps.size() - count_done()))
+	return str(texts[key]).replace("{price}", str(GameState.star_paw_price())).replace("{now}", str(info.current.name)).replace("{next}", str(info.next.get("name", ""))).replace("{left}", str(steps.size() - count_done()))
 
 
 func _beats() -> Array:
@@ -836,6 +836,11 @@ func _beats() -> Array:
 				{"text": _say("next"), "enter": _hop_next, "hold": 0.7},
 				{"text": _say("steps"), "enter": _reveal_board, "hold": 1.0},
 				{"text": _say("tap"), "target": _some_tile, "hit": _tap_tile, "hold": 0.5}]
+		"skip":
+			return [
+				{"text": _say("tap"), "enter": _reveal_board, "target": _days_tile, "hit": _tap_days, "hold": 0.9},
+				{"text": _say("price"), "enter": _hop_star, "hold": 1.0},
+				{"text": _say("keep"), "enter": _hop_star, "hold": 0.8}]
 	return [{"text": _say("next"), "enter": _hop_next, "hold": 0.6}, {"text": _say("steps"), "enter": _reveal_board, "hold": 1.0}]
 
 
@@ -902,10 +907,31 @@ func _tap_tile(point: Vector2) -> bool:
 	return true
 
 
+func _days_tile() -> Rect2:
+	var thing := tile(_days_id())
+	return thing.get_global_rect() if thing != null else Rect2()
+
+
+## Só o pedido das patinhas responde: é nele que mora o atalho das estrelas.
+func _tap_days(point: Vector2) -> bool:
+	if tile_at(point) != _days_id(): return false
+	if selected != _days_id(): choose(_days_id())
+	return true
+
+
+func _hop_star() -> void:
+	var star := find_child("WayStar", true, false) as Control
+	if star == null or Motion.reduced: return
+	var hop := star.create_tween()
+	for i in 2:
+		hop.tween_property(star, "scale", Vector2.ONE * 1.35, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		hop.tween_property(star, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _lesson_done() -> void:
 	var finished := lesson
 	lesson = ""
-	selected = ""
+	if finished != "skip": selected = ""  # o atalho fica aberto: pular ou não é com a pessoa
 	_held.clear()
 	_grow_on = true
 	_board_on = true

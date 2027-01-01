@@ -51,6 +51,45 @@
     "check": {
       "next": "Falta pouco para ele virar {next}!",
       "steps": "O que não está dourado é o que falta. Toque e siga o Ir."
+    },
+    "skip": {
+      "tap": "Tem um atalho nas patinhas. Toque nelas!",
+      "price": "{price} estrelas valem 1 dia de comidinha.",
+      "keep": "Pular não tira as estrelas de crescer!"
+    }
+  },
+  "path_lesson": {
+    "npc": "lais",
+    "first": {
+      "way": "O quintal virou um caminho de brincadeiras!",
+      "stages": "Cada toquinho é uma brincadeira diferente.",
+      "start": "Vamos começar pela primeira?",
+      "play": "Quanto melhor você joga, mais estrelas!"
+    },
+    "retry": { "again": "Foi quase! Tente mais uma vez." },
+    "stars": {
+      "next": "Com uma estrela, a próxima fase já abre!",
+      "more": "Quer as outras? Jogue de novo quando quiser.",
+      "gate": "Com {need} estrelas, o portão do baú abre!",
+      "go": "A fase {here} está esperando vocês!"
+    },
+    "gate": { "open": "Você juntou {need}! Toque no portão." },
+    "garden": {
+      "new": "Oba, fases novas!",
+      "more": "Cada canto do quintal tem um baú no fim."
+    },
+    "grow": {
+      "help": "As estrelas ajudam o Tiro a crescer!",
+      "count": "Crescer pede {stars}. Vocês já têm {have}!",
+      "lake": "As estrelas da pescaria também contam."
+    },
+    "skip": {
+      "can": "{price} estrelas podem pular 1 dia de comida!",
+      "where": "Toque na carinha dele para ver como."
+    },
+    "progress": {
+      "here": "Aqui ficam suas estrelas e seus prêmios.",
+      "dark": "O que está apagado ainda dá para ganhar!"
     }
   },
   "pace": {

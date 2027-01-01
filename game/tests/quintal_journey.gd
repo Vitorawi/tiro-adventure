@@ -9,6 +9,7 @@ var matches := 0
 
 
 func _run() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	var saver: Node = root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()

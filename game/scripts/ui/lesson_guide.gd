@@ -9,6 +9,7 @@ extends TutorialGuide
 ## meio retoma no mesmo toque. Nós: `LessonGuide`, `TutorialVeil` (só o contorno), `LessonHint`.
 
 const LIST_SEEN := "ui:growth_list"
+const SKIP_SEEN := "ui:star_skip"  ## já viu como as estrelas pulam um dia de comida
 
 static var current: LessonGuide
 
@@ -71,6 +72,8 @@ static func growth_lesson_due() -> String:
 		return "check"
 	if GameState.growth.phase == "puppy" and not GameState.progress.seen.has(LIST_SEEN):
 		return "list"
+	if not GameState.progress.seen.has(SKIP_SEEN) and GameState.star_paw_error() == "":
+		return "skip"
 	return ""
 
 
@@ -82,6 +85,8 @@ static func growth_lesson_done(lesson: String) -> void:
 			GameState.note_growth_lesson()
 		"list":
 			GameState.mark_seen([LIST_SEEN] as Array[String])
+		"skip":
+			GameState.mark_seen([SKIP_SEEN] as Array[String])
 		"tour":
 			WeekTutorial.finish("growth_tour")
 			GameState.finish_growth_tour()

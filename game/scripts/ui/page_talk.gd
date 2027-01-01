@@ -17,6 +17,8 @@ const HINT_AFTER := 2.2
 
 var strip: SpeakerStrip
 var index := -1
+var top := TOP  ## quem já tem coisa nessa altura muda antes do `place`
+var hint_spot := Vector2.INF  ## outro lugar para o "Toque para continuar"
 var _npc := ""
 var _beats: Array = []
 var _more: TextureRect
@@ -70,8 +72,9 @@ func running() -> bool:
 
 func place(area: Vector2) -> void:
 	size = area
+	(strip.get_parent() as Control).position.y = top
 	strip.set_width(minf(area.x - MARGIN * 2.0, 404.0))
-	_hint.position = Vector2(minf(area.x - _hint.size.x - 14.0, 210.0), TOP - 38.0)  # na parede livre, ao lado de quem fala
+	_hint.position = hint_spot if hint_spot != Vector2.INF else Vector2(minf(area.x - _hint.size.x - 14.0, 210.0), top - 38.0)  # na parede livre, ao lado de quem fala
 
 
 ## A fala atual já pode ser passada?
@@ -89,6 +92,13 @@ func target_rect() -> Rect2:
 func advance() -> void:
 	if running():
 		_next()
+
+
+## Fecha no meio, sem contar como terminada.
+func stop() -> void:
+	index = -1
+	_hand.rest()
+	hide()
 
 
 ## Troca só o texto da fala atual (ex.: a resposta ao toque da pessoa).
@@ -124,7 +134,7 @@ func _process(delta: float) -> void:
 	var aimed := beat.has("target")
 	var open := ready_for_tap()
 	_more.visible = open and not aimed
-	_more.position = Vector2(MARGIN + strip.size.x - 33.0, TOP + strip.size.y - 25.0)
+	_more.position = Vector2(MARGIN + strip.size.x - 33.0, top + strip.size.y - 25.0)
 	_more.scale = Vector2.ONE * (1.0 if Motion.reduced else 1.0 + 0.09 * absf(sin(_clock * 3.2)))
 	var wanted := 1.0 if open and not aimed and _age > float(beat.get("hold", HOLD)) + HINT_AFTER else 0.0
 	_hint.modulate.a = move_toward(_hint.modulate.a, wanted, delta * 4.0)
