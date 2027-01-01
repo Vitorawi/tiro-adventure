@@ -128,6 +128,19 @@ var _burst_at := -9.0
 var _bubble_wait := 0.0
 var _rock_shake := 0.0
 var _shown := 0
+# --- o peixe que cresce ---
+var _grow: LakeGrowth          ## null = este peixe não tem estrelas (lendas e o dourado)
+var _grow_well := false        ## já pescou bem este peixe: o gigante está valendo
+var _grow_q := 0.0             ## a barra mostrada, andando até a de verdade
+var _grow_seen := 0.0          ## a última qualidade lida
+var _grow_cm := 0.0            ## os centímetros na hora do último salto
+var _grow_pop := 0.0
+var _grow_down := 0.0
+var _grow_stars: Array[bool] = [false, false]
+var _star_pop: Array[float] = [0.0, 0.0]
+var _star_word := ""
+var _star_age := 9.0
+var _tags: Array[Dictionary] = []  ## "+4 cm" e "encolheu" subindo ao lado do peixe
 var _flow := 0.0
 var _spin := 1
 var _end := Vector2.ZERO
@@ -235,6 +248,18 @@ func _reset() -> void:
 	_bubble_wait = 0.0
 	_rock_shake = 0.0
 	_shown = 0
+	_grow = null if LakeStars.goals(duel.id).is_empty() or not LakeStars.active() else scene.run.growth
+	_grow_well = bool(scene.run.plan.fish[scene.run.hooked].get("well", false))
+	_grow_q = _grow.q if _grow != null else 0.0
+	_grow_seen = _grow_q
+	_grow_cm = LakeGrowth.cm_of(duel.id, LakeGrowth.size_of(_grow_q, _grow_well)) if _grow != null else 0.0
+	_grow_pop = 0.0
+	_grow_down = 0.0
+	_grow_stars = [false, false]
+	_star_pop = [0.0, 0.0]
+	_star_word = ""
+	_star_age = 9.0
+	_tags.clear()
 	_flow = 0.0
 	_spin = 1
 
@@ -583,7 +608,101 @@ func _sizes() -> Array:
 
 ## Em tela baixa o peixe encolhe um pouco para caber entre a água e a palavra.
 func _fish_scale() -> float:
-	return clampf((scene.mid - 166.0 - scene.surface - 24.0) / 80.0, 0.75, 1.0) * LakeArt.fight_scale(duel.id)
+	var grown := 1.0 if _grow == null else 0.66 + 0.68 * LakeGrowth.size_of(_grow_q, _grow_well)
+	if _grow_pop > 0.0 and not scene.reduced:
+		grown *= 1.0 + 0.07 * _grow_pop * sin(scene.clock * 22.0)
+	return clampf((scene.mid - 166.0 - scene.surface - 24.0) / 80.0, 0.75, 1.0) * LakeArt.fight_scale(duel.id) * grown
+
+
+## A barra, o peixe e as plaquinhas acompanham a qualidade da pescaria.
+func _animate_growth(delta: float) -> void:
+	if _grow == null:
+		return
+	_grow_q = _grow.q if scene.reduced else lerpf(_grow_q, _grow.q, minf(1.0, delta * 7.0))
+	_grow_pop = maxf(0.0, _grow_pop - delta * 3.4)
+	_grow_down = maxf(0.0, _grow_down - delta)
+	_star_age += delta
+	for i in 2:
+		_star_pop[i] = maxf(0.0, _star_pop[i] - delta * 2.2)
+	for i in range(_tags.size() - 1, -1, -1):
+		_tags[i].t += delta
+		if _tags[i].t > 0.9:
+			_tags.remove_at(i)
+	if _grow.q < _grow_seen - 0.0001:
+		_grow_down = 0.5
+	_grow_seen = _grow.q
+	var cm := LakeGrowth.cm_of(duel.id, LakeGrowth.size_of(_grow.q, _grow_well))
+	var step := maxf(1.0, LakeGrowth.giant_cm(duel.id) * 0.05)
+	if cm >= _grow_cm + step:
+		_tags.append({"t": 0.0, "text": "+%s cm" % LakeTrio.cm(cm - _grow_cm), "up": true})
+		_grow_cm = cm
+		_grow_pop = 1.0
+	elif cm <= _grow_cm - step:
+		if _tags.is_empty() or bool(_tags[-1].up):
+			_tags.append({"t": 0.0, "text": "encolheu", "up": false})
+		_grow_cm = cm
+	var reached: Array[bool] = [_grow.q >= float(LakeGrowth.cfg().well), _grow_well and _grow.q >= LakeGrowth.giant_quality()]
+	for i in 2:
+		if reached[i] and not _grow_stars[i]:
+			_star_pop[i] = 1.0
+			_star_word = "Gigante!" if i == 1 else "Pescou bem!"
+			_star_age = 0.0
+			Haptics.success()
+			if not scene.reduced:
+				scene.fx.sparks(180.0, _star_y(), LakePen.SUN, 18)
+		_grow_stars[i] = reached[i]
+
+
+func _star_y() -> float:
+	return (scene.surface + scene.mid - 150.0) * 0.5
+
+
+func _draw_growth_fx(pen: LakePen, fish: Dictionary) -> void:
+	for tag in _tags:
+		var k := float(tag.t) / 0.9
+		pen.alpha = minf(1.0, (1.0 - k) * 2.5)
+		pen.text(str(tag.text), clampf(float(fish.x) + 46.0, 70.0, 290.0), float(fish.y) - 30.0 - 34.0 * k, 19.0, Color("ffe27a") if tag.up else Color("ff8a76"), "center", 4.5, LakePen.INK)
+		pen.alpha = 1.0
+	if _star_age < 1.15 and _star_word != "":
+		var pop := 1.0 if scene.reduced else scene.fx.word_pop(_star_age)
+		var gone := clampf((1.15 - _star_age) / 0.2, 0.0, 1.0)
+		pen.piece("star_on", 180.0, _star_y() - 34.0, 66.0 * pop, gone)
+		if gone >= 1.0:
+			pen.word(_star_word, LakePen.SUN, _star_y() + 16.0, pop)
+
+
+## A placa do tamanho: nome, centímetros e a barra com as estrelas que ela alcança.
+func _draw_size(pen: LakePen) -> void:
+	var x := 86.0
+	var y := scene.top - 2.0
+	var rare := LakeArt.shiny == duel.id
+	pen.box(x, y + 3.0, 160.0, 56.0, 14.0, PANEL_SHADE)
+	pen.box(x, y, 160.0, 56.0, 14.0, LakePen.CREAM, 2.6, PANEL_EDGE)
+	if rare:
+		pen.piece("rare_3", x + 15.0, y + 15.0, 26.0)
+	var size := LakeGrowth.size_of(_grow_q, _grow_well)
+	var cm := "%d cm" % roundi(LakeGrowth.cm_of(duel.id, size))
+	var cm_w := LakePen.text_width(cm, 17.0)
+	var from := x + (29.0 if rare else 12.0)
+	pen.text(_title, from, y + 16.0, 16.0, LakePen.INK, "left", 0.0, LakePen.INK, x + 148.0 - cm_w - 8.0 - from)
+	pen.save()
+	pen.move(x + 148.0, y + 16.0)
+	pen.grow(1.0 + 0.25 * _grow_pop, 1.0 + 0.25 * _grow_pop)
+	pen.text(cm, -cm_w, 0.0, 17.0, Color("d8402a") if _grow_down > 0.0 else Color("c96a00"), "left")
+	pen.restore()
+	var left := x + 13.0
+	var wide := 134.0
+	var at := y + 40.0
+	pen.segment(left, at, left + wide, at, 11.0, LakePen.INK)
+	pen.segment(left, at, left + wide, at, 7.5, Color("e9d3a6"))
+	var fill := LakeGrowth.bar(_grow_q, _grow_well)
+	if fill > 0.01:
+		pen.segment(left, at, left + wide * fill, at, 7.5, Color("f0705a") if _grow_down > 0.0 else Color("ffb21e"))
+	var marks: Array[float] = [LakeGrowth.bar(float(LakeGrowth.cfg().well), _grow_well)]
+	if _grow_well:
+		marks.append(LakeGrowth.bar(LakeGrowth.giant_quality(), true))
+	for i in marks.size():
+		pen.piece("star_on" if _grow_stars[i] else "star_off", left + wide * marks[i], at, 24.0 * (1.0 + 0.9 * _star_pop[i]))
 
 
 func _fish_depth() -> float:
@@ -680,6 +799,7 @@ func _choose_word(delta: float) -> void:
 
 
 func _animate(delta: float) -> void:
+	_animate_growth(delta)
 	var reduced := scene.reduced
 	for b in _bubbles:
 		b.y -= b.v * delta
@@ -868,6 +988,8 @@ func draw(pen: LakePen) -> void:
 		_draw_hands(pen, paw)
 	_draw_score(pen)
 	scene.fx.draw(pen)
+	if _grow != null:
+		_draw_growth_fx(pen, fish)
 	if fighting:
 		_draw_word(pen)
 	if _flash > 0.0 and not scene.reduced:
@@ -1467,8 +1589,7 @@ func _bead(pen: LakePen, x: float, y: float) -> void:
 	pen.disc(x, y, 5.6, KNOT_GOLD)
 
 
-func _draw_score(pen: LakePen) -> void:
-	var top := scene.top
+func _draw_name(pen: LakePen, top: float) -> void:
 	# placa do nome, com uma bolinha por rodada
 	pen.box(110.0, top + 3.0, 140.0, 48.0, 13.0, PANEL_SHADE)
 	pen.box(110.0, top, 140.0, 48.0, 13.0, LakePen.CREAM, 2.6, PANEL_EDGE)
@@ -1479,13 +1600,23 @@ func _draw_score(pen: LakePen) -> void:
 		var now := i == duel.stage
 		pen.disc(x, top + 56.0, 6.6 if now else 5.0, LakePen.INK)
 		pen.disc(x, top + 56.0, 4.4 if now else 3.0, LakePen.SUN if i <= duel.stage else LakePen.CREAM)
+
+
+func _draw_score(pen: LakePen) -> void:
+	var top := scene.top
+	if _grow != null:
+		_draw_size(pen)
+	else:
+		_draw_name(pen, top)
 	if duel.help != "":  # a ajuda da vez, ao lado do nome
 		var id := "piece_" + duel.help
 		var s := LakeArt.size(id)
 		s *= 30.0 / maxf(s.x, s.y)
-		pen.disc(84.0, top + 24.0, 20.0, LakePen.INK)
-		pen.disc(84.0, top + 24.0, 17.6, LakePen.CREAM)
-		pen.image(id, 84.0 - s.x / 2.0, top + 24.0 - s.y / 2.0, s.x, s.y)
+		var hx := 84.0 if _grow == null else 279.0
+		var hy := top + (24.0 if _grow == null else 56.0)
+		pen.disc(hx, hy, 20.0, LakePen.INK)
+		pen.disc(hx, hy, 17.6, LakePen.CREAM)
+		pen.image(id, hx - s.x / 2.0, hy - s.y / 2.0, s.x, s.y)
 	# nós: contas douradas num cordão
 	var y := top + 24.0
 	pen.segment(_knot_x(0), y, _knot_x(duel.knots_max - 1), y, 4.4, LakePen.INK)

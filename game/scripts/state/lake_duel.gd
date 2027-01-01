@@ -62,6 +62,7 @@ var prize: Dictionary = {}  ## bolha: {x, y, base, t, px, py}; {} = nenhuma
 var prizes := 0
 var time := 0.0
 var events: Array = []
+var emitted := 0  ## quantos já saíram: quem só olha a briga não depende de a tela esvaziar `events`
 var fleeing := false
 
 # O que o jeito mostra na tela.
@@ -205,6 +206,7 @@ func emit(type: String, extra: Dictionary = {}) -> void:
 	var event := {"type": type}
 	event.merge(extra)
 	events.append(event)
+	emitted += 1
 
 
 ## Números da rodada `i`, com o jeito dela por baixo.

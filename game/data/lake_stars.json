@@ -1,35 +1,20 @@
 {
   "schema": 1,
   "active": true,
-  "goal_kinds": {
-    "catch": "Pegar",
-    "cm": "Um grande: {n} cm",
-    "quick": "Toque rápido no azul",
-    "knots": "Boa pesca: sem perder nó",
-    "calm": "Sem dar susto nele",
-    "bubbles": "{n} bolhas no caminho",
-    "night": "Pescar à noite",
-    "ace": "Toque rápido e nenhum nó"
-  },
-  "fish": {
-    "fish_lambari": [["catch"], ["knots"], ["cm", 12]],
-    "fish_barrigudinho": [["catch"], ["bubbles", 2], ["cm", 5]],
-    "fish_tilapia": [["catch"], ["quick"], ["cm", 32]],
-    "fish_cara": [["catch"], ["calm"], ["cm", 17]],
-    "fish_mandi": [["catch"], ["night"], ["cm", 23]],
-    "fish_piau": [["catch"], ["ace"], ["cm", 29]],
-    "fish_carp": [["catch"], ["calm"], ["cm", 61]],
-    "fish_pacu": [["catch"], ["quick"], ["cm", 49]],
-    "fish_curimbata": [["catch"], ["bubbles", 2], ["cm", 51]],
-    "fish_tambaqui": [["catch"], ["knots"], ["cm", 75]],
-    "fish_matrinxa": [["catch"], ["ace"], ["cm", 47]],
-    "fish_cascudo": [["catch"], ["night"], ["cm", 37]],
-    "fish_traira": [["catch"], ["calm"], ["cm", 44]],
-    "fish_tucunare": [["catch"], ["quick"], ["cm", 58]],
-    "fish_aruana": [["catch"], ["bubbles", 2], ["cm", 76]],
-    "fish_pintado": [["catch"], ["knots"], ["cm", 92]],
-    "fish_pirarara": [["catch"], ["night"], ["cm", 102]],
-    "fish_poraque": [["catch"], ["ace"], ["cm", 116]]
+  "goals": ["Pegou", "Pescou bem", "Gigante"],
+  "growth": {
+    "follow": 0.45, "taps": 0.35, "red": 0.2, "good": 0.35, "need": 22, "burn": 0.05, "snap": 0.1, "prize": 0.03, "hook": 0.04, "late": 0.035,
+    "well": 0.58, "giant": 0.76, "small_top": 0.68, "big_base": 0.14,
+    "even": {
+      "fish_lambari": 0.95, "fish_barrigudinho": 1.02, "fish_tilapia": 0.96, "fish_cara": 0.96, "fish_mandi": 0.94, "fish_piau": 0.91,
+      "fish_carp": 0.96, "fish_pacu": 1.1, "fish_curimbata": 0.97, "fish_tambaqui": 1.03, "fish_matrinxa": 1.07, "fish_cascudo": 1.17,
+      "fish_traira": 0.96, "fish_tucunare": 1.07, "fish_aruana": 1.06, "fish_pintado": 1.0, "fish_pirarara": 1.03, "fish_poraque": 0.92,
+      "fish_golden": 1.02
+    },
+    "patience": {
+      "all": 7.5, "fish_pacu": 9.0, "fish_matrinxa": 9.5, "fish_tambaqui": 9.0, "fish_cascudo": 9.0, "fish_poraque": 8.5,
+      "fish_aruana": 9.0, "fish_pirarara": 14.0, "fish_golden": 8.5
+    }
   },
   "places": [
     {
@@ -107,15 +92,7 @@
     }
   ],
   "crown": {"coins": 60},
-  "shiny": {
-    "from_place": "juncos",
-    "first": 3,
-    "chance": 0.2,
-    "limit": 8,
-    "coins": 15,
-    "fish": ["fish_lambari", "fish_barrigudinho", "fish_tilapia", "fish_cara", "fish_mandi", "fish_piau"]
-  },
-  "size_pity": 3,
+  "shiny": { "from_place": "juncos", "first": 3, "chance": 0.25, "limit": 8, "stars": 2 },
   "map": {
     "gates": {"juncos": 574, "toca": 880, "meio": 1186, "pedras": 1576, "fundo": 1970, "abismo": 2362},
     "end": 2850,

@@ -23,10 +23,8 @@ const TIP := Vector2(214.0, SEA - 118.0)  ## ponta da vara, de onde a linha desc
 const FOCUS := 0.4  ## altura da tela onde a isca fica
 const REACH := 128.0  ## quem está a esta distância da isca é quem vem
 const TRAY := 92.0
-const ICONS := {"catch": "net", "cm": "goal_cm", "quick": "hand", "knots": "knots", "calm": "anger", "bubbles": "bubbles",
-		"night": "badge_moon", "ace": "paw_on"}
 const ART := ["water", "shore", "jetty", "lily", "rocks", "rock_cave", "chest_closed", "chest_open", "trophy", "star_on", "star_off",
-		"goal_cm", "net", "hand", "knots", "anger", "bubbles", "badge_moon", "paw_on", "rare_3", "bait_worm", "bait_dough", "bait_lure", "golden_worm",
+		"hand", "rare_3", "bait_worm", "bait_dough", "bait_lure", "golden_worm",
 		"wood_close", "wood_disc", "book", "coin", "piece_float", "pup_wag", "pup_wag_tail", "rod_flat_bamboo_rod", "rod_flat_reel_rod", "rod_flat_angler_rod",
 		"rod_head_bamboo_rod", "rod_head_reel_rod", "rod_head_angler_rod"]
 const SWIPE := 9.0
@@ -41,7 +39,7 @@ var spots: Dictionary = {}  ## o que dá para tocar agora: nome -> Rect2 (u da t
 var world_end := 1450.0
 
 var _pen := LakePen.new()
-var _fish: Array[Dictionary] = []  ## {id, band, place, x, y, wide, tall, ph, sp, span, px, py, dir, face, pop, known, stars, shiny, open}
+var _fish: Array[Dictionary] = []  ## {id, band, place, x, y, wide, tall, ph, sp, span, px, py, dir, face, pop, known, stars, rare (estrelas do raro), best_q, best_cm, open}
 var _gates: Array[Dictionary] = []  ## {id, name, y, end, need, rod, open (0..1), shake}
 var rod := 0  ## a vara escolhida (0 bambu, 1 molinete, 2 pescador)
 var hook := 340.0  ## onde a isca está agora, no mundo do mapa
@@ -123,7 +121,7 @@ func _read() -> void:
 			_gates.append({"id": str(one.id), "name": str(one.name), "y": float(plan.gates[one.id]), "need": int(one.need), "rod": str(one.rod), "open": 0.0,
 					"end": float(plan.gates.get(next, plan.end)) + 30.0, "shake": 9.0})
 	var golden: Array = plan.fish.fish_golden
-	_add({"id": "fish_golden", "known": GameState.fish_known("fish_golden"), "stars": [], "shiny": 0}, "raso", "toca", Vector2(golden[0], golden[1]),
+	_add({"id": "fish_golden", "known": GameState.fish_known("fish_golden"), "stars": []}, "raso", "toca", Vector2(golden[0], golden[1]),
 			float(golden[2]), GameState.lake_place_open("toca"))
 	# O desenho da água acaba no chão de areia: entre o começo e ele cabem quantos pares de miolo forem precisos.
 	_middle = maxi(0, ceili((float(plan.end) - SEA - 1200.0) / (MIDDLE * 2.0)))
@@ -140,13 +138,15 @@ func _add(row: Dictionary, band: String, place: String, at: Vector2, wide: float
 	var seed_value := absf(sin(at.x * 12.9 + at.y * 7.3))
 	_fish.append({"id": str(row.id), "band": band, "place": place, "x": at.x, "y": at.y, "wide": wide, "tall": wide * art.y / maxf(1.0, art.x),
 			"ph": seed_value * 6.0, "sp": 0.32 + 0.14 * seed_value, "span": minf(44.0, minf(at.x, 360.0 - at.x) - wide * 0.5 - 6.0), "px": at.x, "py": at.y,
-			"dir": 1.0, "face": 1.0, "pop": 9.0, "known": int(row.known), "stars": (row.stars as Array).duplicate(), "shiny": int(row.shiny), "open": open})
+			"dir": 1.0, "face": 1.0, "pop": 9.0, "known": int(row.known), "stars": (row.stars as Array).duplicate(), "open": open,
+			"rare": LakeStars.rare_stars() if bool(row.get("rare", false)) else 0, "best_q": float(row.get("best_q", 0.0)), "best_cm": float(row.get("best_cm", 0.0))})
 
 
 ## A barra do alto: o próximo canto fechado; tudo aberto, todas as estrelas da lagoa.
 func _bars() -> void:
 	_total = 0
 	for one in _fish:
+		_total += int(one.rare)
 		for star: int in one.stars:
 			_total += star
 	if not _gates.is_empty():
@@ -159,7 +159,8 @@ func _bars() -> void:
 		_from = 0
 		_need = 0
 		for one in _fish:
-			_need += (one.stars as Array).size()
+			if not (one.stars as Array).is_empty():
+				_need += LakeStars.PER_FISH + LakeStars.rare_stars()
 	_crown = _gates.is_empty() and _total >= _need
 
 
@@ -184,7 +185,7 @@ func _read_visit() -> void:
 	elif GameState.lake_place_open("juncos"):
 		y = 578.0
 	_visit = {"id": id, "x": 180.0, "y": y, "wide": float(home.wide) * 1.08, "tall": float(home.tall) * 1.08, "ph": 0.0, "sp": 0.6, "span": 116.0,
-			"px": 180.0, "py": y, "dir": 1.0, "face": 1.0, "pop": 9.0, "open": true, "known": 2, "stars": [], "shiny": 0}
+			"px": 180.0, "py": y, "dir": 1.0, "face": 1.0, "pop": 9.0, "open": true, "known": 2, "stars": [], "rare": 0}
 
 
 func _of(id: String) -> Dictionary:
@@ -218,6 +219,7 @@ func enter(out: Dictionary = {}) -> void:
 	var id := str(out.get("fish", ""))
 	var now := _of(id)
 	var fresh: Array = out.get("new_stars", [])
+	var gold := int(out.get("rare_stars", 0))  # as estrelas do raro voam depois das três
 	var caught := bool(out.get("caught", false)) and not now.is_empty() and str(out.get("full", "")) == ""
 	if caught and not Motion.reduced:
 		var before: Dictionary = old.get(id, {})
@@ -226,13 +228,14 @@ func enter(out: Dictionary = {}) -> void:
 		var known := int(now.known)
 		for i: int in fresh:
 			now.stars[i] = 0
-		_total = old_total if not fresh.is_empty() else _total
+		now.rare = int(now.rare) - gold
+		_total = old_total if not fresh.is_empty() or gold > 0 else _total
 		_bar = _bar_goal()
 		_coins = GameState.coins
 		if first:
 			now.known = 1
 		_look(float(now.y) - height * 0.4, 0.45)
-		_cue(0.55 if first or not fresh.is_empty() else 0.1, func() -> void:
+		_cue(0.55 if first or gold > 0 or not fresh.is_empty() else 0.1, func() -> void:
 			now.known = known
 			if first:
 				now.pop = 0.0
@@ -245,7 +248,14 @@ func enter(out: Dictionary = {}) -> void:
 					_total += 1
 					_bump.star = 0.0
 					Haptics.tap()))
-		_cue(0.95 if not fresh.is_empty() else 0.1, func() -> void: _bars())
+		for i in gold:
+			_cue(0.24, func() -> void:
+				now.rare += 1
+				_send("star_on", Vector2(float(now.px) + 44.0, _star_at(now, 1).y), Vector2(33.0, _top() + 23.0), 34.0, func() -> void:
+					_total += 1
+					_bump.star = 0.0
+					Haptics.tap()))
+		_cue(0.95 if not fresh.is_empty() or gold > 0 else 0.1, func() -> void: _bars())
 	elif id != "" and not now.is_empty():
 		scroll = clampf(float(now.y) - height * 0.4, 0.0, _max_scroll())
 	elif out.is_empty():
@@ -546,7 +556,7 @@ func finger_move(id: int, at: Vector2) -> void:
 	_travel += by.length()
 	if _travel <= SWIPE:
 		return
-	if _held in ["go", "close", "cast"] or _held.begins_with("rod:"):
+	if _held in ["go", "more", "close", "cast"] or _held.begins_with("rod:"):
 		return
 	_held = ""
 	if busy() or card != "":
@@ -561,7 +571,7 @@ func finger_up(id: int) -> void:
 	_finger = -99
 	var hit := _held
 	_held = ""
-	if _travel <= SWIPE or hit in ["go", "close", "cast"] or hit.begins_with("rod:"):
+	if _travel <= SWIPE or hit in ["go", "more", "close", "cast"] or hit.begins_with("rod:"):
 		if _spot(_finger_at) == hit:
 			press(hit)
 
@@ -580,7 +590,7 @@ func _spot(at: Vector2) -> String:
 	return ""
 
 
-## Toca num alvo pelo nome: "fish:<id>", "visit", "gate:<canto>", "rod:<vara>", "cast", "bar", "go", "close", "card", "exit", "book".
+## Toca num alvo pelo nome: "fish:<id>", "visit", "gate:<canto>", "rod:<vara>", "cast", "bar", "go", "more", "close", "card", "exit", "book".
 func press(hit: String) -> void:
 	if hit == "exit":
 		game.ask_exit()
@@ -589,6 +599,8 @@ func press(hit: String) -> void:
 		return
 	if hit == "book":
 		game.open_almanac()
+	elif hit == "more":
+		game.open_almanac(str(_of(card).id))
 	elif hit == "go":
 		_go()
 	elif hit == "close" or hit == "":
@@ -889,7 +901,7 @@ func _draw_fish(one: Dictionary) -> void:
 		for i in (one.stars as Array).size():
 			var at := _star_at(one, i)
 			_pen.piece("star_on" if int(one.stars[i]) > 0 else "star_off", at.x, at.y, 22.0)
-		if int(one.shiny) > 0:
+		if int(one.rare) > 0:
 			_pen.piece("rare_3", float(one.px) + 44.0, _star_at(one, 1).y, 21.0)
 	if str(one.id) in _asked:
 		var hop := absf(sin(_clock * 3.0)) * 4.0
@@ -1026,8 +1038,8 @@ func _draw_card() -> void:
 	var golden := card == "fish_golden"
 	var id := str(one.id)
 	var known := int(one.known) >= 2 or rare
-	var goals: Array = [] if rare or golden else LakeStars.goals(id)
-	var tall := 76.0 + (goals.size() * 53.0 if not goals.is_empty() else 84.0) + 66.0
+	var plain := not rare and not golden
+	var tall := 76.0 + (LakeTrio.TALL + 8.0 + (LakeTrio.RARE + 8.0 if known else 0.0) if plain else 84.0) + 66.0
 	var y := minf(float(one.py) - scroll + float(one.tall) * 0.5 + 42.0, height - tall - 20.0)
 	var x := 10.0
 	var tip := clampf(float(one.px), 40.0, 300.0)
@@ -1043,53 +1055,58 @@ func _draw_card() -> void:
 	var def := LakeFishing.species_def(id)
 	var title := Database.item_name(id)
 	if rare:
-		title += " brilhante!"
+		title += " raro!"
 	elif not known:
 		title = "Quem será?"
 	_pen.text(title, x + 18.0, y + 29.0, 22.0, LakePen.INK, "left", 0.0, LakePen.INK, 270.0)
 	var sub := str(def.nick)
 	if rare:
-		sub = "Peixe raro: só uma chance!"
+		sub = "Só uma chance hoje!"
 	elif golden:
 		sub = "Sem perder nenhum nó"
 	elif known:
-		sub += " · seu maior: %s cm" % _cm(float(GameState.fishing.record(id).get("best_cm", 0.0)))
+		sub = "Seu maior: %s cm" % LakeTrio.cm(float(one.best_cm))
 	_pen.text(sub, x + 18.0, y + 53.0, 15.0, LakeWindow.SOFT, "left", 0.0, LakePen.INK, 300.0)
 	var row := y + 72.0
-	if goals.is_empty():
+	if not plain:
 		_pen.alpha = k
 		if rare:
-			_pen.piece("rare_3", 130.0, row + 34.0, 62.0 + 3.0 * sin(_clock * 4.0))
-			_pen.piece("coin", 206.0, row + 34.0, 34.0)
-			_pen.text("+%d" % int(LakeStars.data().shiny.coins), 228.0, row + 35.0, 22.0, LakePen.INK, "left")
+			_pen.piece("rare_3", 92.0, row + 34.0, 58.0 + 3.0 * sin(_clock * 4.0))
+			for i in LakeStars.rare_stars():
+				_pen.piece("star_on", 142.0 + i * 36.0, row + 34.0, 36.0)
+			_pen.text("+%d estrelas" % LakeStars.rare_stars(), 202.0, row + 35.0, 20.0, LakePen.INK, "left")
 		else:
 			_pen.piece("golden_worm", 180.0, row + 34.0, 52.0)
 		row += 84.0
-	for i in goals.size():
-		var goal: Array = goals[i]
-		var on := int(one.stars[i]) > 0
-		var slide := 1.0 if Motion.reduced else clampf((_card_t - 0.05 - i * 0.05) / 0.22, 0.0, 1.0)
-		draw_goal(_pen, Rect2(x + 14.0 - (1.0 - slide) * 18.0, row, CARD_W - 28.0, 46.0), goal, on, slide)
-		row += 53.0
-	_green(Rect2(x + 14.0, row + 3.0, CARD_W - 28.0, 50.0), "Pescar", _bait_of(id), _held == "go", k)
+	else:
+		var inner := CARD_W - 28.0
+		LakeTrio.paint(_pen, Rect2(x + 14.0, row, inner, LakeTrio.TALL), id, one.stars, LakeTrio.fills(id, one.stars, float(one.best_q), float(one.best_cm)), k)
+		row += LakeTrio.TALL + 8.0
+		if known:
+			LakeTrio.paint_rare(_pen, Rect2(x + 14.0, row, inner, LakeTrio.RARE), id, int(one.rare), k)
+			row += LakeTrio.RARE + 8.0
+	var go := Rect2(x + 14.0, row + 3.0, CARD_W - 28.0, 50.0)
+	spots["card"] = Rect2(x, y - 6.0, CARD_W, tall + 12.0)
+	if plain:
+		var more := Rect2(go.position, Vector2(118.0, 50.0))
+		_cream(more, "Ver mais", "book", _held == "more", k)
+		go = Rect2(more.end.x + 8.0, more.position.y, go.size.x - 126.0, 50.0)
+		spots["more"] = more.grow(3.0)
+	_green(go, "Pescar", _bait_of(id), _held == "go", k)
 	_pen.piece("wood_close", x + CARD_W - 12.0, y + 6.0, 42.0, k)
 	_pen.restore()
-	spots["card"] = Rect2(x, y - 6.0, CARD_W, tall + 12.0)
-	spots["go"] = Rect2(x + 8.0, row - 3.0, CARD_W - 16.0, 62.0)
+	spots["go"] = go.grow(4.0)
 	spots["close"] = Rect2(x + CARD_W - 38.0, y - 22.0, 52.0, 52.0)
 
 
-## Uma linha de desafio: desenho, texto e a estrela. Usada também pelo cartão do fim.
-static func draw_goal(pen: LakePen, rect: Rect2, goal: Array, on: bool, a := 1.0, star := 1.0) -> void:
-	pen.alpha = a
-	pen.box(rect.position.x, rect.position.y, rect.size.x, rect.size.y, 15.0, Color("ffefb4") if on else Color.WHITE, 2.0, Color("f0bd3c") if on else Color("ecd3a4"))
-	var icon := str(ICONS[str(goal[0])])
-	var art := LakeArt.size(icon)
-	var mid := rect.position.y + rect.size.y * 0.5
-	pen.piece(icon, rect.position.x + 26.0, mid, 34.0 * art.x / maxf(art.x, art.y), a)
-	pen.alpha = a
-	pen.text(LakeStars.goal_text(goal), rect.position.x + 52.0, mid, 17.0, LakePen.INK, "left", 0.0, LakePen.INK, rect.size.x - 100.0)
-	pen.piece("star_on" if on else "star_off", rect.end.x - 25.0, mid, 34.0 * star, a)
+func _cream(rect: Rect2, text: String, icon: String, down: bool, a: float) -> void:
+	var y := rect.position.y + (3.0 if down else 0.0)
+	_pen.alpha = a
+	_pen.box(rect.position.x, rect.position.y + 4.0, rect.size.x, rect.size.y, 17.0, Color("b98444"))
+	_pen.box(rect.position.x, y, rect.size.x, rect.size.y, 17.0, Color("fff3d6"), 2.4, Color("c99352"))
+	_pen.piece(icon, rect.position.x + 23.0, y + rect.size.y * 0.5, 27.0, a)
+	_pen.alpha = a
+	_pen.text(text, rect.position.x + 40.0, y + rect.size.y * 0.5, 17.0, LakePen.INK, "left", 0.0, LakePen.INK, rect.size.x - 46.0)
 
 
 func _green(rect: Rect2, text: String, icon: String, down: bool, a: float, px := 22.0) -> void:
@@ -1103,10 +1120,6 @@ func _green(rect: Rect2, text: String, icon: String, down: bool, a: float, px :=
 	_pen.piece(icon, x - wide * 0.5 - px * 0.5 + 1.0, y + rect.size.y * 0.5, px * 1.36, a)
 	_pen.alpha = a
 	_pen.text(text, x + 10.0, y + rect.size.y * 0.5, px, Color.WHITE, "center", 5.0, Color("35650d"))
-
-
-func _cm(value: float) -> String:
-	return str(int(value)) if is_equal_approx(value, roundf(value)) else ("%.1f" % value).replace(".", ",")
 
 
 func _draw_chest() -> void:

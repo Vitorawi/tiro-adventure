@@ -388,7 +388,7 @@ func _trial_outcome() -> Dictionary:
 	var data := run.result()
 	return {"trial": true, "caught": bool(data.caught), "fish": str(data.id), "legend": bool(data.legend), "cm": float(data.cm), "class": str(data["class"]),
 			"class_index": int(data.class_index), "qty": int(data.qty), "perfect": bool(data.perfect), "paws": int(data.paws), "knots_lost": int(data.knots_lost),
-			"first": false, "record": false, "previous_cm": 0.0, "xp": 0, "level": 1, "level_up": false, "streak": 0, "bubbles": 0, "items": {}, "chest": {},
+			"q": float(data.q), "size": float(data.size), "weak": str(data.weak), "first": false, "record": false, "previous_cm": 0.0, "xp": 0, "level": 1, "level_up": false, "streak": 0, "bubbles": 0, "items": {}, "chest": {},
 			"coins": 0, "full": "", "reason": str(data.reason), "why": str(data.why), "help": LakeFishing.help_for_fail(str(data.why), LakeFishing.data().helps.keys(), run.piece),
 			"piece": run.piece, "challenge": {}, "almanac": [], "new_floats": []}
 

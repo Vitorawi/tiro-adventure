@@ -2066,6 +2066,49 @@ func _sync_path_stats() -> void:
 	progress.stats["play_stars"] = yard_stars_total() + lake_star_total()  # quintal e lagoa juntos: o crescer pede estrelas, não o lugar
 
 
+## Estrelas do quintal e da lagoa que ainda dá para trocar. O total (`play_stars`), que abre lugares e conta para crescer,
+## nunca diminui: o que já foi trocado fica anotado à parte, em `week.star_paws`.
+func stars_to_trade() -> int:
+	var spent := 0
+	for key: String in week.star_paws:
+		spent += int(week.star_paws[key])
+	return maxi(0, yard_stars_total() + lake_star_total() - spent)
+
+
+func star_paw_price() -> int:
+	return int(Database.growth.get("star_paw", {}).get("stars", 10))
+
+
+## Quem perdeu um dia troca estrelas pela patinha que falta: só enquanto a fase pede patinhas, uma por dia.
+func star_paw_error() -> String:
+	if not food_lesson_done():
+		return "Primeiro aprenda o dia e a noite"
+	var missing := false
+	for req: Dictionary in growth_info().requirements:
+		if str(req.get("counter", "")) == "well_fed_day" and not bool(req.done):
+			missing = true
+	if not missing:
+		return "Não falta patinha agora"
+	if week.star_paws.has(str(_routine_day_number())):
+		return "Hoje você já trocou uma. Amanhã tem outra!"
+	var short := star_paw_price() - stars_to_trade()
+	return "" if short <= 0 else ("Falta 1 estrela" if short == 1 else "Faltam %d estrelas" % short)
+
+
+func buy_star_paw() -> String:
+	var error := star_paw_error()
+	if error != "":
+		return error
+	_week_touch()
+	var day := _routine_day_number()
+	week.star_paws[str(day)] = star_paw_price()
+	_count("well_fed_day")
+	_count("star_paw")
+	Events.paw_earned.emit(day)
+	_changed()
+	return ""
+
+
 ## Atalho DEV: pega peixes de verdade no mapa da lagoa (2 estrelas em cada) até ter `target`, e abre os cantos no caminho.
 func _dev_lake(counter: String, target: int) -> void:
 	for place: Dictionary in LakeStars.places():
@@ -10386,14 +10429,11 @@ func start_lake_cast(piece: String = "", target: String = "") -> Dictionary:
 	if target != "" and (lake_fish_open(target) or target in wants.ids or not LakeStars.goals(target).size() > 0):
 		(wants.ids as Array).erase(target)
 		(wants.ids as Array).push_front(target)
-		if _size_star_due(target):
-			wants.large = true  # o garantido vem primeiro no plano: é ele que cresce
 	var chest: Dictionary = Database.fishing.get("chest", {})
 	var rods: Dictionary = Database.fishing.rods
 	var plan := LakeFishing.plan({
 		"level": fishing_level(), "seed": seed_value, "rod": rod, "bait": fishing.bait, "piece": piece,
-		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "want_large": wants.large,
-		"pity": fishing.since_large >= int(Database.fishing.pity_large), "tutorial": not fishing.tutorial.done,
+		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "well": _lake_well(), "tutorial": not fishing.tutorial.done,
 		"legend": _lake_legend(rng), "help": _lake_help(), "rare_wait": fishing.rare_wait, "closed": _lake_closed(),
 		"chest_ok": fishing.tutorial.done and int(rods[best].tier) >= int(rods.get(str(chest.get("from_rod", "")), {}).get("tier", 99)),
 	})
@@ -10502,7 +10542,7 @@ func lake_finish(report: Dictionary = {}, live: LakeFishing.Run = null) -> Dicti
 	var id := str(c.fish)
 	var out := {"caught": bool(data.caught), "fish": id, "legend": bool(data.legend), "cm": float(data.cm), "class": str(data["class"]),
 			"class_index": int(data.class_index), "qty": int(data.qty), "perfect": bool(data.perfect), "paws": int(data.paws),
-			"knots_lost": int(data.knots_lost), "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
+			"knots_lost": int(data.knots_lost), "q": float(data.q), "size": float(data.size), "weak": str(data.weak), "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
 			"level": fishing_level(), "level_up": false, "streak": fishing.streak, "bubbles": (data.bubbles as Array).size(),
 			"items": {}, "chest": {}, "coins": 0, "full": "", "reason": str(data.reason), "why": str(data.why), "help": lake_help_for(run), "piece": run.piece,
 			"challenge": {}, "almanac": [], "new_floats": [],
@@ -10769,23 +10809,34 @@ func _lake_almanac(out: Dictionary) -> void:
 
 # --- Estrelas da pesca (docs/plans/pesca_estrelas/README.md) ---
 
-## As três estrelas de um peixe. O que os recordes já provam (pegou, tamanho, linha inteira) vale para saves antigos.
+## As três estrelas de um peixe: pegou, pescou bem, gigante. O que os recordes já provam vale para saves antigos.
 func lake_fish_stars(id: String) -> Array[int]:
+	if LakeStars.goals(id).is_empty():
+		return []
 	var saved: Array = fishing.stars.get(id, [0, 0, 0])
 	var record := fishing.record(id)
-	var out: Array[int] = []
-	var goals := LakeStars.goals(id)
-	for i in goals.size():
-		var on := int(saved[i]) > 0
-		if not on and int(record.get("count", 0)) > 0:
-			match str(goals[i][0]):
-				"catch":
-					on = true
-				"cm":
-					on = float(record.get("best_cm", 0.0)) >= float(goals[i][1])
-				"knots":
-					on = int(record.get("perfects", 0)) > 0
-		out.append(int(on))
+	var out: Array[int] = [int(int(saved[0]) > 0), int(int(saved[1]) > 0), int(int(saved[2]) > 0)]
+	if int(record.get("count", 0)) > 0:
+		out[0] = 1
+		if int(record.get("perfects", 0)) > 0:
+			out[1] = 1
+		if float(record.get("best_cm", 0.0)) >= LakeGrowth.giant_cm(id):
+			out[2] = 1
+	return out
+
+
+## Já pegou o raro deste peixe? Vale mais estrelas, além das três.
+func lake_fish_rare(id: String) -> bool:
+	return int(fishing.shiny.get("caught", {}).get(id, 0)) > 0
+
+
+## Peixes que a pessoa já pescou bem: deles pode vir o gigante.
+func _lake_well() -> Array[String]:
+	var out: Array[String] = [LakeFishing.GOLDEN]
+	for one: Dictionary in LakeStars.places():
+		for id: String in one.fish:
+			if lake_fish_stars(id)[1] > 0:
+				out.append(id)
 	return out
 
 
@@ -10797,6 +10848,8 @@ func lake_star_total(band: String = "") -> int:
 			for id: String in one.fish:
 				for star in lake_fish_stars(id):
 					sum += star
+				if lake_fish_rare(id):
+					sum += LakeStars.rare_stars()
 	return sum
 
 
@@ -10869,7 +10922,7 @@ func open_lake_place(id: String) -> Dictionary:
 
 
 ## O mapa da lagoa inteira, só para ler: {stars, need (o próximo canto), total, ready, visit,
-## places: [{id, name, band, rod, need, open, error, fish: [{id, known, open, best_cm, shiny, stars, goals: [{kind, text, on}]}]}]}
+## places: [{id, name, band, rod, need, open, error, fish: [{id, known, open, best_cm, giant_cm, rare, stars}]}]}
 func lake_star_map() -> Dictionary:
 	var out := {"stars": lake_star_total(), "need": 0, "total": 0, "ready": lake_place_ready(), "visit": lake_visit(), "places": []}
 	for one: Dictionary in LakeStars.places():
@@ -10877,13 +10930,9 @@ func lake_star_map() -> Dictionary:
 		var rows: Array = []
 		for id: String in one.fish:
 			var on := lake_fish_stars(id)
-			var goals: Array = []
-			for i in LakeStars.goals(id).size():
-				var goal: Array = LakeStars.goals(id)[i]
-				goals.append({"kind": str(goal[0]), "text": LakeStars.goal_text(goal), "on": on[i] > 0})
 			rows.append({"id": id, "known": fish_known(id), "open": lake_fish_open(id), "best_cm": float(fishing.record(id).get("best_cm", 0.0)),
-					"shiny": int(fishing.shiny.get("caught", {}).get(id, 0)), "stars": on, "goals": goals})
-			out.total += LakeStars.PER_FISH
+					"giant_cm": LakeGrowth.giant_cm(id), "best_q": float(fishing.record(id).get("best_q", 0.0)), "rare": lake_fish_rare(id), "stars": on})
+			out.total += LakeStars.PER_FISH + LakeStars.rare_stars()
 		if error != "" and out.need == 0:
 			out.need = int(one.need)
 		out.places.append({"id": str(one.id), "name": str(one.name), "band": str(one.band), "rod": str(one.get("rod", "")), "need": int(one.need), "open": error == "", "error": error, "fish": rows})
@@ -10907,33 +10956,23 @@ func _note_lake_stars(out: Dictionary, before: Array[int]) -> void:
 	fishing.stars[id] = after
 	out["stars"] = after
 	out["new_stars"] = fresh
+	if fishing.records.has(id):
+		fishing.records[id]["best_q"] = maxf(float(fishing.records[id].get("best_q", 0.0)), float(out.get("q", 0.0)))
 	if bool(out.get("shiny", false)):
 		var caught: Dictionary = fishing.shiny.get_or_add("caught", {})
 		caught[id] = int(caught.get(id, 0)) + 1
-		var prize := int(LakeStars.data().shiny.coins)
-		coins += prize
-		out.coins += prize
+		out["rare_stars"] = LakeStars.rare_stars() if int(caught[id]) == 1 else 0
 		_count("fish_shiny")
 	var band := str(LakeStars.place_of(id).band)
 	var total := 0
 	for one: Dictionary in LakeStars.places():
 		if str(one.band) == band:
-			total += LakeStars.PER_FISH * (one.fish as Array).size()
+			total += (LakeStars.PER_FISH + LakeStars.rare_stars()) * (one.fish as Array).size()
 	if LakeStars.active() and lake_star_total(band) >= total:
 		var crown: Dictionary = LakeStars.data().crown
 		if bool(_grant_automatic("lake_crown:" + band, crown).paid):
 			out.coins += int(crown.get("coins", 0))
 			out["crown"] = band
-
-
-## Já pegou este peixe `size_pity` vezes e ainda falta a estrela do tamanho? O próximo tocado no mapa vem grande.
-func _size_star_due(id: String) -> bool:
-	var goals := LakeStars.goals(id)
-	var on := lake_fish_stars(id)
-	for i in goals.size():
-		if str(goals[i][0]) == "cm" and on[i] == 0:
-			return int(fishing.record(id).get("count", 0)) >= int(LakeStars.data().get("size_pity", 3))
-	return false
 
 
 ## O peixe raro que está passando agora ("" = nenhum).
@@ -10950,7 +10989,7 @@ func _roll_lake_visit() -> String:
 	var pool: Array[String] = []
 	for one: Dictionary in LakeStars.places():
 		for id: String in one.fish:
-			if id in rules.fish and fish_known(id) >= 2 and lake_fish_open(id) and not caught.has(id) and bait_allowed(current_rod(), str(LakeFishing.species_def(id).bait)):
+			if fish_known(id) >= 2 and lake_fish_open(id) and not caught.has(id) and bait_allowed(current_rod(), str(LakeFishing.species_def(id).bait)):
 				pool.append(id)
 	if pool.is_empty():
 		return ""
@@ -11371,7 +11410,7 @@ func well_fed_days() -> int:
 	for key: String in week.days:
 		if bool(week.days[key].get("paw", false)):
 			total += 1
-	return total + secret_bonus_total()
+	return total + secret_bonus_total() + week.star_paws.size()
 
 
 ## Situação das refeições de hoje, para o HUD e a tela Hoje: dia, metade aberta, o que já foi dado
@@ -11890,6 +11929,8 @@ func paw_stamps() -> Array[Dictionary]:
 			list.append({"kind": "missed", "day": day, "item": "", "arrival": false})
 		if week.bonus_paws.has(str(day)):
 			list.append({"kind": "bonus", "day": day, "item": str(secret_config().get("stew", "")), "arrival": false})
+		if week.star_paws.has(str(day)):
+			list.append({"kind": "star", "day": day, "item": "", "arrival": false})
 	return list
 
 
