@@ -124,6 +124,8 @@ func dress(content: Dictionary) -> void:
 	picture.modulate = Color(0, 0, 0, 0.42) if locked else Color(1, 1, 1, 0.45 if faded else 1.0)
 	_shade.visible = not locked and not faded
 	_lock.visible = locked
+	# Nome em duas linhas sobe: o cadeado sobe junto, para não tapar as letras.
+	_lock.position.y = 9.0 if two else 19.0
 	_caption.position = Vector2(4, 41.0 if two else 52.0)
 	_caption.size = Vector2(SIZE.x - 8.0, 30.0 if two else 18.0)
 	_caption.modulate.a = 0.6 if faded else 1.0
