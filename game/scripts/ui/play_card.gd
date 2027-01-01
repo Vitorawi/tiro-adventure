@@ -76,7 +76,7 @@ func setup(info: Dictionary, lock_reason: String, order: int) -> void:
 		_lock.alive = true
 	else:
 		if data.has("stars"):
-			_make_stars(int(data.stars))
+			_make_level(data)
 		if str(data.get("note", "")) != "":
 			_make_note(str(data.note))
 	if bool(data.get("asked", false)):
@@ -85,18 +85,22 @@ func setup(info: Dictionary, lock_reason: String, order: int) -> void:
 	_lay()
 
 
-## As três estrelas do truque, embaixo do disco do gesto.
-func _make_stars(level: int) -> void:
+## O nível do truque embaixo do disco do gesto, com a barrinha do que falta para subir (`data.left`: estrelas da aula).
+func _make_level(about: Dictionary) -> void:
+	var level := int(about.stars)
 	_corner = Control.new()
 	_corner.name = "Stars"
 	_corner.set_meta("stars", level)
 	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_corner)
+	var plate := HomeUi.patch(_corner, Rect2(4, 50, 64, 22), Color("ffd84a") if bool(about.get("top", false)) else Color("fff9ea"), 11)
+	plate.name = "LevelPlate"
+	HomeUi.text(plate, "Nível %d" % level if level > 0 else "Novo!", Rect2(0, 0, 64, 21), 14, SeedBox.INK, SeedBox.INK, 0, "LevelName")
+	if level == 0 and int(about.get("have", 0)) == 0 or bool(about.get("top", false)): return
 	var star := load("res://assets/sprites/ui/horta/star.png") as Texture2D
-	for i in 3:
-		var pic := SeedBox.pic(_corner, star, Rect2(5.0 + i * 16.0, 53, 17, 17), "Star_%d" % i)
-		if i >= level:
-			pic.modulate = Color(0.22, 0.14, 0.1, 0.5)
+	var count := HomeUi.patch(_corner, Rect2(4, 74, 64, 20), Color("4a2f1ccc"), 10)
+	SeedBox.pic(count, star, Rect2(3, 1, 18, 18), "LevelStar")
+	HomeUi.text(count, "%d de %d" % [int(about.have), int(about.need)], Rect2(20, 0, 43, 19), 12, Color.WHITE, SeedBox.INK, 0, "LevelCount")
 
 
 ## Etiqueta embaixo do disco ("Novo!", "Já sabe").

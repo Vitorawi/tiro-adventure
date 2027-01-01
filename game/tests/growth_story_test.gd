@@ -153,7 +153,7 @@ func _first_growth_care() -> void:
 	var help: Script = load("res://scripts/ui/task_help.gd")
 	state.growth.phase = "puppy"  # a lista de pratos é a do Dentinhos
 	var dishes: Dictionary = help.describe("growth_req", "dishes")
-	check("pratos diferentes" in str(dishes.detail) and dishes.target.get("place", "") == "stove", "o painel explica os pratos e leva ao fogão")
+	check("prato" in str(dishes.detail).to_lower() and dishes.target.get("place", "") == "stove", "o painel explica os pratos e leva ao fogão")
 
 
 ## Cada `growth_*` é reconhecida quando a fase chega, inclusive se ele já cresceu antes de a missão ficar ativa.

@@ -457,14 +457,17 @@ func lake(day: int) -> void:
 	catch_fish()
 	verify.call(state.progress.stat("fish") == 2, "Duas pescarias reais")
 	claim("week_fish")
-	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
-	claim("week_fish_well")
-	claim("week_reeds")
 	# A papinha de peixe do fogão pede tilápia; a pescaria do teste sorteia qualquer peixe.
 	state.inventory.add("fish_tilapia", 1)
 	serve(recipe("fish_mash"))
 	verify.call(key_done("fish"), "Peixe simultâneo na História e em Para crescer")
 	claim("week_fish_dish")
+	# O mapa e a qualidade da pesca têm testes próprios.
+	state.call("_count", "fish_well", 2)
+	claim("week_fish_well")
+	state.call("_dev_lake", "lake_place:juncos", 1)
+	state.call("_count", "fish_place:juncos")
+	claim("week_reeds")
 	meal(day, 19, recipe("vegetable_soup"))
 
 

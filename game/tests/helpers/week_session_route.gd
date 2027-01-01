@@ -544,12 +544,15 @@ func chapter_six() -> void:
 	catch_fish()
 	catch_fish()
 	claim("week_fish")
-	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
-	claim("week_fish_well")
-	claim("week_reeds")
 	state.inventory.add("fish_tilapia", 1)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
 	serve(recipe("fish_mash"))
 	claim("week_fish_dish")
+	# O mapa e a qualidade da pesca têm testes próprios.
+	state.call("_count", "fish_well", 2)
+	claim("week_fish_well")
+	state.call("_dev_lake", "lake_place:juncos", 1)
+	state.call("_count", "fish_place:juncos")
+	claim("week_reeds")
 
 
 func chapter_seven() -> void:

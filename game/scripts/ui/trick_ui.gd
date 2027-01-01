@@ -15,11 +15,6 @@ static func lesson_target() -> Dictionary:
 	return {"world": "farm", "place": "week_training"}
 
 
-static func level_name(id: String) -> String:
-	var level := GameState.trick_level(id)
-	return str(Database.growth.trick_levels.names[level - 1]) if level > 0 else "Aprendendo"
-
-
 static func _host() -> Node:
 	var root := GameState.get_tree().root
 	var main := root.get_node_or_null("Main")

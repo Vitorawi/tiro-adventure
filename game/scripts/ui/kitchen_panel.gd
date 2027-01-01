@@ -1285,7 +1285,7 @@ func _goal_types() -> Array[String]:
 	var result: Array[String] = []
 	if order.food.has("group") or order.food.has("fresh") or order.food.has("taste"):
 		for id: String in _types():
-			if DishRules.is_meal(id): result.append(id)
+			if DishRules.is_meal(id) and ((order.food.get("pool", []) as Array).is_empty() or id in order.food.pool): result.append(id)
 	return result
 
 

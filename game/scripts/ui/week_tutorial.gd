@@ -305,6 +305,9 @@ func _behind_layer(node: Node) -> bool:
 
 ## Primeiro desejo: 0 toque no balão → 1 carinho no Tiro. Depois disso o desejo conta sozinho.
 func _locate_wish() -> Dictionary:
+	# Dormindo o balão some: sem isto o primeiro desejo ficava parado, sem nada na tela dizendo o que fazer.
+	if GameState.dog.sleeping:
+		return {"step": 2, "target": "WakeButton"} if _target("WakeButton").has_area() else {}
 	if GameState.balloon_wish() == "" or GameState.wish_error() == "":
 		return {}
 	var told: bool = record("wish").get("opened", false) and GameState.wish_id() == "pet"
@@ -841,7 +844,7 @@ func _growth_dish_rect() -> Rect2:
 		var dish := GameState.dish_of_item(item)
 		var serves := item in foods
 		for row: Dictionary in GameState.growth_info().requirements:
-			if not serves and not dish.is_empty() and not bool(row.done) and str(row.type) in ["dishes", "dish_key"]:
+			if not serves and not dish.is_empty() and not bool(row.done) and str(row.type) in ["dishes", "dish_types", "dish_key"]:
 				serves = Pantry._serves(row, dish)
 		if serves:
 			var rect := _control_rect("Care_" + item)

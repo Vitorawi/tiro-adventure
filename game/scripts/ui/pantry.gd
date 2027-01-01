@@ -75,7 +75,7 @@ static func best(list: Array[Dictionary]) -> int:
 				if str(row.item) in (list[i].items as Array):
 					return i
 	# 2) Prato-chave (ovo, fruta, peixe) e 3) prato ainda não comido na fase: de preferência uma refeição que conta agora.
-	for wanted: String in ["dish_key", "dishes"]:
+	for wanted: String in ["dish_key", "dish_types", "dishes"]:
 		for row: Dictionary in rows:
 			if str(row.type) != wanted: continue
 			var found := -1
@@ -111,7 +111,7 @@ static func _serves(row: Dictionary, dish: Dictionary) -> bool:
 		return GameState.dish_serves_groups(str(dish.type), dish.ingredients, group)
 	if not DishRules.is_meal(str(dish.type)) or GameState.growth.phase_dishes.has(str(dish.key)):
 		return false
-	var pool: Array = row.get("type_pool", [])
+	var pool: Array = row.get("missing", [])
 	return pool.is_empty() or str(dish.type) in pool
 
 
@@ -122,7 +122,7 @@ static func _pick_item(items: Array[String], needs: Array[Dictionary]) -> String
 			return str(row.item)
 	var least := 0  # prato pedido com N estrelas (hoje nenhum requisito de comer pede)
 	for row: Dictionary in needs:
-		if str(row.type) in ["feed", "dishes", "dish_key"]:
+		if str(row.type) in ["feed", "dishes", "dish_types", "dish_key"]:
 			least = maxi(least, int(row.get("stars", 0)))
 	var result := items[0]
 	var low := 99

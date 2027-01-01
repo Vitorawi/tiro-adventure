@@ -213,7 +213,10 @@ static func lesson_result(host: Control, trick_id: String, result: Dictionary, a
 	stars.set_meta("stars", int(result.stars))
 	body.add_child(stars)
 	var level := YardRainUi._text("ResultLevel", 17)
-	level.text = "%s · %d/%d" % [TrickUi.level_name(trick_id), int(result.have), int(result.need)]
+	level.text = GrowthUi.trick_line(trick_id)
+	level.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level.custom_minimum_size.x = 270
+	level.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(level)
 	var bar := YardBallUi.Bar.new(14.0, 180.0)
 	bar.name = "ResultBar"

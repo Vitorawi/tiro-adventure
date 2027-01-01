@@ -23,6 +23,7 @@ var _labels: Array[Label] = []
 var _bar: CanvasItem
 var _holding := false  # a linha 2 do HUD e a pílula do mundo estão recolhidas por causa da conversa
 var _ending := false
+var _told := ""  ## o pedido cuja história está sendo contada agora
 var _outside := false  # o dedo desceu fora da pessoa e do balão
 
 
@@ -124,6 +125,7 @@ func close() -> void:
 ## Devolve a faixa e a pílula; a partir daqui a conversa não conta mais como aberta.
 func _end() -> void:
 	_ending = true
+	_mark_told()
 	_hold(false)
 	if _now == self:
 		_now = null
@@ -193,6 +195,24 @@ func _next_choice(data: Dictionary) -> String:
 		return followed
 	var front := _front(_who_id, data)
 	return front if front != "" else "greet"
+
+
+## A história de um pedido é contada uma vez só: saiu dela (Ir, fechar, outro pedido) depois de ler, na próxima já vem o
+## que fazer. Tocar na pessoa conta de novo.
+func _mark_told(keep: String = "") -> void:
+	if _told == "" or _told == keep:
+		return
+	var key := "talk:" + _told
+	_told = ""
+	if not GameState.progress.seen.has(key):
+		GameState.mark_seen.call_deferred([key] as Array[String])
+
+
+func _request_view(entry: Dictionary) -> Dictionary:
+	_mark_told(str(entry.key))
+	if _talking(entry):
+		_told = str(entry.key)
+	return super(entry)
 
 
 func _fallback(data: Dictionary) -> String:

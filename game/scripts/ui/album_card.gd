@@ -861,7 +861,7 @@ func _ask(button: String) -> void:
 	_close.visible = _may_leave
 	var node := find_child(button, true, false) as Control
 	if button == "Star_4":
-		_hand.tap(func() -> Vector2: return _middle(node) if _need == button else Vector2.INF, 0.35)
+		_hand.tap(func() -> Vector2: return _middle(node) if _need == button else Vector2.INF, 0.0)
 	else:  # a mão entra pelo lado: a estrela, o trevo e o nome continuam à vista
 		var spot: Vector2 = Vector2(0.64, 0.42) if button == "UpgradeButton" else Vector2(0.66, 0.5)
 		_hand.tap(func() -> Vector2: return node.global_position + node.size * spot if _need == button and is_instance_valid(node) else Vector2.INF, 0.35, deg_to_rad(-68.0))

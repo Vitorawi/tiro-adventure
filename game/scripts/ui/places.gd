@@ -257,6 +257,9 @@ static func open_leash(route: String) -> void:
 static func run(world_id: String, action: String) -> void:
 	if action == "growth":
 		GrowthUi.open()
+	elif action == "almanac":
+		# O livro abre direto, sem passar pela lagoa.
+		FishAlmanac.open((Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main"))
 	elif action.begins_with("play:"):
 		# Brincadeira sem fases (Corrida, Pega no ar!): começa direto, porque ela não mora no caminho do quintal.
 		var closed := GameState.yard_error(action.trim_prefix("play:"))
@@ -783,7 +786,9 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				if Database.worlds.has(screen):
 					return {"world": screen, "place": "", "hint": "Mapa → " + str(Database.worlds[screen].name)}
 				return {"screen": screen}
-			if key == "fish" or key.begins_with("fish:") or key.begins_with("fish_") or key.begins_with("rod:") or key == "almanac_open" or key == "legend":
+			if key == "almanac_open":
+				return {"world": "farm", "place": "almanac"}
+			if key == "fish" or key.begins_with("fish:") or key.begins_with("fish_") or key.begins_with("rod:") or key == "legend":
 				return _panel_target("fishing")
 			if key.begins_with("bought:"):
 				# Comprou na banca: leva à loja que vende o item.
@@ -910,8 +915,6 @@ static func goal_needs_prep(id: String, goal: Dictionary) -> bool:
 	if not stock.is_empty() and key == str(stock.get("key", "")):
 		return GameState.inventory.count(str(stock.item)) == 0
 	match str(goal.get("type", "")):
-		"week_dish":
-			return not GameState.inventory.counts.keys().any(func(item: String) -> bool: return GameState.week_meal_in_group(item, key))
 		"week_delivered":
 			return GameState.inventory.count(key) == 0
 	return false

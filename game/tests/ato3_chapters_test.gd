@@ -9,7 +9,7 @@ var db: Node
 ## capítulo -> [último passo, foto de marco que ele entrega ("" = nenhuma: fotos só de marcos)]
 const CLOSING := {
 	2: ["week_soup", ""], 3: ["week_cart_order", ""], 4: ["week_egg_dish", ""],
-	5: ["week_sit", "h_first_trick"], 6: ["week_fish_dish", ""], 7: ["week_box_2", ""],
+	5: ["week_sit", "h_first_trick"], 6: ["week_reeds", ""], 7: ["week_box_2", ""],
 	8: ["week_paw", ""], 9: ["week_bath", ""], 10: ["week_show", ""],
 }
 
@@ -49,7 +49,7 @@ func run() -> void:
 	check(state.week_last_chapter() == 11, "a semana termina no capítulo 11")
 	var expected := {
 		2: ["week_market", "week_plots", "week_silo", "lais_photo", "week_fridge", "week_soup"], 3: ["lais_first_wish", "cart_meet", "week_invent", "week_cart_order"], 4: ["week_coop", "week_hen", "week_eggs", "week_egg_dish"],
-		5: ["week_fetch", "week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_well", "week_reeds", "week_fish_dish"], 7: ["week_orchard", "week_fruit_dish", "week_box_2"],
+		5: ["week_fetch", "week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_dish", "week_fish_well", "week_reeds"], 7: ["week_orchard", "week_fruit_dish", "week_box_2"],
 		8: ["week_book", "week_rope", "week_paw"], 9: ["week_box_3", "week_den", "week_bath"],
 		10: ["week_down", "week_gate", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
 		12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_chest", "park_photo"],

@@ -6434,7 +6434,7 @@ func goal_value(goal: Dictionary) -> int:
 				given = maxi(given, int((growth.delivered[phase_id] as Dictionary).get(goal.key, 0)))
 			return given
 		"week_dish":
-			return _growth_have({"type": "dish_key", "group": goal.key}, "teething") if growth.phase == "puppy" else 0
+			return int(week_dish_made(str(goal.key)))
 		"owned":
 			return 1 if has_upgrade(goal.key) else 0
 		"skill":
@@ -6872,13 +6872,24 @@ func _wish_period() -> String:
 	return "" if id not in wish_settings().get("periods", []) else period
 
 
+## Nenhum desejo atendido ainda e a história pede o primeiro (ou o jogo começou pela caixinha): ele é o carinho.
+func _first_wish_due() -> bool:
+	return wishes.done_count == 0 and (progress.stat("arrival_box") > 0 or progress.current_main_quest() == "lais_first_wish")
+
+
 ## Cria o desejo do período, se ainda não houve um. Devolve true se algo mudou (sem emitir `state_changed`).
 func update_wishes() -> bool:
 	if not wishes_open():
 		return false
 	var changed := false
-	if progress.stat("arrival_box") > 0 and wishes.done_count == 0 and str(wishes.current.get("id", "")) == str(wish_settings().get("first", "")):
-		return false
+	if _first_wish_due():
+		if str(wishes.current.get("id", "")) == str(wish_settings().get("first", "")):
+			return false
+		# O primeiro desejo é sempre o carinho: qualquer outro que tenha entrado antes sai daqui.
+		wishes.current = {}
+		wishes.first_done = false
+		wishes.period = ""
+		changed = true
 	if wishes.has_current() and wish_def(str(wishes.current.id)).is_empty():  # desejo removido do JSON
 		wishes.current = {}
 		changed = true
@@ -7853,6 +7864,8 @@ func _dev_complete_quest_steps(id: String) -> void:
 			_dev_path(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "stat" and str(goal.key).begins_with("box_"):
 			_dev_box(str(goal.key), int(goal.get("target", 1)))
+		elif goal.type == "stat" and (str(goal.key) == "fish_well" or str(goal.key).begins_with("fish_place:")):
+			progress.stats[str(goal.key)] = progress.stat(str(goal.key)) + int(goal.get("target", 1))
 		elif goal.type == "stat" and str(goal.key).begins_with("lake_"):
 			_dev_lake(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
@@ -8294,14 +8307,10 @@ func growth_info() -> Dictionary:
 		row["need"] = int(req.get("qty", 1))
 		row["have"] = _growth_have(req, str(next.id))
 		row["done"] = bool(growth.done.get(str(next.id), {}).get(str(req.id), false)) or int(row.have) >= int(row.need)
-		if str(req.type) == "dishes" and req.has("types"):
-			# "8 pratos diferentes de pelo menos 3 tipos": sem a variedade, o último prato não fecha a conta.
-			row["types_need"] = int(req.types)
-			row["types_have"] = _phase_dish_types(req).size()
-			if int(row.have) >= int(row.need) and int(row.types_have) < int(row.types_need):
-				row["dishes_have"] = int(row.have)
-				row["have"] = int(row.need) - 1
-				row["done"] = bool(growth.done.get(str(next.id), {}).get(str(req.id), false))
+		if str(req.type) == "dish_types":
+			# Quais tipos ainda faltam: a tela diz o nome ("Falta um mingau").
+			var eaten := _phase_dish_types(req)
+			row["missing"] = (req.type_pool as Array).filter(func(type: String) -> bool: return type not in eaten)
 		ready = ready and bool(row.done)
 		rows.append(row)
 	var pillars := {}
@@ -8351,6 +8360,16 @@ func trick_level(id: String) -> int:
 		if total >= int(thresholds[i]):
 			level = i + 1
 	return level
+
+
+## Onde o truque está e o que falta para subir: {level, top, have, need, left}. `have`/`need` em estrelas da aula.
+func trick_progress(id: String) -> Dictionary:
+	var thresholds: Array = Database.growth.trick_levels.thresholds
+	var level := trick_level(id)
+	var top := level >= thresholds.size()
+	var need := int(thresholds[mini(level, thresholds.size() - 1)])
+	var have := mini(progress.stat("trick:" + id), need)
+	return {"level": level, "top": top, "have": have, "need": need, "left": need - have}
 
 
 ## Prato que o item representa (`{key, type, ingredients}`); `{}` se não é prato (ração, Gororoba, ingredientes).
@@ -8413,7 +8432,13 @@ func _note_fed_dish(item_id: String) -> void:
 ## O prato-chave e a missão são a mesma coisa: um prato com peixe vale também como a papinha de peixe da missão.
 ## `event` = "feed" (comeu) ou "produce" (recolheu). Só refeições.
 func _link_key_quests(dish: Dictionary, item_id: String, event: String) -> void:
-	if dish.is_empty() or not DishRules.is_meal(str(dish.type)):
+	if dish.is_empty():
+		return
+	# Missão "fazer um prato com ovo": qualquer prato com o ingrediente vale, e fazer já basta.
+	for group_id: String in Database.growth.get("key_groups", {}):
+		if _dish_in_group(dish.ingredients, Database.growth.key_groups[group_id]):
+			_count("dish_made:" + group_id)
+	if not DishRules.is_meal(str(dish.type)):
 		return
 	for group_id: String in Database.growth.get("key_groups", {}):
 		var group: Dictionary = Database.growth.key_groups[group_id]
@@ -8460,6 +8485,7 @@ func _growth_have(req: Dictionary, target: String) -> int:
 	match str(req.get("type", "")):
 		"given": return 1
 		"dishes": return growth.phase_dishes.size()
+		"dish_types": return _phase_dish_types(req).size()
 		"dish_stars":
 			var starred := 0
 			for key: String in week.dishes:
@@ -9935,8 +9961,8 @@ func _migrate_yard_objects() -> void:
 	# O portão do quintal entrou antes do show: quem já fez o show não volta de passo.
 	if (progress.claimed_quests.has("week_show") or progress.claimed_quests.has("teeth_3_ring")) and not progress.claimed_quests.has("week_gate"):
 		progress.claimed_quests["week_gate"] = true
-	# Os Juncos entraram logo depois do primeiro peixe: quem já deu o prato com peixe não volta de capítulo.
-	if progress.claimed_quests.has("week_fish_dish") and not progress.claimed_quests.has("week_reeds"):
+	# O capítulo da lagoa agora é peixe, prato, pescar bem e Juncos: quem já tinha fechado o capítulo não volta.
+	if progress.claimed_quests.has("week_fish_dish") and (prize_done("chapter:6") or progress.claimed_quests.has("week_orchard")):
 		progress.claimed_quests["week_reeds"] = true
 	# Pescar bem vem antes dos Juncos, e a Toca antes do banho: quem já passou não volta.
 	if progress.claimed_quests.has("week_reeds"):
@@ -11212,6 +11238,12 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 		_lake_challenge(out)
 		_lake_almanac(out)
 		_note_lake_stars(out, stars_before)
+		var earned := LakeStars.earned(id, out)
+		if earned.size() > 1 and earned[1]:
+			_count("fish_well")  # cada peixe bem pescado; `lake_well` conta espécies
+		var home := str(LakeStars.place_of(id).get("id", ""))
+		if home != "":
+			_count("fish_place:" + home)
 		if not fishing.tutorial.done:
 			finish_fishing_tutorial()
 	out["visit"] = _roll_lake_visit()
@@ -14073,6 +14105,15 @@ func week_growth_error(target: String) -> String:
 	if target == "teething" and not week_farewell_complete():
 		return "Sirva o almoço de despedida"
 	return ""
+
+
+## "Fazer um prato com ovo": basta ter feito. Save antigo não tem o contador: vale o prato na mochila ou já comido.
+func week_dish_made(group: String) -> bool:
+	if progress.stat("dish_made:" + group) > 0:
+		return true
+	if growth.phase == "puppy" and _growth_have({"type": "dish_key", "group": group}, "teething") > 0:
+		return true
+	return inventory.counts.keys().any(func(item: String) -> bool: return inventory.count(item) > 0 and week_meal_in_group(item, group))
 
 
 func week_meal_in_group(item: String, group: String) -> bool:

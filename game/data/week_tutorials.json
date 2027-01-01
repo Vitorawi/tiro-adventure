@@ -623,6 +623,10 @@
           "target": "@tiro",
           "say": "É carinho! Passe o dedinho nele.",
           "gesture": "scrub"
+        },
+        {
+          "target": "WakeButton",
+          "say": "Ele dormiu! Acorde para o carinho."
         }
       ],
       "done": "wish",

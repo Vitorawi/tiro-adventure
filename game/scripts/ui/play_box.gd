@@ -180,6 +180,7 @@ static func items(which: String) -> Array[Dictionary]:
 		if which == "stage":
 			card["reason"] = GameState.trick_closed_text(id)
 			card["stars"] = GameState.trick_level(id)
+			card.merge(GameState.trick_progress(id))
 			card["asked"] = id == asked
 		else:
 			var known := bool(GameState.progress.tricks.get(id, false))

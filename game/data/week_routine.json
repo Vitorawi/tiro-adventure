@@ -377,8 +377,8 @@
         },
         {
           "id": "skilled",
-          "name": "Sabe bem",
-          "label": "Leve um truque ao nível Sabe bem.",
+          "name": "Truque nível 2",
+          "label": "Leve um truque ao nível 2.",
           "day": 5,
           "target": 1,
           "go": {
