@@ -289,12 +289,40 @@ func _kitchen(id: String, step: int) -> float:
 	await wait(1.3 if film else 0.7)
 	await shot("cozinha_%d_%s" % [step, str(stage.target).trim_prefix("@")])
 	if int(guide.get("step")) != step: return 1.3
+	if stage.target == "@inv_order":
+		return 1.3 + await _read_note()
 	await tap((guide.call("_target", str(stage.target)) as Rect2).get_center())
 	if stage.target == "@inv_fire":
 		await wait(0.8)
 		_pass_time()
 	await wait(0.5)
 	return 2.0
+
+
+## "As dicas da caixa estão aqui!": lê no bilhete o prato da vez e o que pode usar, e toca nos cartões da caixa de ingredientes.
+func _read_note() -> float:
+	var panel: Control = load("res://scripts/ui/cook_panel.gd").call("current")
+	var rules: GDScript = load("res://scripts/state/box_rules.gd")
+	var type := str(panel.get("goal")).trim_prefix("box:")
+	var order: Dictionary = state.call("_box_order")
+	var inside := {}
+	var made: Dictionary = state.call("box_made")
+	for one: String in made: inside[one] = made[one].it
+	var spent := 0.0
+	for dish: Dictionary in rules.call("plan", order, inside, {}, state.week.box.get("seen", {}), int(order.day)):
+		if dish.t != type: continue
+		for ingredient: String in dish.it:
+			var item := str(load("res://scripts/state/dish_rules.gd").call("main_item", ingredient))
+			var pager: Control = panel.get("_pager")
+			if int(pager.call("page_of", item)) != int(pager.get("page")):
+				pager.call("turn", int(pager.call("page_of", item)))
+				await wait(0.7)
+			await tap((pager.call("card", item) as Control).get_global_rect().get_center())
+			await wait(1.2 if film else 0.8)
+			spent += 1.5
+		heard.append("          %s: %s, na panela %s" % [type, dish.it, panel.get("picks")])
+	await shot("panela_" + type)
+	return spent
 
 
 func _pass_time() -> void:

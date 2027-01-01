@@ -2263,11 +2263,10 @@ func _place_say() -> void:
 
 ## Onde a lição aponta: "inv_slot" (o primeiro ingrediente), "inv_milk", "inv_picker" (mais um que combina), "inv_cook" (Junto).
 func tutorial_rect(id: String) -> Rect2:
-	if id == "inv_back":  # voltar para a caixa: o "Levar" do bilhete ou o Sair
+	if id == "inv_back":  # voltar para a caixa: o "Levar" do bilhete, só com os três prontos
 		if not from_box or _busy or closing or skills_mode:
 			return Rect2()
-		var take := _rail.take_rect()
-		return take if take.size != Vector2.ZERO else (_tabs["out"].button as Control).get_global_rect()
+		return _rail.take_rect()
 	if id in ["inv_take", "inv_fire"]:
 		return _box_fire(id)
 	if not invent_mode or skills_mode or _busy or closing:
