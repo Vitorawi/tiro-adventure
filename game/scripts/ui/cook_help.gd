@@ -31,6 +31,7 @@ var _auto := 0.0
 var _auto_done := ""
 var _was_demo := false
 var _was_down := false
+var _lean := 0.0  ## inclinação da mãozinha; muda só quando ela deixa de caber na tela
 
 
 func _init() -> void:
@@ -95,6 +96,8 @@ func advance(dt: float) -> bool:
 	var showing := demo_on()
 	if showing and not _was_demo:
 		_demo_t = 0.0
+	if showing != _was_demo:
+		_lean = 0.0
 	_was_demo = showing
 	if showing:
 		_demo_t += dt
@@ -177,7 +180,7 @@ func demo_point(g: String, t: float) -> Vector2:
 		"cream":
 			return run.path_point(run.path_at + (run.path.size() - 1 - run.path_at) * 0.6 * clampf((t - 0.12) / 0.8, 0.0, 1.0))
 		"drop":
-			return Vector2(280, run.h - 96 + (0.0 if t < 0.5 else 20.0))
+			return Vector2(280, run.h - 108 + (0.0 if t < 0.5 else 20.0))
 	return Vector2(180, cy)
 
 
@@ -185,8 +188,15 @@ func _draw_hand(at: Vector2, press: float) -> void:
 	var hand := CookArt.tex("hand")
 	var w := 50.0
 	var h := CookArt.height_for(hand, w)
-	var s := 1.0 - press * 0.06
-	draw_texture_rect(hand, Rect2(at.x - w * 0.62 * s, at.y - 3, w * s, h * s), false)
+	var tip := Vector2(w * 0.62, 3.0)
+	var spots: PackedVector2Array = [at]  # o gesto inteiro: assim ela já entra inclinada e não vira no meio
+	if demo_on():
+		for i in 8:
+			spots.append(demo_point(run.gesture(), i / 7.0))
+	_lean = GuideHand.fit_lean(spots, Vector2(360.0, run.h), Vector2(w, h), tip, _lean)
+	draw_set_transform(at, _lean, Vector2.ONE * (1.0 - press * 0.06))
+	draw_texture_rect(hand, Rect2(-tip, Vector2(w, h)), false)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_demo() -> void:

@@ -1,9 +1,10 @@
 class_name KitchenRail
 extends Control
 ## O varal de pedidos no alto da cozinha: um bilhete por pedido (`KitchenOrders`), pendurado e balançando. Tocar num bilhete
-## emite `picked`; com muitos, o varal anda de lado com o dedo. O bilhete acende (dourado) quando é o escolhido, mostra a
+## emite `picked`. Nenhum bilhete fica cortado na beirada: com muitos, eles se dividem em páginas inteiras, e a setinha (ou
+## o dedo) passa para a próxima. O bilhete acende (dourado) quando é o escolhido, mostra a
 ## chama quando a comida dele está no fogão e o botão verde quando já dá para levar.
-## Os três pratos da caixa do Feirante dividem um bilhete largo (`BoxTicket`): o que falta fazer e o que ainda dá para usar.
+## Os três pratos da caixa do Feirante dividem um bilhete largo só deles (`BoxTicket`): o que falta fazer e o que ainda dá para usar.
 
 signal picked(id: String)
 
@@ -12,6 +13,7 @@ const NOTE := Vector2(80, 92)
 const INK := Color("5a2c12")
 const CREAM := Color("fff3dc")
 const SHOWN := 4
+const ARROW := 38.0
 const SLOP := 9.0
 
 
@@ -65,7 +67,7 @@ class Ticket:
 		face = SeedBox.pic(ring, null, Rect2(0, 0, 32, 32), "Picture")
 		fire = SeedBox.pic(body, load(DIR + "flame.png") as Texture2D, Rect2(59, 13, 20, 22), "Fire")
 		fire.pivot_offset = Vector2(10, 20)
-		text = HomeUi.text(body, "", Rect2(6, 54, 73, 27), 12, INK, INK, 0, "OrderName")
+		text = HomeUi.text(body, "", Rect2(8, 52, 66, 27), 12, INK, INK, 0, "OrderName")
 		count = HomeUi.patch(body, Rect2(50, 15, 30, 18), INK, 9)
 		count.name = "Count"
 		count_text = HomeUi.text(count, "", Rect2(0, 0, 30, 18), 12, CREAM, INK, 0, "Text")
@@ -95,7 +97,7 @@ class Ticket:
 		count.size.x = wide
 		count_text.size.x = wide
 		text.visible = not done
-		HomeText.fit(text, short(str(data.text)), 73.0, [13, 12] as Array[int], 2)
+		HomeText.fit(text, short(str(data.text)), 66.0, [13, 12] as Array[int], 2)
 		button.visible = done
 		button_text.text = "Dar" if str(data.done) == "give" else "Levar"
 		if done and not was:
@@ -126,39 +128,41 @@ class Ticket:
 ## que está na panela. Dica comprada fica acesa. Com os três prontos, o botão Levar.
 class BoxTicket:
 	extends Ticket
-	const PAPER := "res://assets/sprites/ui/market/note.png"
-	const DISH_X := 35.0
+	const DISH_X := 41.0
+	const ROW := 57.0  # alto da fileira de ingredientes
+	var room := 344.0  # largura que o varal deixa para ele
 	var orders: Array[Dictionary] = []
 	var types: Array = []
 	var bowls: Dictionary = {}  # tipo -> {disc, pic, check, x}
 	var goods: Dictionary = {}  # ingrediente -> {pic, glow, badge, text, x}
+	var sheet: Panel
 	var _top := Control.new()
 	var _low := Control.new()
 	var _key := ""
 	var _said := ""
 
 	func _build() -> void:
-		paper = SeedBox.pic(body, load(PAPER) as Texture2D, Rect2(0, 13, 80, 79), "Paper")
-		paper.stretch_mode = TextureRect.STRETCH_SCALE
+		sheet = HomeUi.patch(body, Rect2(0, 9, 80, 87), CREAM, 16)
+		sheet.name = "Paper"
 		for i in 2:
 			var peg := AtlasTexture.new()
 			peg.atlas = load(DIR + "note.png") as Texture2D
 			peg.region = Rect2(72, 0, 40, 76)
-			SeedBox.pic(body, peg, Rect2(0, 1, 15, 28), "Peg_%d" % i)
-		var ring := HomeUi.patch(body, Rect2(5, 16, 34, 34), Color.WHITE, 17)
+			SeedBox.pic(body, peg, Rect2(0, -5, 12, 22), "Peg_%d" % i)
+		var ring := HomeUi.patch(body, Rect2(8, 17, 34, 34), Color.WHITE, 17)
 		ring.name = "Face"
 		ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 		ring.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 236, 190), 17, INK, 2))
 		face = SeedBox.pic(ring, null, Rect2(0, 0, 34, 34), "Picture")
 		face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		text = HomeUi.text(body, "", Rect2(54, 18, 90, 32), 13, INK, INK, 0, "BoxSay")
+		text = HomeUi.text(body, "", Rect2(48, 16, 90, 36), 13, INK, INK, 0, "BoxSay")
 		for part: Control in [_top, _low]:
 			part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			body.add_child(part)
-		button = HomeUi.patch(body, Rect2(60, 53, 120, 29), Color.WHITE, 10)
+		button = HomeUi.patch(body, Rect2(60, 56, 150, 33), Color.WHITE, 11)
 		button.name = "Deliver"
-		button.add_theme_stylebox_override("panel", SeedBox._pill(Color8(103, 186, 38), 10, Color8(47, 95, 12), 2))
-		button_text = HomeUi.text(button, "Levar", Rect2(0, 0, 120, 28), 15, Color.WHITE, Color("2f6a08"), 4, "Text")
+		button.add_theme_stylebox_override("panel", SeedBox._pill(Color8(103, 186, 38), 11, Color8(47, 95, 12), 2))
+		button_text = HomeUi.text(button, "Levar", Rect2(0, 0, 150, 32), 17, Color.WHITE, Color("2f6a08"), 4, "Text")
 
 	## Os pedidos da caixa que ainda estão abertos, o escolhido, o que está no fogo e o que está na panela.
 	func dress_box(list: Array[Dictionary], chosen: String, hot: Dictionary, pot: Array, pot_type: String) -> void:
@@ -171,7 +175,7 @@ class BoxTicket:
 		var view := GameState.box_view()
 		if view.is_empty():
 			return
-		var key := "%s|%s" % [view.n, view.limits]
+		var key := "%s|%s|%d" % [view.n, view.limits, int(room)]
 		if key != _key:
 			_key = key
 			_lay(view)
@@ -183,7 +187,7 @@ class BoxTicket:
 		if done and not bool(get_meta("ready", false)) and has_meta("ready"):
 			bump()
 		set_meta("ready", done)
-		paper.modulate = Color8(255, 226, 150) if chosen.begins_with("box:") else Color.WHITE
+		_paint(chosen.begins_with("box:"))
 		for type: String in bowls:
 			var bowl: Dictionary = bowls[type]
 			var where := str(made.get(type, {}).get("where", ""))
@@ -207,7 +211,8 @@ class BoxTicket:
 			var n := int(left.get(id, 0)) - inside.count(id)
 			good.glow.visible = id in tips
 			good.pic.modulate = Color(1, 1, 1, 1) if n > 0 else Color(0.8, 0.72, 0.62, 0.38)
-			good.badge.visible = n > 0 and not bool(view.one)
+			good.text.visible = n > 0 and not bool(view.one)
+			good.seat.modulate.a = 1.0 if n > 0 else 0.45
 			var shown := "×%d" % n
 			if good.text.text != shown:
 				good.text.text = shown
@@ -216,6 +221,14 @@ class BoxTicket:
 					tween.tween_property(good.pic, "scale", Vector2.ONE * 1.22, 0.1)
 					tween.tween_property(good.pic, "scale", Vector2.ONE, 0.16)
 		_speak(_line(view, now, inside, made, done))
+
+	## Papel inteiro, de cantos redondos: dourado quando a caixa é o pedido escolhido.
+	func _paint(chosen: bool) -> void:
+		var style := SeedBox._pill(Color8(255, 232, 170) if chosen else Color8(255, 246, 226), 16, INK, 2)
+		style.shadow_color = Color(0.2, 0.08, 0.02, 0.35)
+		style.shadow_size = 3
+		style.shadow_offset = Vector2(0, 3)
+		sheet.add_theme_stylebox_override("panel", style)
 
 	## O prato de que se fala: o que a panela está virando, o pedido escolhido ou o primeiro que falta.
 	func _type_now(chosen: String, pot_type: String, made: Dictionary) -> String:
@@ -266,51 +279,57 @@ class BoxTicket:
 		goods.clear()
 		types = view.types
 		var limits: Dictionary = view.limits
-		var n := limits.size()
-		var step := clampf(304.0 / maxf(1.0, n), 30.0, 50.0)
-		var wide := maxf(274.0, step * n + 24.0)
-		_widen(wide)
-		paper.size.x = wide
+		_said = ""
+		_widen(room)
+		sheet.size.x = room
 		for i in 2:
-			(body.get_node("Peg_%d" % i) as Control).position.x = 40.0 if i == 0 else wide - 17.0
-		button.position.x = (wide - 120.0) / 2.0
-		text.size.x = wide - 54.0 - DISH_X * 3.0 - 20.0
+			(body.get_node("Peg_%d" % i) as Control).position.x = 46.0 if i == 0 else room - 58.0
+		button.position.x = (room - button.size.x) / 2.0
+		text.size.x = room - text.position.x - DISH_X * 3.0 - 14.0
 		for i in types.size():
 			var type: String = types[i]
-			var x := wide - 17.0 - DISH_X * (3 - i)
-			var disc := SeedBox.pic(_top, BoxBoard.art("disc_on.png"), Rect2(x - 2, 15, 38, 38), "Now_" + type)
-			var pic := SeedBox.pic(_top, null, Rect2(x + 2, 19, 30, 30), "Bowl_" + type)
-			var flame := SeedBox.pic(_top, load(DIR + "flame.png") as Texture2D, Rect2(x + 19, 14, 16, 18), "Fire_" + type)
-			var check := SeedBox.pic(_top, load("res://assets/sprites/ui/cook_v2/cv_check.png") as Texture2D, Rect2(x + 18, 33, 18, 18), "Check_" + type)
+			var x := room - 8.0 - DISH_X * (3 - i)
+			var disc := SeedBox.pic(_top, BoxBoard.art("disc_on.png"), Rect2(x, 13, 41, 41), "Now_" + type)
+			var pic := SeedBox.pic(_top, null, Rect2(x + 4, 17, 33, 33), "Bowl_" + type)
+			var flame := SeedBox.pic(_top, load(DIR + "flame.png") as Texture2D, Rect2(x + 24, 13, 16, 18), "Fire_" + type)
+			var check := SeedBox.pic(_top, load("res://assets/sprites/ui/cook_v2/cv_check.png") as Texture2D, Rect2(x + 22, 34, 18, 18), "Check_" + type)
 			bowls[type] = {"disc": disc, "pic": pic, "flame": flame, "check": check, "x": x}
-		var start := (wide - step * n) / 2.0
+		# Um cantinho por ingrediente, com o desenho e, ao lado, quantos ainda dá para usar.
+		var n := limits.size()
+		var one := bool(view.one)
+		var step := minf((room - 12.0) / maxf(1.0, n), 74.0)
+		var start := (room - step * n) / 2.0
 		var k := 0
 		for id: String in limits:
-			var x := start + step * k + (step - 31.0) / 2.0
-			var glow := SeedBox.pic(_low, BoxBoard.art("disc_on.png"), Rect2(x - 4, 50, 39, 39), "Tip_" + id)
-			var pic := SeedBox.pic(_low, BoxBoard.ingredient_art(id), Rect2(x, 52, 31, 31), "Use_" + id)
-			pic.pivot_offset = Vector2(15.5, 15.5)
-			var badge := HomeUi.patch(_low, Rect2(x + 15, 68, 21, 16), INK, 8)
-			badge.name = "Left_" + id
-			var number := HomeUi.text(badge, "", Rect2(0, -1, 21, 16), 12, CREAM, INK, 0, "Text")
-			goods[id] = {"pic": pic, "glow": glow, "badge": badge, "text": number, "x": x}
+			var x := start + step * k + 2.0
+			var wide := step - 4.0
+			var seat := HomeUi.patch(_low, Rect2(x, ROW, wide, 33), Color(1.0, 0.985, 0.94, 0.95), 11)
+			seat.name = "Seat_" + id
+			var glow := SeedBox.pic(_low, BoxBoard.art("disc_on.png"), Rect2(x - 3, ROW - 3, 39, 39), "Tip_" + id)
+			var icon := clampf(wide - 20.0, 24.0, 31.0)
+			var left := (wide - icon) / 2.0 if one else (wide - icon - 20.0) / 2.0
+			var pic := SeedBox.pic(_low, BoxBoard.ingredient_art(id), Rect2(x + left, ROW + (33.0 - icon) / 2.0, icon, icon), "Use_" + id)
+			pic.pivot_offset = Vector2.ONE * icon / 2.0
+			glow.position = pic.position + pic.size / 2.0 - glow.size / 2.0
+			var number := HomeUi.text(_low, "", Rect2(x + left + icon - 1.0, ROW, 22, 32), 15, INK, INK, 0, "Left_" + id)
+			goods[id] = {"pic": pic, "glow": glow, "seat": seat, "text": number}
 			k += 1
 
 	func dish_center(id: String) -> Vector2:
 		var bowl: Dictionary = bowls.get(id.trim_prefix("box:"), {})
-		return Vector2(float(bowl.x) + 17.0, 34.0) if not bowl.is_empty() else Vector2(size.x / 2.0, 40.0)
+		return Vector2(float(bowl.x) + DISH_X / 2.0, 34.0) if not bowl.is_empty() else Vector2(size.x / 2.0, 40.0)
 
 	func order_at(point: Vector2) -> String:
-		if button.visible or point.y > 52.0:
+		if button.visible or point.y > 55.0:
 			return str(order.id)
 		for row: Dictionary in orders:
 			var bowl: Dictionary = bowls.get(str(row.type), {})
-			if not bowl.is_empty() and absf(point.x - float(bowl.x) - 17.0) <= DISH_X / 2.0:
+			if not bowl.is_empty() and absf(point.x - float(bowl.x) - DISH_X / 2.0) <= DISH_X / 2.0:
 				return str(row.id) if not KitchenOrders.ready(row) else ""
 		return str(order.id) if not KitchenOrders.ready(order) else ""
 
 	func sway(time: float) -> void:
-		body.rotation = 0.0 if Motion.reduced else deg_to_rad(sin(time * 1.37 + phase) * 0.5)
+		body.rotation = 0.0 if Motion.reduced else deg_to_rad(sin(time * 1.37 + phase) * 0.3)
 		for type: String in bowls:
 			var flame: Control = bowls[type].flame
 			if flame.visible and not Motion.reduced:
@@ -328,7 +347,11 @@ var _hot: Dictionary = {}
 var _run := Control.new()
 var _t := 0.0
 var _x := 0.0
-var _min := 0.0
+var _pages: Array[Array] = []
+var _page := 0
+var _chosen := ""
+var _prev: TextureRect
+var _next: TextureRect
 var _finger: Dictionary = {}
 var _anim := HomeAnim.new()
 
@@ -340,6 +363,8 @@ func _init() -> void:
 	_run.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_run)
 	_run.gui_input.connect(_on_input)
+	_prev = _arrow("PrevOrders", true)
+	_next = _arrow("NextOrders", false)
 	add_child(_anim)
 
 
@@ -349,6 +374,8 @@ func fill(orders: Array[Dictionary], chosen: String, hot: Dictionary, animate: b
 	for ticket: Ticket in tickets:
 		old["box" if ticket is BoxTicket else str(ticket.order.id)] = ticket
 	_hot = hot
+	var was := _shown_ids()
+	var came: Ticket = null
 	_box_orders = orders.filter(func(order: Dictionary) -> bool: return order.food.has("box"))
 	var fresh: Array[Ticket] = []
 	tickets.clear()
@@ -364,40 +391,116 @@ func fill(orders: Array[Dictionary], chosen: String, hot: Dictionary, animate: b
 			fresh.append(ticket)
 		old.erase(id)
 		if boxed:
+			(ticket as BoxTicket).room = minf(size.x - 16.0 - (ARROW if orders.size() > _box_orders.size() else 0.0), 400.0)
+			var full := bool(ticket.get_meta("ready", false))
 			(ticket as BoxTicket).dress_box(_box_orders, chosen, hot, pot, pot_type)
+			if bool(ticket.get_meta("ready", false)) and not full:
+				came = ticket
 		else:
 			ticket.dress(order, id == chosen, hot.has(id))
 		tickets.append(ticket)
 	for gone: Ticket in old.values():
 		_leave(gone, animate)
+	_split()
+	# Fica onde a pessoa estava; o pedido recém-escolhido (ou a caixa que acabou de ficar pronta) traz a página dele.
+	var target := _page_of(chosen) if chosen != "" and chosen != _chosen else -1
+	if came != null:
+		target = maxi(0, _page_with([came]))
+	if target < 0:
+		target = maxi(0, _page_with(was))
+	_chosen = chosen
+	_page = clampi(target, 0, maxi(0, _pages.size() - 1))
 	_place(animate, fresh)
 	if animate and not Motion.reduced:
 		for i in fresh.size():
 			drop_in(fresh[i], 0.1 + i * 0.08)
 
 
-func _place(animate: bool, fresh: Array[Ticket] = []) -> void:
-	var n := tickets.size()
-	if n == 0:
-		return
-	var total := 0.0
+## Divide os bilhetes em páginas que cabem inteiras: a caixa tem a dela; os outros vão de três ou quatro em quatro.
+func _split() -> void:
+	_pages.clear()
+	var alone := tickets.all(func(ticket: Ticket) -> bool: return not ticket is BoxTicket) and tickets.size() <= SHOWN \
+			and tickets.size() * NOTE.x + 12.0 <= size.x
+	var per := SHOWN if alone else clampi(floori((size.x - 2.0 * ARROW + 12.0) / NOTE.x), 1, SHOWN)
 	for ticket: Ticket in tickets:
-		total += ticket.size.x
-	var many := total + 12.0 > size.x and (n > SHOWN or total > n * NOTE.x)
-	var gap := 0.0 if many else minf(8.0, (size.x - 12.0 - total) / n)
-	var next := 6.0 if many else (size.x - total - gap * n) / 2.0 + gap / 2.0
-	_min = minf(0.0, size.x - 12.0 - total) if many else 0.0
-	_x = clampf(_x, _min, 0.0)
-	_run.size = Vector2(maxf(size.x, total + 12.0), 98)
-	_run.position.x = _x
-	for i in n:
-		var wide := tickets[i].size.x
-		var at := Vector2(next, 1.0 + sag((next + wide / 2.0 + _x) / maxf(1.0, size.x)))
-		next += wide + gap
-		if not animate or tickets[i] in fresh:
-			tickets[i].position = at
+		if ticket is BoxTicket or _pages.is_empty() or _pages[-1][0] is BoxTicket or _pages[-1].size() >= per:
+			_pages.append([ticket])
 		else:
-			_anim.to(tickets[i], ^"position", at, 320.0, [0.3, 1.3, 0.5, 1.0])
+			_pages[-1].append(ticket)
+
+
+func _page_of(id: String) -> int:
+	var ticket := ticket_of(id)
+	for i in _pages.size():
+		if ticket != null and ticket in _pages[i]: return i
+	return -1
+
+
+func _shown_ids() -> Array:
+	return _pages[_page] if _page < _pages.size() else []
+
+
+## A página onde está o primeiro destes bilhetes que continua no varal.
+func _page_with(shown: Array) -> int:
+	for ticket: Variant in shown:
+		for i in _pages.size():
+			if is_instance_valid(ticket) and ticket in _pages[i]: return i
+	return -1
+
+
+func _place(animate: bool, fresh: Array[Ticket] = []) -> void:
+	_run.size = Vector2(maxf(size.x, size.x * _pages.size()), 98)
+	for p in _pages.size():
+		var total := 0.0
+		for ticket: Ticket in _pages[p]:
+			total += ticket.size.x
+		var n := _pages[p].size()
+		var gap := clampf((size.x - 12.0 - total) / n, 0.0, 8.0)
+		var next := (size.x - total - gap * n) / 2.0 + gap / 2.0
+		if _pages[p][0] is BoxTicket and _pages.size() > 1:
+			next = 8.0 if p == 0 else size.x - 8.0 - total
+		for ticket: Ticket in _pages[p]:
+			var at := Vector2(size.x * p + next, 1.0 if ticket is BoxTicket else 1.0 + sag((next + ticket.size.x / 2.0) / maxf(1.0, size.x)))
+			next += ticket.size.x + gap
+			if not animate or ticket in fresh:
+				ticket.position = at
+			else:
+				_anim.to(ticket, ^"position", at, 320.0, [0.3, 1.3, 0.5, 1.0])
+	_settle(animate and fresh.size() < tickets.size())
+
+
+func _settle(animate: bool) -> void:
+	_x = -size.x * _page
+	if animate and not Motion.reduced:
+		_anim.to(_run, ^"position", Vector2(_x, 0), 260.0, HomeAnim.EASE_OUT)
+	else:
+		_anim.stop([_run.get_instance_id(), ^"position"])
+		_run.position.x = _x
+	_prev.position = Vector2(1, 34)
+	_next.position = Vector2(size.x - ARROW - 1.0, 34)
+	_prev.visible = _page > 0
+	_next.visible = _page < _pages.size() - 1
+	_mark(_prev, false)
+	_mark(_next, false)
+	for p in _pages.size():  # pedido pronto em outra página: visto verde na setinha
+		if p != _page and _pages[p].any(func(ticket: Ticket) -> bool: return bool(ticket.get_meta("ready", false))):
+			_mark(_prev if p < _page else _next, true)
+
+
+func turn(page: int) -> void:
+	_page = clampi(page, 0, maxi(0, _pages.size() - 1))
+	_settle(true)
+
+
+func _arrow(node_name: String, back: bool) -> TextureRect:
+	var result := SeedBox.pic(self, load(CookV2.DIR + "cv_arrow.png") as Texture2D, Rect2(0, 34, ARROW, ARROW), node_name)
+	result.flip_h = back
+	SeedBox.pic(result, load(CookV2.DIR + "cv_check.png") as Texture2D, Rect2(ARROW - 15.0, -4, 18, 18), "Ready")
+	return result
+
+
+func _mark(arrow: TextureRect, on: bool) -> void:
+	(arrow.get_node("Ready") as Control).visible = on
 
 
 ## A panela mudou: só o bilhete da caixa refaz a conta.
@@ -410,7 +513,7 @@ func recount(chosen: String) -> void:
 ## O bilhete da caixa na tela (vazio = não há caixa aberta ou ele está fora da vista).
 func box_rect() -> Rect2:
 	for ticket: Ticket in tickets:
-		if ticket is BoxTicket:
+		if ticket is BoxTicket and ticket in _shown_ids():
 			return ticket.get_global_rect()
 	return Rect2()
 
@@ -418,7 +521,7 @@ func box_rect() -> Rect2:
 ## O "Levar" do bilhete da caixa (vazio = ainda falta prato).
 func take_rect() -> Rect2:
 	for ticket: Ticket in tickets:
-		if ticket is BoxTicket and ticket.button.visible:
+		if ticket is BoxTicket and ticket.button.visible and ticket in _shown_ids():
 			return ticket.button.get_global_rect()
 	return Rect2()
 
@@ -463,7 +566,10 @@ func ticket_of(id: String) -> Ticket:
 ## Meio do desenho do bilhete, no espaço do varal.
 func dish_point(id: String) -> Vector2:
 	var ticket := ticket_of(id)
-	return ticket.position + ticket.dish_center(id) + Vector2(_run.position.x, 0) if ticket != null else Vector2(size.x / 2.0, 40.0)
+	if ticket == null:
+		return Vector2(size.x / 2.0, 40.0)
+	var at := ticket.position + ticket.dish_center(id) + Vector2(_x, 0)
+	return Vector2(clampf(at.x, 20.0, size.x - 20.0), at.y)  # em outra página: voa para o lado da setinha
 
 
 func _process(delta: float) -> void:
@@ -496,15 +602,26 @@ func _on_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button != null and button.button_index == MOUSE_BUTTON_LEFT:
 		var ticket := _ticket_at(button.position)
+		var seen := button.position.x + _run.position.x
 		if button.pressed:
+			var side := -1 if _prev.visible and seen < ARROW + 6.0 else 1 if _next.visible and seen > size.x - ARROW - 6.0 else 0
+			if side != 0:
+				turn(_page + side)
+				_run.accept_event()
+				return
 			if ticket == null: return
+			_anim.stop([_run.get_instance_id(), ^"position"])
+			_run.position.x = _x
 			_finger = {"ticket": ticket, "x": button.global_position.x, "from": _x, "moved": false}
 			_run.accept_event()
 		elif not _finger.is_empty():
 			var info := _finger
 			_finger = {}
 			_run.accept_event()
-			if not bool(info.moved) and is_instance_valid(info.ticket) and info.ticket == ticket:
+			if bool(info.moved):
+				var walked := _run.position.x - float(info.from)
+				turn(_page - int(signf(walked)) if absf(walked) > 30.0 else _page)
+			elif is_instance_valid(info.ticket) and info.ticket == ticket:
 				ticket.bump()
 				var id := ticket.order_at(button.position - ticket.position)
 				if id != "": picked.emit(id)
@@ -516,6 +633,5 @@ func _on_input(event: InputEvent) -> void:
 			return
 		var walked := (motion.global_position.x - float(_finger.x)) / maxf(0.01, get_global_transform().get_scale().x)
 		if absf(walked) > SLOP: _finger.moved = true
-		if bool(_finger.moved) and _min < 0.0:
-			_x = clampf(float(_finger.from) + walked, _min, 0.0)
-			_run.position.x = _x
+		if bool(_finger.moved) and _pages.size() > 1:
+			_run.position.x = clampf(float(_finger.from) + walked, -size.x * (_pages.size() - 1), 0.0)

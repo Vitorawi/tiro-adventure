@@ -415,6 +415,8 @@ class Run extends RefCounted:
 		return CookPlay.by_level(d.plate.swing, level)
 
 	func pinch_x() -> float:
+		if not seen.has("drop"):
+			return target().x      # a primeira peça espera bem em cima do lugar e cai sempre certinha
 		return 180.0 + cos(swing_t * TAU / swing_period()) * float(d.plate.swing_amp)
 
 	## Lugar da peça atual na tela.
@@ -935,9 +937,8 @@ class Run extends RefCounted:
 		var p: Dictionary = d.plate
 		pstep = "drop"
 		load_t = float(p.load)
-		var slot: Dictionary = slots[piece]
-		var t := turn_pos(float(slot.x), float(slot.y) / float(p.squash), 0.0)
-		var th := acos(clampf(t.x / float(p.swing_amp), -0.98, 0.98))
+		# O momento em que a pinça passa exatamente em cima do lugar, na mesma conta de `pinch_x`.
+		var th := acos(clampf((target().x - 180.0) / float(p.swing_amp), -0.98, 0.98))
 		swing_t = th * swing_period() / TAU - float(p.load) - rng.randf_range(float(p.lead[0]), float(p.lead[1]))
 		if not seen.has("drop"):
 			swing_t = th * swing_period() / TAU      # primeira vez: a pinça espera em cima do lugar
@@ -1051,8 +1052,8 @@ class Run extends RefCounted:
 	func _drop() -> void:
 		if not ready_to_drop():
 			return
-		see("drop")
 		fall = {"x": pinch_x(), "y": pinch_y(), "t": 0.0}
+		see("drop")
 		_emit("dropped")
 
 	func _land() -> void:

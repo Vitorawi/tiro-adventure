@@ -210,6 +210,14 @@ func _type(panel: Control) -> String:
 	return str(panel.get("goal")).trim_prefix("box:")
 
 
+## Nenhum bilhete à vista pode estar cortado na beirada da tela.
+func _whole(rail: Control) -> void:
+	for ticket: Control in rail.call("_shown_ids"):
+		var area := ticket.get_global_rect()
+		if area.position.x < 0.0 or area.end.x > root.get_visible_rect().size.x:
+			print("FAIL bilhete cortado: ", ticket.name, " ", area)
+
+
 ## Da caixa ao Inventar de sempre e de volta: o bilhete largo no alto, cozinhar, os três prontos, levar.
 func _kitchen() -> void:
 	await tap_rect("@box_invent")
@@ -217,6 +225,14 @@ func _kitchen() -> void:
 	var panel := kitchen()
 	print("cozinha ", panel != null, " objetivo ", panel.get("goal"), " bilhetes ", (panel.get("orders") as Array).map(func(o: Dictionary) -> String: return o.id))
 	await shot("k1_panela_vazia")
+	var rail: Control = panel.get("_rail")
+	for turned: Array in [["NextOrders", "k1b_outros_pedidos"], ["PrevOrders", ""]]:  # a setinha mostra os outros bilhetes
+		var arrow := rail.find_child(turned[0], true, false) as Control
+		if arrow == null or not arrow.visible: continue
+		await tap(arrow.get_global_rect().get_center())
+		await wait(0.5)
+		_whole(rail)
+		if turned[1] != "": await shot(turned[1])
 	var left: Dictionary = state.call("box_left", _type(panel))
 	for id: String in panel.call("_pantry"):  # um que não cabe
 		if not left.has(id) and int(panel.call("left_of", id)) > 0:

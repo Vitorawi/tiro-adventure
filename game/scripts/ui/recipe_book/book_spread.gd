@@ -436,6 +436,12 @@ func _cell(page: Control, dish: Dictionary, box: Rect2) -> void:
 		ink.items.append(null)
 	if not known:
 		_sways.append(picture)
+	else:
+		var face := str(BookModel.taste(dish)[0])
+		if face != "":  # já comeu: o rostinho diz se gostou
+			var mood := UiKit.taste_face(face, 20)
+			button.add_child(mood)
+			mood.position = Vector2(-1, -1)
 	if bool(view.fresh.get(str(dish.id), false)) or (not known and (bool(dish.secret) or str(dish.clue) != "")):
 		var bloom := Marks.novelty(20)
 		button.add_child(bloom)

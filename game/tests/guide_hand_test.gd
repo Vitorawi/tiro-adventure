@@ -29,10 +29,30 @@ func step(hand: Node, seconds: float) -> void:
 		left -= 0.02
 
 
+## Com o alvo em qualquer canto, a mão inteira aparece na tela (nos quatro gestos).
+func _inside(hand: TextureRect) -> void:
+	var screen := root.get_visible_rect().size
+	for spot: Vector2 in [Vector2(180, 300), Vector2(180, screen.y - 20), Vector2(20, screen.y - 20), Vector2(screen.x - 16, screen.y - 30), Vector2(screen.x - 16, 300), Vector2(14, 14), Vector2(screen.x - 16, 16)]:
+		for kind: String in ["tap", "drag"]:
+			hand.call("rest")
+			if kind == "tap": hand.call("tap", spot)
+			else: hand.call("drag", screen / 2.0, spot)
+			var out := 0.0
+			for i in 150:
+				step(hand, 0.02)
+				if not hand.visible or hand.modulate.a < 0.05: continue
+				for edge: Vector2 in hand.get("OUTLINE"):
+					var p: Vector2 = hand.get_global_transform() * (edge * hand.size)
+					out = maxf(out, maxf(maxf(-p.x, -p.y), maxf(p.x - screen.x, p.y - screen.y)))
+			check(out <= 1.0, "%s em %s: a mão sai %.0f px da tela" % [kind, spot, out])
+	hand.call("rest")
+
+
 func _run() -> void:
 	var hand: TextureRect = (load("res://scripts/ui/guide_hand.gd") as GDScript).new()
 	root.add_child(hand)
 	hand.set_process(false)
+	_inside(hand)
 	var tip := func() -> Vector2: return hand.position + Vector2(27, 3)
 	# Toque: espera 0,65 s, encosta a ponta do dedo no alvo e some antes de recomeçar.
 	hand.call("tap", Vector2(100, 200))
