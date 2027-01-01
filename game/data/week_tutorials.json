@@ -674,6 +674,29 @@
       "quest": "week_fetch"
     },
     {
+      "id": "wood_order",
+      "day": 15,
+      "title": "Pedido de madeira",
+      "format": "hand",
+      "text": "O caixote ficou pronto! O Feirante paga bem: entregue no pedido de madeira da carroça.",
+      "steps": [
+        {
+          "target": "Order_cart_wood_crate",
+          "say": "Que caixote bonito! Entregue aqui."
+        }
+      ],
+      "done": "cart_item:crate",
+      "min_value": 1,
+      "resume": {
+        "world": "farm",
+        "place": "week_cart"
+      },
+      "quest": "cart_crate",
+      "late": true,
+      "npc": "merchant",
+      "after": "produce:crate"
+    },
+    {
       "id": "box_tip",
       "day": 3,
       "title": "A dica da caixa",
@@ -1258,29 +1281,6 @@
       "text": "Ele come uma vez de dia e uma de noite. As duas metades formam uma patinha.",
       "native": true,
       "quest": "first_meal"
-    },
-    {
-      "id": "wood_order",
-      "day": 15,
-      "title": "Pedido de madeira",
-      "format": "hand",
-      "text": "O caixote ficou pronto! O Feirante paga bem: entregue no pedido de madeira da carroça.",
-      "steps": [
-        {
-          "target": "Order_cart_wood_crate",
-          "say": "Que caixote bonito! Entregue aqui."
-        }
-      ],
-      "done": "cart_item:crate",
-      "min_value": 1,
-      "resume": {
-        "world": "farm",
-        "place": "week_cart"
-      },
-      "quest": "cart_crate",
-      "late": true,
-      "npc": "merchant",
-      "after": "produce:crate"
     },
     {
       "id": "mel_hi",

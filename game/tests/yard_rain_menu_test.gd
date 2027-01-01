@@ -134,8 +134,8 @@ func _open_menu() -> Control:
 
 
 func _menu() -> void:
-	# Antes do capítulo 10 o quintal nem abre.
-	state.call("dev_content_day", 5)
+	# Antes do capítulo 5 o quintal nem abre.
+	state.call("dev_content_day", 4)
 	await _open_menu()
 	check(_find("YardMenu") == null, "o menu do quintal não abre antes de a história chegar")
 	state.call("dev_content_day", 15)
