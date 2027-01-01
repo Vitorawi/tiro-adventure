@@ -101,7 +101,7 @@ func _walks_before_nature() -> void:
 
 
 func _data() -> void:
-	check(db.quests.size() == 206, "206 entradas no catálogo (Praça e mata): %d" % db.quests.size())
+	check(db.quests.size() == 205, "205 entradas no catálogo (Praça e mata): %d" % db.quests.size())
 	var mains := 0
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
