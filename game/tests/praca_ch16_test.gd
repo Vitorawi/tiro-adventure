@@ -187,6 +187,8 @@ func _story() -> void:
 	check(_progress().claimed_quests.has("farm_milk_porridge") and _main() == "farm_big_fish", "o mingau entregou sozinho; próximo: o peixe grande (%s)" % _main())
 
 	# 6. Peixe grande: Ir leva à lagoa; massa de milho na caixa de iscas -> pescar.
+	for one: String in ["bar", "stars", "map", "grow", "fish", "rare", "rod"]:  # as aulas são do lake_lessons_test
+		state.call("learn_lake", "t_" + one)
 	state.get("inventory").call("add", "bait_worm", 3)
 	await create_timer(1.0).timeout
 	await _pill_go("big_fish")

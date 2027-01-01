@@ -15,9 +15,11 @@ const MARGIN := 8.0
 const HOLD := 0.7
 const HINT_AFTER := 2.2
 
+## Telas com coisa própria no alto mudam a altura da faixa; `hint_under` = o "Toque para continuar" embaixo dela.
+var top := TOP
+var hint_under := false
 var strip: SpeakerStrip
 var index := -1
-var top := TOP  ## quem já tem coisa nessa altura muda antes do `place`
 var hint_spot := Vector2.INF  ## outro lugar para o "Toque para continuar"
 var _npc := ""
 var _beats: Array = []
@@ -74,7 +76,12 @@ func place(area: Vector2) -> void:
 	size = area
 	(strip.get_parent() as Control).position.y = top
 	strip.set_width(minf(area.x - MARGIN * 2.0, 404.0))
-	_hint.position = hint_spot if hint_spot != Vector2.INF else Vector2(minf(area.x - _hint.size.x - 14.0, 210.0), top - 38.0)  # na parede livre, ao lado de quem fala
+	if hint_spot != Vector2.INF:
+		_hint.position = hint_spot
+	elif hint_under:
+		_hint.position = Vector2((area.x - _hint.size.x) * 0.5, top + 76.0)
+	else:
+		_hint.position = Vector2(minf(area.x - _hint.size.x - 14.0, 210.0), top - 38.0)  # na parede livre, ao lado de quem fala
 
 
 ## A fala atual já pode ser passada?

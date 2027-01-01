@@ -28,6 +28,8 @@ func _run() -> void:
 		(main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
 	state.call("finish_fishing_tutorial")
+	for one: String in ["bar", "stars", "map", "grow", "fish", "rare", "rod"]:  # as aulas são do lake_lessons_test
+		state.call("learn_lake", "t_" + one)
 	state.call("dev_give_rod", "bamboo_rod")
 	state.get("inventory").call("from_dict", {"bait_worm": 40})
 	state.get("fishing").stars["fish_lambari"] = [1, 1, 0, 1, 1]
