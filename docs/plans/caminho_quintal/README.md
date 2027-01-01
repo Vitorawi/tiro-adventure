@@ -99,3 +99,7 @@ Robôs, 24 partidas por fase:
 | Devagar | 7 partidas, 6 min | 11 | 25 partidas, 21 min |
 
 A conta inclui as fases 11 a 13, que o segundo portão (18) abre e que ainda contam pontos. Quem joga devagar depende de voltar a fases antigas.
+
+## Tutorial (01/01/2027)
+
+**Tutorial do caminho do quintal e de pular dias (01/01/2027, só na branch `claude/project-thread-f2m6em`, esperando o Vitor ver).** Pedido dele: um tutorial caprichado de tudo que é novo. A Laís explica o caminho uma coisa por visita, um toque por fala (até 44 letras), e quem age é a pessoa: a fase e as estrelas, tentar de novo, o total de estrelas, abrir o portão, o canto novo, como as estrelas ajudam a crescer (Tiro de hoje + próximo a lápis + barra), pular um dia e a aba Progresso. Quem conduz é o `PathGuide` (`scripts/ui/path_guide.gd`, filho da `YardPath`), falas em `week_story.json → path_lesson`, marcas `path:<lição>` em `progress.seen`; quem já jogava não ouve o começo. O aviso do desafio de cada fase continua no `YardGoal.Intro`. Pular dias também é lição da página do crescer (`growth_lesson.skip`, marca `ui:star_skip`, `LessonGuide`). Nada escurece. Em teste ou captura que abre o caminho, desligue com `load("res://scripts/ui/path_guide.gd").set("enabled", false)`. Teste `path_guide_test` (`-- --shots`, `-- --movie`). `SAVE_VERSION` 47.
