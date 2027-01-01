@@ -93,6 +93,9 @@ var _balloon_art: NinePatchRect
 var _speech: Label
 var _said := ""
 var _guided := ""
+var _help: Button
+var _veiled: Array[String] = []  # na primeira caixa: o que ele ainda não apresentou ("value", "tray", "shelf")
+var _veil_at := 0.0
 var _pointed := ""  # peça de que o guia fala: ela mesma se mexe
 var _wave_at := 0.0
 var _air := Control.new()
@@ -309,6 +312,7 @@ func _ready() -> void:
 	_text(_ok, "Toque num prato para tirar", Rect2(40, 74, 280, 22), 15, CREAM, 5)
 	_ok.visible = false
 	_build_balloon()
+	_build_help()
 	_group(_stage, self, "Stage")
 	_group(_air, self, "Air")
 	DevSkip.put(self, _dev_skip, Vector2(8, 4))
@@ -380,6 +384,15 @@ func _build_shelf() -> void:
 	_pic(_invent, load(HomeUi.DIR + "station_plus.png") as Texture2D, Rect2(30, 136, 30, 31), "Plus")
 
 
+## "?" ao lado dele: conta tudo de novo, na hora que a pessoa quiser.
+func _build_help() -> void:
+	_help = _tap(self, Rect2(2, 100, 46, 46), "BoxHelp", func() -> void:
+		Haptics.tap()
+		GameState.week.tutorial["box_help"] = {"asked": true})
+	_pic(_help, art("disc.png"), Rect2(4, 4, 38, 38), "Disc")
+	_text(_help, "?", Rect2(4, 4, 38, 37), 23, COUNT_INK)
+
+
 func _build_balloon() -> void:
 	_group(_balloon, self, "BoxSpeech")
 	_balloon_art = MarketStall.paper(_balloon, "Paper")
@@ -403,6 +416,7 @@ func _place() -> void:
 	_gap = {"up": 236.0 + top, "down": 282.0 + top, "crate": 224.0 + top, "tray": 393.0 + top + tray, "shelf": 472.0 + top + tray + shelf}
 	_gap["speech"] = maxf(98.0, 103.0 + top * 0.7)
 	size = Vector2(WIDE, _tall)
+	_help.position.y = float(_gap.speech) - 3.0
 	_place_back()
 	_man_y = float(_gap.down if phase in ["send", "gift", "result"] else _gap.up) - MAN.y
 	_man.position.y = _man_y
@@ -462,7 +476,9 @@ func _open_box(first: bool) -> void:
 	_crate.modulate.a = 1.0
 	_crate.rotation = 0.0
 	_sync(false)
-	_hide_floor(false)
+	_start_veil()
+	if _veiled.is_empty():
+		_hide_floor(false)
 	bar_asked.emit(true)
 	_arrive(first)
 
@@ -1334,7 +1350,7 @@ func _arrive(first: bool) -> void:
 		for k in _value_stars.size():
 			_pop(_value_stars[k], 240, k * 80.0)
 		_talk())
-	_later(wait + 520, _floor_up)
+	_later(wait + 520, func() -> void: _floor_up())
 	_later(wait + 900, func() -> void:
 		_tip.visible = true
 		_who.visible = true
@@ -1349,21 +1365,91 @@ func _arrive(first: bool) -> void:
 			_set_full(true))
 
 
-func _floor_up() -> void:
-	for node: Control in [_tray, _shelf_box]:
+# --- Primeira caixa: uma coisa por vez -----------------------------------------------------
+
+func _first_box() -> bool:
+	return GameState.progress.stat("box_closed") == 0
+
+
+## Quem nunca fechou uma caixa vê só a caixa; o resto entra quando o Feirante fala dele (`guide_point`).
+func _start_veil() -> void:
+	_veiled.clear()
+	_veil_at = _clock
+	if not _first_box() or not WeekTutorial.enrolled() or WeekTutorial.record("cart").get("done", false) or not GameState.box_made().is_empty():
+		return
+	var read: Array = WeekTutorial.record("cart").get("read", [])
+	for lesson: Dictionary in Database.week_tutorials:
+		if str(lesson.id) != "cart":
+			continue
+		var heard: Array = BoxGuide._ints(read).map(func(i: int) -> String: return str(lesson.steps[i].target))
+		if "@box_stars" in heard:
+			return
+		_veiled.append_array(["value", "shelf"])
+		if "@box_tray" not in heard:
+			_veiled.append("tray")
+
+
+func _unveil_for(target: String, animated: bool = true) -> void:
+	match target:
+		"@box_who", "@box_slots": pass
+		"@box_tray", "@box_most": _unveil("tray", animated)
+		"@box_stars": _unveil("value", animated)
+		_: _unveil_all(animated)
+
+
+func _unveil_all(animated: bool = true) -> void:
+	for piece: String in ["tray", "value", "shelf"]:
+		_unveil(piece, animated)
+
+
+func _unveil(piece: String, animated: bool) -> void:
+	if piece not in _veiled:
+		return
+	_veiled.erase(piece)
+	if not animated:
+		return
+	if piece == "value":
+		_value.visible = true
+		for k in _value_stars.size():
+			_pop(_value_stars[k], 260, k * 110.0)
+	else:
+		_floor_up([_tray if piece == "tray" else _shelf_box])
+
+
+## Quem manda na vista das peças enquanto a primeira caixa não fecha.
+func _keep_veil() -> void:
+	if not _first_box():
+		_level.visible = true
+		return
+	_level.visible = phase in ["send", "gift", "result"]
+	if not _veiled.is_empty() and (phase == "full" or _guided == "" and phase == "fill" and _clock - _veil_at > 3.0):
+		_unveil_all()  # sem ninguém explicando, nada fica escondido
+	if _guided != "" or phase != "fill":
+		_veil_at = _clock
+	for piece: String in _veiled:
+		({"value": _value, "tray": _tray, "shelf": _shelf_box}[piece] as Control).visible = false
+	var stuck := str(_view.get("stuck", "")) != ""
+	if phase == "fill":
+		_tip.visible = stuck  # a Dica só entra quando faz falta
+	(_tray.get_node("Ways") as Control).visible = false
+
+
+func _floor_up(nodes: Array = [_tray, _shelf_box]) -> void:
+	nodes = nodes.filter(func(node: Control) -> bool: return ("tray" if node == _tray else "shelf") not in _veiled)
+	for node: Control in nodes:
 		var home: float = _gap.tray if node == _tray else _gap.shelf
 		node.visible = true
 		_act(node, "floor", 380, func(piece: Control, p: float) -> void:
 			piece.position.y = home + 150.0 * (1.0 - p)
 			piece.modulate.a = minf(1.0, p * 1.6), SETTLE, 0.0 if node == _tray else 90.0)
 	var k := 0
-	for id: String in _tray_icons:
+	for id: String in (_tray_icons if _tray in nodes else {}):
 		for icon: TextureRect in _tray_icons[id].icons:
 			var y := icon.position.y
 			_act(icon, "fall", 360, func(piece: Control, p: float) -> void: piece.position.y = y - 46.0 * (1.0 - p), SETTLE, 120 + k * 65.0)
 			k += 1
 	k = 0
-	for id: String in _cards:
+	for id: String in (_cards if _shelf_box in nodes else {}):
 		_pop(_cards[id], 260, 160 + k * 70.0, 1.06)
 		k += 1
 
@@ -1653,6 +1739,11 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_clock += delta
+	_help.visible = phase == "fill" and _guided == ""
+	if not _view.is_empty():
+		_keep_veil()
+	if phase == "result" and is_instance_valid(_next):
+		_next.visible = _guided == ""  # primeiro ele explica o nível, depois vem o botão
 	if Motion.reduced:
 		if _pose_until > 0.0 and _clock > _pose_until:
 			_set_pose("idle")
@@ -1719,7 +1810,8 @@ func guide_state() -> Dictionary:
 func tutorial_rect(id: String) -> Rect2:
 	if not is_visible_in_tree() or _view.is_empty():
 		return Rect2()
-	var fill := phase == "fill" and _flying.is_empty() and not _anim.busy([_tray.get_instance_id(), "floor"]) and not _anim.busy([_shelf_box.get_instance_id(), "floor"])
+	# Enquanto ele fala, a peça que acabou de entrar já vale como alvo (senão a fala pularia para a seguinte).
+	var fill := phase == "fill" and _flying.is_empty() and (_guided != "" or not _anim.busy([_tray.get_instance_id(), "floor"]) and not _anim.busy([_shelf_box.get_instance_id(), "floor"]))
 	var spot := Rect2()
 	match id:
 		"@box_slots":
@@ -1734,7 +1826,10 @@ func tutorial_rect(id: String) -> Rect2:
 		"@box_ready":
 			if fill:
 				spot = _ready_rect()
-		"@box_tray":
+		"@box_who":
+			if fill:
+				spot = Rect2(_deal.position + _who.position, _who.size)
+		"@box_tray", "@box_most":
 			if fill:
 				spot = Rect2(_tray.position, Vector2(346, 77))
 		"@box_stars":
@@ -1784,6 +1879,7 @@ func guide_say(text: String) -> void:
 	if text == _guided:
 		return
 	_guided = text
+	_set_pose("point", 1500)
 	say(text, true)
 
 
@@ -1793,6 +1889,8 @@ func guide_point(id: String) -> void:
 		return
 	_pointed = id
 	_wave_at = _clock + 0.35
+	if id != "":
+		_unveil_for(id)
 
 
 func _wave() -> void:
@@ -1808,6 +1906,10 @@ func _wave() -> void:
 		"@box_tray":
 			for id: String in _tray_icons:
 				pieces.append_array(_tray_icons[id].icons)
+		"@box_most":  # só o ingrediente do exemplo
+			pieces.append_array(_tray_icons.get(BoxGuide.most_of(_view.limits), {}).get("icons", []))
+		"@box_who":
+			pieces.append(_who)
 		"@box_stars":
 			pieces.append_array(_value_stars.slice(0, _value_shown))
 		"@box_level":

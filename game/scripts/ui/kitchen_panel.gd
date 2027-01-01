@@ -2296,6 +2296,10 @@ func tutorial_rect(id: String) -> Rect2:
 	var wanted: Array = []
 	var hint := _hints()
 	match id:
+		"inv_types", "inv_goods":  # as duas linhas do bilhete: os pratos que faltam e o que se pode usar
+			var note := _rail.box_rect() if picks.is_empty() and _next_box() != "" else Rect2()
+			var half := note.size * Vector2(0.5, 0.45)
+			return Rect2(note.position + (Vector2(half.x, 0) if id == "inv_types" else Vector2(half.x * 0.4, note.size.y * 0.5)), half)
 		"inv_order":
 			return _rail.box_rect() if picks.is_empty() and _next_box() != "" else Rect2()
 		"inv_slot":

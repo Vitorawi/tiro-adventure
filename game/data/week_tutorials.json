@@ -697,6 +697,93 @@
       "after": "produce:crate"
     },
     {
+      "id": "box_help",
+      "day": 3,
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "title": "Como funciona a caixa",
+      "text": "Três pratos, um de cada tipo, só com o que está na bandeja. Prato novo e sem dica guarda as 6 estrelas.",
+      "steps": [
+        {
+          "target": "@box_who",
+          "say": "Esta caixa é {of}!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_slots",
+          "say": "Ela leva 3 pratos, um de cada tipo.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_tray",
+          "say": "Para fazer os 3, use só o que está aqui.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_most",
+          "say": "{item} aparece {n} vezes: use até {n}.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_stars",
+          "say": "A caixa vale estas 6 estrelas!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_stars",
+          "say": "Prato novo não tira estrela nenhuma.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_stars",
+          "say": "Prato que já foi em outra caixa tira 2.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_tip",
+          "say": "Travou? A Dica mostra um ingrediente.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_tip",
+          "say": "Mas cada dica gasta 1 estrela.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        }
+      ],
+      "once": true,
+      "asked": true,
+      "after_quest": "cart_meet"
+    },
+    {
       "id": "box_tip",
       "day": 3,
       "title": "A dica da caixa",
@@ -760,7 +847,7 @@
       "steps": [
         {
           "target": "@box_stars",
-          "say": "Esse eles já conhecem: vale menos.",
+          "say": "Este já foi em outra caixa: tira 2.",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -780,7 +867,7 @@
       "steps": [
         {
           "target": "@inv_back",
-          "say": "Agora leve para a caixa!"
+          "say": "Os três prontos! Leve para a caixa."
         },
         {
           "target": "@inv_take",
@@ -797,19 +884,54 @@
           "mute": true
         },
         {
+          "target": "@inv_types",
+          "say": "Estes são os pratos que a caixa pede.",
+          "advance": "tap",
+          "box": {
+            "made": 0
+          }
+        },
+        {
+          "target": "@inv_goods",
+          "say": "E só pode usar estes ingredientes.",
+          "advance": "tap",
+          "box": {
+            "made": 0
+          }
+        },
+        {
           "target": "@inv_order",
-          "say": "As dicas da caixa estão aqui!"
+          "say": "Agora escolha o que vai na panela!",
+          "box": {
+            "made": 0
+          }
+        },
+        {
+          "target": "@inv_order",
+          "say": "Falta {missing}. Use o que sobrou!",
+          "box": {
+            "made_min": 1
+          }
         },
         {
           "target": "@box_close",
-          "say": "Tudo pronto. Feche a caixa!",
+          "say": "Os três no lugar! Feche a caixa.",
           "box": {
             "phase": "full"
           }
         },
         {
+          "target": "@box_who",
+          "say": "Esta caixa é {of}!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
           "target": "@box_slots",
-          "say": "Ponha um prato em cada lugar!",
+          "say": "Ela leva 3 pratos, um de cada tipo.",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -818,7 +940,16 @@
         },
         {
           "target": "@box_tray",
-          "say": "E só pode usar o que está aqui.",
+          "say": "Para fazer os 3, use só o que está aqui.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_most",
+          "say": "{item} aparece {n} vezes: use até {n}.",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -827,7 +958,7 @@
         },
         {
           "target": "@box_stars",
-          "say": "Ela vale 6 estrelas!",
+          "say": "A caixa vale estas 6 estrelas!",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -837,6 +968,15 @@
         {
           "target": "@box_tray",
           "say": "Viu? O que você usou saiu daqui.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 1
+          }
+        },
+        {
+          "target": "@box_tray",
+          "say": "Os outros pratos usam o que sobrou.",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -854,21 +994,21 @@
         },
         {
           "target": "@box_ready",
-          "say": "Esse cabe! Puxe para a caixa.",
-          "gesture": "box",
+          "say": "Puxe o prato até o lugar dele.",
           "box": {
             "phase": "fill",
             "filled": 0
-          }
+          },
+          "gesture": "box"
         },
         {
           "target": "@box_ready",
-          "say": "Esse também cabe!",
-          "gesture": "box",
+          "say": "Agora este! Puxe para o lugar dele.",
           "box": {
             "phase": "fill",
             "min": 1
-          }
+          },
+          "gesture": "box"
         },
         {
           "target": "@box_invent",
@@ -880,7 +1020,7 @@
         },
         {
           "target": "@box_invent",
-          "say": "Toque aqui e invente um prato!",
+          "say": "Vamos fazer o primeiro? Toque aqui!",
           "box": {
             "phase": "fill",
             "filled": 0
@@ -916,10 +1056,69 @@
       "steps": [
         {
           "target": "@box_level",
-          "say": "Suas estrelas sobem o nível!",
+          "say": "Suas estrelas enchem esta barra.",
           "advance": "tap",
           "box": {
             "phase": "result"
+          }
+        },
+        {
+          "target": "@box_level",
+          "say": "Encheu? Subo de nível e trago prêmio!",
+          "advance": "tap",
+          "box": {
+            "phase": "result"
+          }
+        }
+      ],
+      "once": true,
+      "after": "box_closed",
+      "after_quest": "week_cart_order"
+    },
+    {
+      "id": "box_more",
+      "day": 3,
+      "format": "hand",
+      "npc": "merchant",
+      "box": true,
+      "late": true,
+      "title": "Como guardar as 6 estrelas",
+      "text": "Prato novo não tira estrela. Prato repetido tira 2, e cada dica tira 1.",
+      "steps": [
+        {
+          "target": "@box_stars",
+          "say": "Prato novo não tira estrela nenhuma.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_stars",
+          "say": "Prato que já foi em outra caixa tira 2.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_tip",
+          "say": "Travou? A Dica mostra um ingrediente.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_tip",
+          "say": "Mas cada dica gasta 1 estrela.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
           }
         }
       ],
@@ -943,7 +1142,8 @@
           "advance": "tap",
           "box": {
             "phase": "fill",
-            "filled": 0
+            "filled": 0,
+            "closed": 2
           }
         }
       ],

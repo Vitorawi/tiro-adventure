@@ -36,11 +36,39 @@ static func holds(rule: Dictionary, state: Dictionary, still: float) -> bool:
 				if int(state.get("filled", -1)) != int(rule.filled): return false
 			"min":
 				if int(state.get("filled", -1)) < int(rule.min): return false
+			"made":  # quantos tipos da caixa já têm prato feito (na caixa, prontos ou no fogo)
+				if int(state.get("made", -1)) != int(rule.made): return false
+			"made_min":
+				if int(state.get("made", -1)) < int(rule.made_min): return false
+			"closed":  # já mandou pelo menos tantas caixas
+				if int(state.get("closed", 0)) < int(rule.closed): return false
 			"still":
 				if still < float(rule.still): return false
 			_:
 				if bool(state.get(key, false)) != bool(rule[key]): return false
 	return true
+
+
+## As falas dele falam da caixa de verdade: {of} = de quem é, {item} e {n} = o ingrediente que mais aparece,
+## {missing} = os tipos que ainda não têm prato.
+static func fill(text: String) -> String:
+	if "{" not in text:
+		return text
+	var view := GameState.box_view()
+	if view.is_empty():
+		return text
+	var most := most_of(view.limits)
+	var missing: Array = (view.types as Array).filter(func(type: String) -> bool: return not GameState.box_made().has(type))
+	return text.format({"of": str(view.client.of), "item": str(DishRules.ingredient(most).get("name", most)), "n": int(view.limits.get(most, 0)),
+		"missing": " e ".join(PackedStringArray(missing.map(func(type: String) -> String: return BoxBoard.the(type, "type"))))})
+
+
+static func most_of(limits: Dictionary) -> String:
+	var best := ""
+	for id: String in limits:
+		if best == "" or int(limits[id]) > int(limits[best]):
+			best = id
+	return best
 
 
 ## O save guarda números como decimais.
