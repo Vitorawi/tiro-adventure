@@ -379,7 +379,7 @@ func _praca_counter(key: String) -> bool:
 
 
 func _week_counter(key: String) -> bool:
-	if key in ["arrival_box", "path_stage", "path_stars", "path_gate", "lake_stars", "lake_place:juncos", "lake_place:toca", "lake_well", "lake_rare", "play_catch", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "box_closed", "box_level", "box_full", "dish_ready", "dish_stars:2", "trick_show", "play_run", "play_air", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
+	if key in ["arrival_box", "path_stage", "path_stars", "path_gate", "lake_stars", "lake_place:juncos", "lake_place:toca", "lake_well", "fish_well", "fish_place:juncos", "lake_rare", "play_catch", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "box_closed", "box_level", "box_full", "dish_ready", "dish_stars:2", "trick_show", "play_run", "play_air", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
 		return true
 	if key.begins_with("plant:"): return db.get("crops").has(key.trim_prefix("plant:"))
 	if key.begins_with("buy:"): return db.get("progression").shop_items.has(key.trim_prefix("buy:"))
@@ -515,7 +515,7 @@ func _validate_target(target: Dictionary, id: String, state: Node) -> void:
 		check(world == "farm" and place.trim_prefix("play:") in ["run", "air"], id + ": brincadeira inexistente")
 	elif place.begins_with("look:"):
 		check(w.places.has(place.trim_prefix("look:")), id + ": lugar para olhar inexistente")
-	elif place == "find":
+	elif place in ["find", "almanac"]:
 		pass
 	elif place == "":
 		check(state.call("requirement_error", w.get("requirements", {})) == "", id + ": mundo ainda fechado")

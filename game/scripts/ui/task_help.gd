@@ -226,7 +226,7 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 	if type == "stat" and key.begins_with("fish_size:"):
 		return _base(str(goal.get("label", "Peixe grande")), "Na lagoa, chame o peixe maior: o tamanho é o do peixe que você vê.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "almanac_open":
-		return _base(str(goal.get("label", "Almanaque")), "Na lagoa, toque no livro (ou Caderninho → Coleção → Peixes).", Places.goal_target(goal), "Ir")
+		return _base(str(goal.get("label", "Almanaque")), "A vovó abre o livro e mostra cada parte.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "fish_piece":
 		return _base(str(goal.get("label", "Ajudas")), "O almanaque diz a ajuda de cada peixe. Na lagoa, toque em Ajuda e escolha.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "legend":
@@ -797,8 +797,8 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 					result = describe("stat", counter, int(row.need), trail)
 			"dishes":
 				result = _base(str(row.label), "Cozinhe e dê ao Tiro pratos diferentes. Estrelas não criam prato novo.", {"world": "house", "place": "stove"}, "Ir")
-				if row.has("types_need"):
-					result.detail = "Dê %d pratos diferentes, de pelo menos %d tipos (papinha, sopinha e mingau). Tipos: %d/%d." % [int(row.need), int(row.types_need), int(row.types_have), int(row.types_need)]
+			"dish_types":
+				result = _base(str(row.label), str(row.how) + " " + GrowthUi.missing_types(row), {"world": "house", "place": "stove"}, "Ir")
 			"dish_stars":
 				result = _base(str(row.label), "Cozinhe junto no fogão: o prato sai com mais estrelas.", {"world": "house", "place": "stove"}, "Ir")
 			"invented_dish":
@@ -807,7 +807,7 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 				var group: Dictionary = Database.growth.get("key_groups", {}).get(str(row.group), {})
 				result = _base(str(row.label), "Dê ao Tiro uma refeição que leve %s." % str(group.get("name", "o ingrediente")), group.get("go", {"screen": "pet"}), "Ir")
 			"trick_level":
-				result = _base(str(row.label), "Treine na Aula do Tiro.", TrickUi.lesson_target(), "Ir")
+				result = _base(str(row.label), GrowthUi.trick_line(str(row.trick)), TrickUi.lesson_target(), "Ir")
 			"courage":
 				result = describe("courage", str(row.level), 1, trail)
 				result.detail = "Passeie junto (uma vez por período), conheça caminhos e amigos. Aventureiro = %d pontos." % int(row.need)

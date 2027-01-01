@@ -140,10 +140,10 @@ func _first_phase() -> void:
 
 
 func _second_phase() -> void:
-	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "stars", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
+	check(row_ids() == ["key", "days", "dishes", "dish_types", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "stars", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
 	check(int(row("days").need) == 3 and int(row("dishes").need) == 8 and int(row("stars").need) == 25, "números 3 dias, 8 pratos, 25 estrelas")
 	check(int(row("days").have) == 1, "a patinha do dia da chegada já conta (dias com contagem total)")
-	check(int(row("dishes").types_need) == 3, "pede 3 tipos de prato")
+	check(int(row("dish_types").need) == 3, "pede 3 tipos de prato, num pedido só deles")
 	# Os lanches também são pratos, o Gororoba não, e o progresso avisa.
 	check(feed("carrot_snack") and feed("apple_biscuit"), "lanches também são pratos")
 	check(not feed("gororoba") or int(row("dishes").have) == 2, "Gororoba não é prato")
@@ -169,12 +169,13 @@ func _second_phase() -> void:
 		served += 1
 		seen.append(list)
 	check(int(row("dishes").dishes_have if row("dishes").has("dishes_have") else row("dishes").have) >= 8, "oito pratos diferentes")
-	check(int(row("dishes").types_have) == 2 and not row("dishes").done, "só papinha e sopinha: falta o mingau")
-	check(int(row("dishes").have) == 7, "mostra 7/8 enquanto falta o tipo")
+	check(row("dishes").done and int(row("dishes").have) >= 8, "oito pratos novos fecham os pratos, sem olhar o tipo")
+	check(int(row("dish_types").have) == 2 and not row("dish_types").done and row("dish_types").missing == ["mingau"], "só papinha e sopinha: falta o mingau")
+	check(str(load("res://scripts/ui/growth_ui.gd").call("missing_types", row("dish_types"))) == "Falta um mingau.", "a tela diz o tipo que falta")
 	var mingau := combo("mingau", "aveia")
 	check(not mingau.is_empty(), "existe um mingau")
 	check(feed(dish("mingau", mingau)), "mingau")
-	check(int(row("dishes").types_have) == 3 and row("dishes").done, "com o mingau, 3 tipos e 9 pratos")
+	check(int(row("dish_types").have) == 3 and row("dish_types").done, "com o mingau, os 3 tipos")
 	# Pratos-chave.
 	check(not row("key_egg").done and not row("key_fish").done, "ovo e peixe pendentes")
 	var egg := combo("papinha", "ovo")

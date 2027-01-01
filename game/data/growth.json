@@ -131,16 +131,23 @@
         {
           "id": "dishes",
           "how": "Dê pratos que ele nunca comeu.",
-          "explain": "Cozinhe {need} pratos diferentes, de pelo menos {types} tipos (papinha, sopinha, mingau), e dê ao Tiro.",
+          "explain": "Cozinhe {need} pratos diferentes e dê ao Tiro. Qualquer um que ele ainda não comeu conta.",
           "type": "dishes",
           "qty": 8,
-          "types": 3,
+          "label": "Pratos novos"
+        },
+        {
+          "id": "dish_types",
+          "how": "Dê um prato de cada tipo.",
+          "explain": "Dê ao Tiro um prato de cada tipo: papinha, sopinha e mingau.",
+          "type": "dish_types",
+          "qty": 3,
           "type_pool": [
             "papinha",
             "sopinha",
             "mingau"
           ],
-          "label": "Pratos diferentes"
+          "label": "Tipos de prato"
         },
         {
           "id": "star_dish",
@@ -209,13 +216,13 @@
         },
         {
           "id": "sit_good",
-          "how": "Treine o Senta até ele saber bem.",
-          "explain": "Treine o Senta na Aula do Tiro até ele saber bem.",
+          "how": "Treine o Senta até o nível 2.",
+          "explain": "Treine o Senta na Aula do Tiro. Cada aula dá até 3 estrelas, e as estrelas sobem o nível do truque.",
           "type": "trick_level",
           "trick": "sit",
           "level": 2,
           "qty": 2,
-          "label": "Senta: Sabe bem",
+          "label": "Senta no nível 2",
           "hook": "trick_sit"
         }
       ],

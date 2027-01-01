@@ -553,10 +553,10 @@ func growth_problems() -> Array[String]:
 				"moments":
 					if str(req.get("pillar", "")) not in ["brave", "smart", "coat"] or int(req.get("qty", 0)) <= 0:
 						problems.append(id + ": momento inválido")
-				"dishes", "dish_stars", "invented_dish":
+				"dishes", "dish_types", "dish_stars", "invented_dish":
 					if int(req.get("qty", 0)) <= 0:
 						problems.append(id + ": quantidade de pratos inválida")
-					if str(req.type) == "dishes" and req.has("types") and (not req.has("type_pool") or int(req.types) > (req.type_pool as Array).size()):
+					if str(req.type) == "dish_types" and int(req.get("qty", 0)) > (req.get("type_pool", []) as Array).size():
 						problems.append(id + ": tipos de prato inválidos")
 				"dish_key":
 					if not growth.get("key_groups", {}).has(str(req.get("group", ""))):

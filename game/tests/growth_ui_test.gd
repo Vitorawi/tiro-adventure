@@ -137,7 +137,7 @@ func _touch_and_help() -> void:
 	done_all_but("teething", ["dishes", "tricks"])
 	await open()
 	check(count_text().contains("Faltam 2"), "Faltam 2 para crescer")
-	check(is_equal_approx(float(page().call("painted")), 9.25 / 11.0), "o próximo Tiro ganha cor com o que já foi feito, e um pouco com o que está no meio")
+	check(is_equal_approx(float(page().call("painted")), 10.25 / 12.0), "o próximo Tiro ganha cor com o que já foi feito, e um pouco com o que está no meio")
 	check(piece("GrowthReq_key").get_meta("done") and piece("GrowthReq_key").find_child("StepCheck", true, false) != null, "feito = verde com check")
 	check(not piece("GrowthReq_dishes").get_meta("done"), "o que falta fica branco")
 	await click(piece("GrowthReq_dishes"))

@@ -155,6 +155,7 @@ func _notebook() -> void:
 		var card := _find("LessonTrain_" + id)
 		check(card != null and str(card.get("reason")) == "", id + ": cartão aberto")
 	check(int(_find("LessonTrain_sit").find_child("Stars", true, false).get_meta("stars")) == int(state.call("trick_level", "sit")), "estrelas do Senta")
+	check(_find("LessonTrain_sit").find_child("LevelPlate", true, false) != null, "o nível escrito no cartão")
 	var show := _find("OpenTrickShow")
 	check(str(show.get("reason")) == "Aprenda os três", "motivo do show: " + str(show.get("reason")))
 	await _press("OpenTrickShow")
@@ -260,7 +261,7 @@ func _lesson_end() -> void:
 	var result := {"stars": 3, "points": 18, "level": 2, "level_up": true, "learned": false, "have": 8, "need": 15, "results": []}
 	ui.call("lesson_result", host, "sit", result, func() -> void: again += 1, func() -> void: closed += 1)
 	await create_timer(1.0).timeout
-	check(_label("ResultLevel") == "%s · 8/15" % load("res://scripts/ui/trick_ui.gd").call("level_name", "sit"), "nível do truque: " + _label("ResultLevel"))
+	check(_label("ResultLevel") == str(load("res://scripts/ui/growth_ui.gd").call("trick_line", "sit")), "nível do truque: " + _label("ResultLevel"))
 	check(_find("LessonStars") != null and int(_find("LessonStars").get_meta("stars")) == 3 and _find("ResultTiro") != null, "estrelas e Tiro")
 	await _card("f_fim_aula", "LessonResultFrame")
 	await _press("LessonAgain")

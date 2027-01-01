@@ -385,6 +385,9 @@ func _explorer_fixture() -> void:
 						break
 			"moments":
 				state.get("growth").phase_moments[str(row.pillar)] = int(row.need)
+			"dish_types":
+				for type: String in row.type_pool:
+					state.get("growth").phase_dishes["fixture_" + type] = {"meal": true, "type": type, "ingredients": []}
 			"dish_key":
 				state.get("growth").phase_dishes["fixture_" + str(row.group)] = {"meal": true, "ingredients": [str(database.get("growth").get("key_groups", {}).get(str(row.group), {}).get("ingredient", "leite"))]}
 

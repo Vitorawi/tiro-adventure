@@ -73,7 +73,7 @@ static func step_view(req: Dictionary) -> Dictionary:
 				view.icon = UiKit.ui_icon("action_walk")
 			else:
 				_week_view(view, req)
-		"dishes", "dish_stars", "invented_dish", "dish_key", "trick_level", "courage", "friends":
+		"dishes", "dish_types", "dish_stars", "invented_dish", "dish_key", "trick_level", "courage", "friends":
 			_week_view(view, req)
 		"owned":
 			view.short = str(Database.progression.upgrades[str(req.upgrade)].name).get_slice(" ", 0)
@@ -151,7 +151,7 @@ static func step_view(req: Dictionary) -> Dictionary:
 			view.callback = go
 			if str(req.get("counter", "")) == "well_fed_day" and GameState.food_clock_on():
 				view.callback = MealUi.open_today  # "Ver Hoje" abre mesmo a folha Hoje
-		"dishes", "dish_stars", "invented_dish", "dish_key", "trick_level", "courage", "friends":
+		"dishes", "dish_types", "dish_stars", "invented_dish", "dish_key", "trick_level", "courage", "friends":
 			_week_hint(view, req)
 			view.callback = go
 		"owned":
@@ -175,6 +175,7 @@ static func step_art(req: Dictionary) -> Texture2D:
 	var file := ""
 	match str(req.get("type", "")):
 		"dishes": file = "home/food_vegetable_soup"
+		"dish_types": file = "missions/plate"
 		"dish_stars": file = "missions/star"
 		"invented_dish": file = "missions/invent"
 		"dish_key": file = str({"egg": "missions/egg", "fish": "missions/fish", "fruit": "missions/apple", "milk": "missions/milk"}.get(str(req.group), "missions/plate"))
@@ -210,15 +211,34 @@ static func how(req: Dictionary, step: Dictionary) -> String:
 	var text := str(req.get("how", ""))
 	if text == "":
 		return hint if hint != "" else explain_text(req)
-	if req.has("types_need"):
-		text += " Tipos: %d de %d." % [mini(int(req.types_have), int(req.types_need)), int(req.types_need)]
+	match str(req.get("type", "")):
+		"dish_types": return text + " " + missing_types(req)
+		"trick_level": return trick_line(str(req.trick))
 	return text.replace("{need}", str(int(req.get("need", 1))))
+
+
+## "Falta um mingau." / "Faltam sopinha e mingau."
+static func missing_types(req: Dictionary) -> String:
+	var missing: Array = req.get("missing", [])
+	if missing.is_empty(): return ""
+	var names := missing.map(func(type: String) -> String: return str(DishRules.type_def(type).get("name", type)).to_lower())
+	if names.size() == 1:
+		return "Falta %s %s." % ["uma" if str(names[0]).ends_with("a") else "um", names[0]]
+	return "Faltam %s e %s." % [", ".join(PackedStringArray(names.slice(0, -1))), names[-1]]
+
+
+## Em que nível o truque está e o que falta para subir, na conta que a aula mostra (as estrelas dela).
+static func trick_line(id: String) -> String:
+	var at := GameState.trick_progress(id)
+	if at.top: return "Nível %d, o mais alto!" % int(at.level)
+	var stars := "Falta 1 estrela" if int(at.left) == 1 else "Faltam %d estrelas" % int(at.left)
+	return ("Está no nível %d. " % int(at.level) if int(at.level) > 0 else "") + "%s da aula para o nível %d." % [stars, int(at.level) + 1]
 
 
 ## Ícone do requisito da semana do filhote (patinha, prato, brincadeira...). Patinha e pratos são provisórios (E16).
 static func week_icon(req: Dictionary) -> Texture2D:
 	match str(req.type):
-		"dishes": return Database.item_icon("puppy_mash")
+		"dishes", "dish_types": return Database.item_icon("puppy_mash")
 		"dish_stars": return Database.item_icon("apple_biscuit")
 		"invented_dish": return Database.item_icon("carrot_snack")
 		"dish_key":
@@ -249,6 +269,9 @@ static func _week_view(view: Dictionary, req: Dictionary) -> void:
 		"dishes":
 			view.short = "Pratos"
 			view.unit = "pratos"
+		"dish_types":
+			view.short = "Tipos"
+			view.unit = "tipos"
 		"dish_stars":
 			view.short = "2 estrelas"
 		"invented_dish":
@@ -296,8 +319,10 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 	match str(req.type):
 		"dishes":
 			view.action = "Cozinhar"
-			view.hint = "Pratos de tipos diferentes" if req.has("types_need") and int(req.types_have) < int(req.types_need) and int(req.get("dishes_have", 0)) >= int(req.need) else "Cada prato novo conta"
-			if req.has("types_need"): view.hint = "Tipos %d/%d · " % [int(req.types_have), int(req.types_need)] + str(view.hint)
+			view.hint = "Cada prato novo conta"
+		"dish_types":
+			view.action = "Cozinhar"
+			view.hint = missing_types(req)
 		"dish_stars":
 			view.action = "Cozinhar junto"
 			view["action_short"] = "Cozinhar"
@@ -310,7 +335,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 			view.hint = "Refeição com " + str(Database.growth.get("key_groups", {}).get(str(req.group), {}).get("name", "o ingrediente"))
 		"trick_level":
 			view.action = "Treinar"
-			view.hint = "Aula do Tiro"
+			view.hint = trick_line(str(req.trick))
 		"courage":
 			view.action = "Passear"
 			view.hint = "Passeie junto, uma vez por período"
@@ -398,7 +423,7 @@ static func explain_text(req: Dictionary) -> String:
 			"collection": text = "Faça esta peça para o Tiro."
 			"stat": text = "Faça isto {need} vez(es) com o Tiro."
 			_: text = "Cumpra este passo com o Tiro."
-	return text.replace("{need}", str(int(req.get("need", req.get("qty", 1))))).replace("{types}", str(int(req.get("types_need", req.get("types", 0)))))
+	return text.replace("{need}", str(int(req.get("need", req.get("qty", 1)))))
 
 
 static func history() -> void:

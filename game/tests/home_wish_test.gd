@@ -78,6 +78,7 @@ func calm() -> void:
 
 
 func give_wish(id: String, item: String = "") -> void:
+	state.wishes.done_count = maxi(1, int(state.wishes.done_count))  # o primeiro é sempre o carinho
 	var def: Dictionary = state.wish_def(id)
 	var key := str(def.get("goal", {}).get("key", "feed"))
 	state.wishes.current = {"id": id, "item": item, "period": state.moment_period(), "progress": stat(key), "since": state.now()}

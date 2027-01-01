@@ -343,18 +343,19 @@ func _write(thing: Thing, id: String, about: Dictionary) -> void:
 	elif thing.gift:
 		HomeUi.text(thing.plate, "Pode dar!", line, 13, Color("3d8a14"), INK, 0, "StepNote")
 	elif int(view.need) > 1:
-		var words := "%d de %d" % [int(view.have), int(view.need)]
-		# Placa estreita com número grande ("12 de 15"): letra um ponto menor, para não encostar na borda.
-		var words_size := 13 if HomeText.width_of(words, 13) + 36.0 <= wide else 12
-		var words_wide := HomeText.width_of(words, words_size)
-		var bar_wide := clampf(wide - words_wide - 24.0, 12.0, 74.0)
+		var words := str(about.get("unit", "")) + "%d de %d" % [int(view.have), int(view.need)]
+		# Placa estreita demais para a barrinha: fica só o número, que é o que importa.
+		var words_wide := HomeText.width_of(words, 13)
+		var bar_wide := clampf(wide - words_wide - 24.0, 0.0, 74.0)
+		if bar_wide < 12.0: bar_wide = -6.0
 		var left := (wide - bar_wide - words_wide - 6.0) / 2.0
-		var track := HomeUi.patch(thing.plate, Rect2(left, 22.5, bar_wide, 8.0), TRACK, 4)
-		track.name = "StepBar"
-		var part := clampf(float(view.have) / float(view.need), 0.0, 1.0)
-		if part > 0.0:
-			HomeUi.patch(track, Rect2(0.0, 0.0, maxf(8.0, bar_wide * part), 8.0), FILL, 4)
-		var count := HomeUi.text(thing.plate, words, Rect2(left + bar_wide + 6.0, 18.0, words_wide + 4.0, 16.0), words_size, Color("c26a10"), INK, 0, "StepCount")
+		if bar_wide > 0.0:
+			var track := HomeUi.patch(thing.plate, Rect2(left, 22.5, bar_wide, 8.0), TRACK, 4)
+			track.name = "StepBar"
+			var part := clampf(float(view.have) / float(view.need), 0.0, 1.0)
+			if part > 0.0:
+				HomeUi.patch(track, Rect2(0.0, 0.0, maxf(8.0, bar_wide * part), 8.0), FILL, 4)
+		var count := HomeUi.text(thing.plate, words, Rect2(left + bar_wide + 6.0, 18.0, words_wide + 4.0, 16.0), 13, Color("c26a10"), INK, 0, "StepCount")
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	else:
 		var note := HomeUi.text(thing.plate, "", line, 13, SOFT, INK, 0, "StepNote")

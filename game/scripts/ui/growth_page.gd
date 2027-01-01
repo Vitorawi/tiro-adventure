@@ -202,7 +202,7 @@ func refresh() -> void:
 	if _phase != "" and _phase != str(info.phase):
 		selected = ""
 		_held.clear()
-	var rows: Array = steps.map(func(req: Dictionary) -> Array: return [req.id, req.have, done(req), req.get("types_have", 0)])
+	var rows: Array = steps.map(func(req: Dictionary) -> Array: return [req.id, req.have, done(req), req.get("missing", [])])
 	var gifts := GameState.deliverable_gifts()
 	var next := str([info.phase, rows, info.ready, info.wait, gifts, size, _board_on, _show_next, _grow_on, lesson, GameState.star_paw_error(), GameState.stars_to_trade()])
 	if next == _signature:

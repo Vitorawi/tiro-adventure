@@ -88,12 +88,18 @@ func restart(late: float = LATE) -> void:
 	hide()
 
 
+var _late := LATE
+var _old_touch := false  ## o dedo já estava na tela quando este passo começou
+
+
 func _start(next: String, from: Variant, to: Variant, late: float) -> void:
 	_from = from
 	_to = to
 	if next == kind:
 		return
 	kind = next
+	_late = late
+	_old_touch = _held
 	restart(late)
 
 
@@ -106,8 +112,11 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	_held = down
-	if kind != "":
-		restart(BACK)
+	if kind == "":
+		return
+	# Soltar o toque que só passou a fala anterior não é tentativa: a mão vem na hora combinada, sem a espera longa.
+	restart(_late if _old_touch and not down else BACK)
+	_old_touch = false
 
 
 func _notification(what: int) -> void:

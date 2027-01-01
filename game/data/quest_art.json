@@ -198,6 +198,8 @@
     "stat:lake_place:juncos": "missions/fish",
     "stat:lake_place:toca": "missions/fish",
     "stat:lake_well": "missions/star",
+    "stat:fish_well": "missions/star",
+    "stat:fish_place:juncos": "missions/fish",
     "stat:lake_rare": "missions/star",
     "stat:fish_size:giant:fish_tilapia": "missions/fish",
     "stat:path_gate": "path/chest",

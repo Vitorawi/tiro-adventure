@@ -1875,14 +1875,14 @@
   "almanac_open": {
     "npc": "bloblo",
     "name": "O almanaque dos peixes",
-    "dialogue": "Anotei tudo num livro: onde cada peixe mora, do que gosta e como briga. Dá uma olhada!",
+    "dialogue": "Anotei tudo num livro: onde cada peixe mora, do que gosta e como briga. Vem ver comigo!",
     "bye": "Boa leitura!",
     "goals": [
       {
         "type": "stat",
         "key": "almanac_open",
         "target": 1,
-        "label": "Abrir o almanaque"
+        "label": "Ver o almanaque"
       }
     ],
     "rewards": {
@@ -1898,7 +1898,7 @@
         "week_fish"
       ]
     },
-    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → livro"}
+    "go": {"world": "farm", "place": "almanac"}
   },
   "almanac_piece": {
     "npc": "bloblo",
@@ -1990,13 +1990,6 @@
         "target": 1,
         "fresh": true,
         "label": "Fazer o ensopado de peixe"
-      },
-      {
-        "type": "stat",
-        "key": "feed:fish_stew",
-        "target": 1,
-        "fresh": true,
-        "label": "Dar ao Tiro"
       }
     ],
     "rewards": {
@@ -2110,13 +2103,6 @@
         "target": 1,
         "fresh": true,
         "label": "Fazer o peixe com ervas"
-      },
-      {
-        "type": "stat",
-        "key": "feed:herb_fish",
-        "target": 1,
-        "fresh": true,
-        "label": "Dar ao Tiro"
       }
     ],
     "rewards": {
@@ -3155,14 +3141,14 @@
   "lais_first_wish": {
     "npc": "lais",
     "name": "O primeiro desejo",
-    "dialogue": "Toque no balão do Tiro e atenda o que ele está pedindo.",
+    "dialogue": "O Tiro quer carinho! Toque no balão dele e passe o dedinho na cabeça. Pronto: desejo atendido!",
     "bye": "Ele ficou tão feliz!",
     "goals": [
       {
         "type": "stat",
         "key": "wish",
         "target": 1,
-        "label": "Atender a um desejo"
+        "label": "Fazer o carinho que pede"
       }
     ],
     "rewards": {},
@@ -3540,17 +3526,40 @@
       "place": "fishing"
     }
   },
+  "week_fish_dish": {
+    "npc": "bloblo",
+    "name": "Um prato com peixe",
+    "dialogue": "Agora para a cozinha! Coloque um peixe na panela e faça um prato. Guarde para quando ele tiver fome.",
+    "bye": "Ficou uma delícia!",
+    "goals": [
+      {
+        "type": "week_dish",
+        "key": "fish",
+        "target": 1,
+        "label": "Fazer um prato com peixe"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 6,
+    "order": 21,
+    "go": {
+      "world": "house",
+      "place": "stove"
+    }
+  },
   "week_fish_well": {
     "npc": "bloblo",
     "name": "No capricho",
-    "dialogue": "Agora pesque com calma: quem pesca bem vê o peixe crescer na linha e ganha a 2ª estrela!",
+    "dialogue": "De volta à lagoa! Agora pesque com calma: quem pesca bem vê o peixe crescer na linha e ganha a 2ª estrela!",
     "bye": "Isso é pescar bem!",
     "goals": [
       {
         "type": "stat",
-        "key": "lake_well",
-        "target": 1,
-        "label": "Pescar bem um peixe"
+        "key": "fish_well",
+        "target": 2,
+        "label": "Pescar bem 2 peixes",
+        "fresh": true
       }
     ],
     "rewards": {},
@@ -3565,7 +3574,7 @@
   "week_reeds": {
     "npc": "bloblo",
     "name": "Atrás dos juncos",
-    "dialogue": "Tem peixe novo atrás dos juncos! Eles abrem com 4 estrelas: cada peixe vale até 3.",
+    "dialogue": "Tem peixe novo atrás dos juncos! Eles abrem com 4 estrelas. Depois pesque um de lá.",
     "bye": "Olha quanta coisa nova!",
     "goals": [
       {
@@ -3576,9 +3585,9 @@
       },
       {
         "type": "stat",
-        "key": "lake_place:juncos",
+        "key": "fish_place:juncos",
         "target": 1,
-        "label": "Abrir os juncos"
+        "label": "Pescar 1 peixe dos juncos"
       }
     ],
     "rewards": {},
@@ -3590,35 +3599,7 @@
       "place": "fishing"
     }
   },
-  "week_fish_dish": {
-    "npc": "bloblo",
-    "name": "Um prato com peixe",
-    "dialogue": "Peixe deixa ele forte! Faça um prato com peixe e dê ao Tiro.",
-    "bye": "Comeu tudinho!",
-    "goals": [
-      {
-        "type": "week_dish",
-        "key": "fish",
-        "target": 1,
-        "label": "Dar um prato com peixe",
-        "prep": "Cozinhar com peixe"
-      }
-    ],
-    "rewards": {},
-    "kind": "main",
-    "chapter": 6,
-    "order": 30,
-    "go": {
-      "world": "house",
-      "place": "stove"
-    },
-    "goal_go": {
-      "fish": {
-        "feed": true,
-        "screen": "pet"
-      }
-    }
-  },
+
   "week_orchard": {
     "npc": "bloblo",
     "name": "As frutas do pomar",
@@ -3652,15 +3633,14 @@
   "week_fruit_dish": {
     "npc": "bloblo",
     "name": "Um prato com fruta",
-    "dialogue": "Fruta com aveia dá mingau. Que tal um de banana para ele?",
-    "bye": "Ele lambeu o focinho!",
+    "dialogue": "Fruta com aveia dá mingau. Coloque banana e aveia na panela e faça um.",
+    "bye": "Que mingau cheiroso!",
     "goals": [
       {
         "type": "week_dish",
         "key": "fruit",
         "target": 1,
-        "label": "Dar um prato com fruta",
-        "prep": "Cozinhar com fruta"
+        "label": "Fazer um prato com fruta"
       }
     ],
     "rewards": {},
@@ -3670,12 +3650,6 @@
     "go": {
       "world": "house",
       "place": "stove"
-    },
-    "goal_go": {
-      "fruit": {
-        "feed": true,
-        "screen": "pet"
-      }
     }
   },
   "week_paw": {
@@ -3919,15 +3893,14 @@
   "week_egg_dish": {
     "npc": "bloblo",
     "name": "Um prato com ovo",
-    "dialogue": "Batata com ovo dá uma papinha ótima. Faça uma e dê ao Tiro!",
-    "bye": "Raspou o pratinho!",
+    "dialogue": "Agora tem ovo! Coloque ovo na panela com batata: dá uma papinha ótima.",
+    "bye": "Que cheirinho bom!",
     "goals": [
       {
         "type": "week_dish",
         "key": "egg",
         "target": 1,
-        "label": "Dar um prato com ovo",
-        "prep": "Cozinhar com ovo"
+        "label": "Fazer um prato com ovo"
       }
     ],
     "rewards": {},
@@ -3937,12 +3910,6 @@
     "go": {
       "world": "house",
       "place": "stove"
-    },
-    "goal_go": {
-      "egg": {
-        "feed": true,
-        "screen": "pet"
-      }
     }
   },
   "week_gate": {
@@ -4812,12 +4779,6 @@
         "key": "cook_named:mingau_aveia_leite",
         "target": 1,
         "label": "Fazer mingau com leite"
-      },
-      {
-        "type": "stat",
-        "key": "feed_named:mingau_aveia_leite",
-        "target": 1,
-        "label": "Dar o mingau ao Tiro"
       }
     ],
     "rewards": {

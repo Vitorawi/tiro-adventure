@@ -142,7 +142,7 @@ static func _goal(quest_id: String, who: String, goal: Dictionary, index: int) -
 	var tail := key.get_slice(":", 1)
 	match str(goal.type):
 		"week_dish":
-			return _group_order(id, who, key)
+			return _group_order(id, who, key, false)  # a missão pede só fazer
 		"deliver":
 			if stove_recipe(key) != "":
 				return _order(id, who, Database.item_name(key), need, value, {"items": [key]}, {"focus": "recipe:" + stove_recipe(key), "done": "take",
@@ -186,12 +186,14 @@ static func _novel(id: String, who: String, need: int, have: int) -> Dictionary:
 
 
 ## "Prato com ovo": o desenho é uma papinha com o ingrediente (fruta não vai em papinha: mingau).
-static func _group_order(id: String, who: String, group_id: String) -> Dictionary:
+## `give` = termina na boca do Tiro (o crescer); sem ele, basta cozinhar (as missões).
+static func _group_order(id: String, who: String, group_id: String, give := true) -> Dictionary:
 	var group: Dictionary = Database.growth.get("key_groups", {}).get(group_id, {})
 	var ingredient := str(group.get("ingredient", ""))
 	var type := "mingau" if group.has("category") else ""
-	return _give(id, who, "Prato com " + str(group.get("name", "")), 1, {"group": group_id},
-		{"type": type, "ingredient": ingredient if ingredient != "" else str(group.get("category", ""))})
+	var text := "Prato com " + str(group.get("name", ""))
+	var extra := {"type": type, "ingredient": ingredient if ingredient != "" else str(group.get("category", ""))}
+	return _give(id, who, text, 1, {"group": group_id}, extra) if give else _order(id, who, text, 1, 0, {"group": group_id}, extra)
 
 
 ## Pedido que termina na boca do Tiro: pronto quando a comida já está na mochila.
@@ -255,8 +257,14 @@ static func _growth() -> Array[Dictionary]:
 				if GameState.invent_open():
 					later.append(_novel(id, "tiro", int(row.need), int(row.have)))
 			"dishes":
-				var order := _order(id, "tiro", "Pratos diferentes", int(row.need), int(row.have), {"fresh": true, "pool": row.get("type_pool", [])}, {"picture": dish_icon("sopinha", ["cenoura", "abobora"])})
+				var order := _order(id, "tiro", "Pratos novos", int(row.need), int(row.have), {"fresh": true, "pool": []}, {"picture": dish_icon("sopinha", ["cenoura", "abobora"])})
 				later.append(order)
+			"dish_types":
+				# O tipo que falta vem antes dos pratos novos: um prato dele serve aos dois pedidos.
+				var missing: Array = row.missing
+				var text := str(DishRules.type_def(str(missing[0])).get("name", "Prato")) if missing.size() == 1 else "Tipos de prato"
+				first.append(_order(id, "tiro", text, int(row.need), int(row.have), {"fresh": true, "pool": missing},
+					{"picture": dish_icon(str(missing[0]), ["cenoura", "abobora"])}))
 	first.append_array(later)
 	return first.slice(0, MAX_GROWTH)
 
