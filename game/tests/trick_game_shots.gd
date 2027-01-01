@@ -524,7 +524,7 @@ func _film() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg(folder.path_join("%04d.jpg" % n), 0.92)
 		n += 1
-		if game.get("run") == null or bool(_run_of().get("done")):
+		if _game() == null or bool(_run_of().get("done")):
 			tail += 1
 	await _close()
 
