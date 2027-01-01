@@ -229,7 +229,7 @@ func _story() -> void:
 	check(int(big.order) == 64 and str(big.goals[0].key) == "fish:fish_pintado" and int(big.rewards.coins) == 40, "6: guide_pintado 40 moedas")
 	var shiny: Dictionary = q.lais_shiny_coat
 	check(str(shiny.kind) == "main" and int(shiny.chapter) == 22 and int(shiny.rewards.coins) == 30, "6: lais_shiny_coat no capítulo 22, 30 moedas")
-	check(str(shiny.goals[0].key) == "produce:herb_fish" and str(shiny.goals[1].key) == "feed:herb_fish" and bool(shiny.goals[0].fresh) and bool(shiny.goals[1].fresh), "6: contadores reais e fresh")
+	check(shiny.goals.size() == 1 and str(shiny.goals[0].key) == "produce:herb_fish" and bool(shiny.goals[0].fresh), "6: fazer o peixe com ervas já completa")
 	check(int(shiny.order) > int(q.main_8_building.order) and int(shiny.order) < int(q.growth_9_young.order), "6: antes de growth_9_young")
 	# As ordens do Guia não colidem.
 	var orders := {}

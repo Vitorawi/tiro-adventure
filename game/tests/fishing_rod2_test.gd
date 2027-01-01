@@ -265,8 +265,8 @@ func _story() -> void:
 	var stew: Dictionary = q.lais_fish_stew
 	check(str(stew.kind) == "main" and int(stew.chapter) == 16, "8: lais_fish_stew é do capítulo 16 (Praça e mata)")
 	check(int(stew.chapter) < int(q.growth_6_explorer.chapter) and int(stew.order) > int(q.farm_milk_porridge.order), "8: depois do mingau e antes do crescer do Aventureiro")
-	check(str(stew.goals[0].key) == "produce:fish_stew" and str(stew.goals[1].key) == "feed:fish_stew", "8: objetivos com os contadores reais")
-	check(bool(stew.goals[0].fresh) and bool(stew.goals[1].fresh) and int(stew.rewards.coins) == 20, "8: fresh e 20 moedas (tabela da etapa 03)")
+	check(stew.goals.size() == 1 and str(stew.goals[0].key) == "produce:fish_stew", "8: fazer o ensopado já completa")
+	check(bool(stew.goals[0].fresh) and int(stew.rewards.coins) == 20, "8: fresh e 20 moedas (tabela da etapa 03)")
 	var orders: Dictionary = db.get("progression").orders
 	var lunch: Dictionary = orders.lais_fish_lunch
 	check(_same(lunch.inputs, {"fish_pacu": 2, "fish_stew": 1}) and int(lunch.rewards.coins) == 90 and str(lunch.customer) == "lais", "8: encomenda Peixe para o almoço")
