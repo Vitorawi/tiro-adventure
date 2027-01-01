@@ -138,6 +138,7 @@
     "trick_lesson_test",
     "trick_use_test",
     "play_week_test",
+    "box_test",
     "cart_test",
     "week_economy_test",
     "recipe_book_test",
@@ -1268,7 +1269,7 @@
         "game/tests/fishing_rod2_test.gd",
         "game/tests/praca_workshop_test.gd"
       ],
-      "tests": [
+      "tests": ["box_test", 
         "market_stall_test",
         "recipe_book_test",
         "cart_test",
