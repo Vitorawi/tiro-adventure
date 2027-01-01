@@ -231,6 +231,8 @@ func _postcard() -> void:
 
 
 func _guest() -> void:
+	state.wishes.done_count = 1  # sem nenhum atendido, o primeiro (carinho) volta sempre
+	state.wishes.current = {}
 	await calm()
 	var entry: Dictionary = state.friend_state.entry("pipoca").duplicate(true)
 	entry.visit_pending = true
