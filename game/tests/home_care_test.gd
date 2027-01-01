@@ -337,6 +337,7 @@ func _requests() -> void:
 		await frames(8)
 	else:
 		check(false, "sem desejo para conferir (%s / %s)" % [state.call("balloon_wish"), state.call("asking_need")])
+	state.get("wishes").done_count = 1  # sem nenhum atendido, o primeiro (carinho) volta sempre
 	state.get("wishes").current = {}
 	var walk: Object = state.get("walk_state")
 	walk.set("current", {"id": "park_loop", "ready_at": 9999999999.0, "seed": 42})
