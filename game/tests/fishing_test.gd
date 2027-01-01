@@ -61,6 +61,7 @@ func _land(species: String = "", cls: String = "", perfect: bool = false, caught
 	var force := {"caught": caught, "perfect": perfect}
 	if cls != "":
 		force["class"] = cls
+		force["quality"] = {"small": 0.3, "giant": 1.0}.get(cls, 0.7)  # o tamanho vem de como se pescou
 	return LakePlay.fish(state, {"bait": bait, "species": species, "force": force})
 
 
@@ -131,15 +132,16 @@ func _run() -> void:
 	_fresh()
 	var small := _land("fish_tilapia", "small")
 	check(str(small.error) == "" and bool(small.caught) and _inv().count("fish_tilapia") == 1, "5: pegou uma tilápia pequena " + str(small))
+	_land("fish_tilapia", "large")  # o gigante só vem depois de pescar bem aquela espécie
 	var giant := _land("fish_tilapia", "giant", true)
-	check(int(giant.qty) == 2 and _inv().count("fish_tilapia") == 3, "5: Gigante rende 2 peixes")
+	check(int(giant.qty) == 2 and _inv().count("fish_tilapia") == 4, "5: Gigante rende 2 peixes")
 	var rec: Dictionary = _f().record("fish_tilapia")
-	check(int(rec.count) == 2 and int(rec.gigantes) == 1 and int(rec.perfects) == 1, "5: contagem por captura " + str(rec))
+	check(int(rec.count) == 3 and int(rec.gigantes) == 1 and int(rec.perfects) == 1, "5: contagem por captura " + str(rec))
 	var best: float = rec.best_cm
 	_land("fish_tilapia", "small")
 	check(float(_f().record("fish_tilapia").best_cm) >= best and log.back().previous == best, "5: recorde só sobe e o evento traz o anterior")
-	check(_stat("fish") == 3 and _stat("fish:fish_tilapia") == 3, "5: contadores fish e fish:<id>")
-	check(_stat("fish_size:giant") == 1 and _stat("fish_size:large") == 1 and _stat("fish_gigante") == 1 and _stat("fish_perfect") == 1, "5: Gigante também soma em fish_size:large")
+	check(_stat("fish") == 4 and _stat("fish:fish_tilapia") == 4, "5: contadores fish e fish:<id>")
+	check(_stat("fish_size:giant") == 1 and _stat("fish_size:large") == 2 and _stat("fish_gigante") == 1 and _stat("fish_perfect") == 1, "5: Gigante também soma em fish_size:large")
 
 	# 6. Garantia de um Grande depois de 8 sem Grande+.
 	_fresh()
