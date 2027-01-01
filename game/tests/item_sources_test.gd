@@ -21,6 +21,7 @@ func run() -> void:
  # Todos os prêmios únicos esgotados: ainda existe a fonte repetível.
  for id: String in db.quests: state.progress.claimed_quests[id] = true
  for item in ["bolt", "iron_band"]:
+  if root.get_node("GameState").secret_hidden(item): continue  # o pedido dourado está desligado por enquanto
   var info: Dictionary = help.describe("item", item)
   check("Vila" in str(info.get("source_text", "")) and "receber" in str(info.get("source_text", "")), "contrato real para " + item)
   check(info.target.get("screen", "") != "bag", "origem sem mochila " + item)
@@ -35,6 +36,7 @@ func run() -> void:
  check("montinho" in str(tooth.get("source_text", "")) and tooth.target.has("growth"), "dentinho explica fase e achado")
  for item: String in db.items:
   if item == "bed_gift": continue  # O registro da caminha antiga só é usado nas fixtures.
+  if root.get_node("GameState").secret_hidden(item): continue  # o pedido dourado está desligado por enquanto
   var info: Dictionary = help.describe("item", item)
   check("Veja na Mochila" not in str(info) and "fonte disponível no catálogo" not in str(info), "item tem origem concreta: " + item)
  # O Ir do produto abre a receita, mesmo com insumos só para parte da meta (ou nenhum).

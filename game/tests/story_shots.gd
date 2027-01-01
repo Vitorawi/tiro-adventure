@@ -131,11 +131,9 @@ func _run() -> void:
 	check(main.find_child("GrowthGoalPhoto", true, false) != null, "fase alcançada mostra o retrato")
 	var claim: Button = _story_button("Pegar prêmio")
 	check(claim != null, "tem Pegar prêmio")
-	# 3. Capítulo 3: a história orienta até a vovó e depois pede os dentinhos.
-	await _card("04_cap3_argolinha", "teeth_3_ring", "puppy")
-	check(main.find_child("SharedQuestGuidance", true, false) != null, "capítulo 3 orienta a argolinha da vovó")
-	await _card("05_cap3_dentinhos", "growth_3_teething", "puppy", func(p: Object) -> void:
-		p.claimed_quests["bloblo_chew_ring"] = true)
+	# 3. Capítulo 3: o mordedor do Feirante e depois os dentinhos.
+	await _card("04_cap3_mordedor", "teeth_3_ring", "puppy")
+	await _card("05_cap3_dentinhos", "growth_3_teething", "puppy")
 	# 4. "?" do objetivo de crescimento: o que falta, tocável.
 	var task_help: Script = load("res://scripts/ui/task_help.gd")
 	task_help.call("open", "growth", "teething", 1)
