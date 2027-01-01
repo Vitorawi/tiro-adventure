@@ -11,6 +11,7 @@ var folder := ""
 
 
 func _initialize() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	_run.call_deferred()
 
 
@@ -82,8 +83,6 @@ func _do(goal: Dictionary) -> void:
 		"plots":
 			while state.unlocked_plots.size() < int(goal.target):
 				state.unlocked_plots.append(state.unlocked_plots.size())
-		"cart_dish":
-			state.inventory.add("vegetable_soup", 1)
 
 
 func _shot(name: String, seconds: float) -> void:

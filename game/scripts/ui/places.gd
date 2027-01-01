@@ -730,8 +730,6 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 			var project_go: Dictionary = Database.project(key).get("go", {})
 			if not project_go.is_empty():
 				return project_go
-		"cart_dish":
-			return {"world": "house", "place": "recipe:" + str(goal.get("recipe", "")), "spot": "stove"}
 		"have", "deliver":
 			for source: Dictionary in Database.item_sources(key):
 				var target := goal_target(source)

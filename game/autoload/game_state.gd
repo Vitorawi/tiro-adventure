@@ -5087,7 +5087,7 @@ func box_view() -> Dictionary:
 		dishes[type] = {"item": str(box.inside[type]), "it": inside[type], "old": known}
 	var level := BoxRules.progress(box_stars())
 	return {"n": int(box.get("n", 0)), "level": level.level, "have": level.have, "need": level.need, "total": box_stars(),
-		"who": str(order.who), "client": _box_client_of(str(order.who)), "types": order.types, "limits": order.limits, "one": order.one,
+		"who": str(order.who), "client": _box_client_of(str(order.who)), "types": order.types, "limits": BoxRules.arranged(order.limits), "one": order.one,
 		"ways": order.ways, "left": left, "inside": dishes, "tips": box.get("tips", {}), "paid": int(box.get("paid", 0)),
 		"worth": BoxRules.worth(int(box.get("paid", 0)), old), "full": dishes.size() == 3,
 		"stuck": BoxRules.stuck(order, inside, int(order.day)), "gift": box.get("gift", {})}
@@ -6349,12 +6349,6 @@ func goal_value(goal: Dictionary) -> int:
 			return progress.skill_level(goal.key)
 		"deliver", "have":
 			return inventory.count(goal.key)
-		"cart_dish":
-			# O prato que um pedido da carroça pede, pronto na geladeira. Depois da primeira entrega, o passo está feito.
-			if progress.stat("cart_delivery") > 0:
-				return int(goal.get("target", 1))
-			var asked: Array = cart_order_view(str(goal.key)).get("lines", [])
-			return int(asked[0].have) if not asked.is_empty() else 0
 		"coins":
 			return coins
 		"chapter":

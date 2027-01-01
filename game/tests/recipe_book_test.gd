@@ -164,6 +164,21 @@ func catch_fish() -> void:
 	check(str(out.error) == "" and bool(out.get("caught", false)), "pesca na lagoa: " + str(out.error))
 
 
+## Fecha uma caixa do Feirante com uma solução de verdade.
+func close_box() -> void:
+	var box_rules: Object = load("res://scripts/state/box_rules.gd")
+	var dish_rules: Object = load("res://scripts/state/dish_rules.gd")
+	var week: Object = state.get("week")
+	var order: Dictionary = state.call("box_view")
+	check(not order.is_empty(), "a caixa do Feirante está aberta")
+	for dish: Dictionary in box_rules.call("plan", week.get("box").order, {}, {}, {}, int(week.get("box").order.day)):
+		var item: String = dish_rules.call("make_id", dish.t, dish.it, 1)
+		inventory.call("add", item, 1)
+		check(state.call("box_put", item) == "", "prato na caixa: " + item)
+	check(not (state.call("box_send") as Dictionary).has("error"), "caixa fechada")
+	state.call("box_open_gift")
+
+
 func test_secrets() -> void:
 	var secrets: Dictionary = database.get("recipe_book").secrets
 	reset()
@@ -190,18 +205,10 @@ func test_secrets() -> void:
 		state.call("dev_spawn_finds")
 		var dug: Dictionary = state.call("dig", "farm")
 		check(not dug.is_empty(), "montinho %d cavado" % [i + 1])
-	for number: int in [5, 6]:
-		day(number)
-		for order: String in state.call("cart_order_ids"):
-			var def: Dictionary = database.get("progression").cart_catalog[order]
-			var rules: Object = load("res://scripts/state/dish_rules.gd")
-			for line: Dictionary in def.dishes:
-				for combo: Dictionary in rules.call("combinations", 11):
-					var item: String = rules.call("make_id", str(combo.type), combo.ingredients, 1)
-					if int(state.call("cart_line_stars", line, item)) > 0:
-						inventory.call("add", item, int(line.count))
-						break
-			check(state.call("fulfill_order", order) == "", "página na terceira entrega: " + str(state.call("order_error", order)))
+	# A pista do Feirante vem na terceira caixa fechada.
+	state.get("progress").seen["npc_intro:merchant"] = true
+	for i in 3:
+		close_box()
 	check(finds_seen == 12, "12 cartões, um por pedaço garantido")
 	for id: String in secrets:
 		var secret: Dictionary = state.call("recipe_secret", id)

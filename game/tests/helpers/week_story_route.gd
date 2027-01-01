@@ -156,49 +156,6 @@ func banana(para: String) -> void:
 	ok(error, "Colher banana para " + para)
 
 
-## Cozinha UM prato que atende a linha `{type?, with?}` de um pedido da carroça (o robô usa receitas e pratos que já faz).
-func cart_dish(line: Dictionary) -> String:
-	var type := str(line.get("type", ""))
-	var key := str(line.get("with", ""))
-	if key == "peixe":
-		state.inventory.add("fish_tilapia", 1)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
-		return recipe("fish_mash")
-	if type == "mingau":
-		banana("o mingau")
-		return recipe("banana_mash")
-	if type == "biscoito":
-		return recipe("week_oat_biscuit")
-	if type == "petisco":
-		banana("o petisco")
-		return dish("petisco", {"banana": 1})
-	if type == "sopinha" and key == "ovo":
-		eggs(1)
-		return dish("sopinha", {"carrot": 1, "potato": 1, "egg": 1})
-	if type == "sopinha":
-		return recipe("vegetable_soup")
-	if key == "ovo" or (type == "papinha" and key == "ovo"):
-		eggs(1)
-		return recipe("egg_mash")
-	if type == "papinha" and key == "abobora":
-		return dish("papinha", {"pumpkin": 1, "potato": 1})
-	return recipe("puppy_mash")
-
-
-## Cozinha e entrega os pedidos da carroça de hoje: `special` = só o especial; `limit` = quantos entregar.
-func cart(special: bool, limit: int = 1) -> void:
-	var delivered := 0
-	for id: String in state.cart_order_ids():
-		var def: Dictionary = db.progression.cart_catalog[id]
-		if bool(def.special) != special or delivered >= limit:
-			continue
-		for line: Dictionary in def.dishes:
-			for i in int(line.get("count", 1)):
-				cart_dish(line)
-		action("carroça")
-		ok(state.fulfill_order(id), "Encomenda " + id)
-		delivered += 1
-
-
 func serve(item: String) -> void:
 	verify.call(item != "" and state.feed(item), "Servir " + item)
 
@@ -450,10 +407,8 @@ func first_cart() -> void:
 func box(level: int) -> void:
 	action("carroça")
 	state.call("_count", "box_closed")
-	if int(state.progress.stats.get("box_level", 1)) < level:
-		state.progress.stats["box_level"] = level
-	if level >= 4 and state.inventory.count("chew_ring") == 0:
-		state.inventory.add("chew_ring", 1)
+	if int(state.call("box_level")) < level:
+		state.call("_dev_box", "box_level", level)
 	state.call("_changed")
 
 

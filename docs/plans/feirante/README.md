@@ -1,0 +1,44 @@
+# A caixa do Feirante (01/01/2027)
+
+Pedido do Vitor: repensar o Feirante para dar vontade de **criar pratos novos e entregar**, com desafio e evolução à vista. Ele
+aprovou o protótipo em 01/01 às 15:18 ("Gostei podemos implementar"). Vale sobre TODAS as descrições antigas de pedidos de prato
+da carroça (E10, "Economia da primeira semana", gorjeta com truque, "Encomenda surpresa").
+
+## Como é para quem joga
+- A carroça abre na **caixa**: três lugares, três tipos de prato e os ingredientes que podem ser usados, com quantos de cada.
+- "Seus pratos prontos" ficam logo embaixo: um toque e o prato vai para o lugar dele. O que não cabe mostra o ingrediente que barra.
+- Lugar vazio ou **Inventar** levam à aba Inventar da cozinha do jogo, que já abre no tipo certo, com os ingredientes da caixa em
+  destaque e "Cabe na caixa!" antes de cozinhar. Não existe cozinha do Feirante.
+- Toda caixa vale **6 estrelas**. Cada **dica** conta um ingrediente e tira uma (nunca vale menos de 1). Repetido ou faltando tira 2.
+- Fechou com 6: **presente surpresa**. As estrelas enchem a barra do nível; cada nível dá um prêmio e a caixa fica mais bonita.
+- Barra de baixo: Encomenda · Comprar · (Madeira, quando há pedido) · Sair. Não há Vender: isso é com a vovó.
+
+## Regras
+- `BoxRules` (`scripts/state/box_rules.gd`, puro) + `data/merchant_box.json` (níveis, prêmios, presentes, quem encomenda).
+- Só entram ingredientes e tipos que a pessoa já abriu e **sempre há um jeito de fechar com 6**.
+- Jeitos de fechar, do nível 1 ao 10: 39, 22, 15, 11, 8, 6, 4, 3, 2, 1. Níveis 5, 7 e 9: um de cada ingrediente.
+- Nível 4 dá o **mordedor** do Dentinhos (única origem dele).
+- As estrelas da caixa são só dela: não somam nas 25 do Dentinhos (`play_stars` = quintal + lagoa).
+- `GameState`: `box_open/box_view/box_shelf/box_put/box_take/box_tip/box_send/box_open_gift/box_level/box_stars`; cozinha:
+  `box_check/box_keeps/box_left/box_fit`. Contadores `box_put`, `box_tip`, `box_closed`, `box_full`, `box_gift`, `box_level`
+  (este calculado; em teste e DEV use `_dev_box`). Save em `week.box`, campo a mais, `SAVE_VERSION` 47.
+- `cart_catalog` ficou só com os pedidos de **madeira** (Praça e mata). O motor ainda aceita `dishes`, sem uso.
+
+## Tela
+- `BoxBoard` (`scripts/ui/box_board.gd`) dentro da `MarketStall` (`kind` "cart"). Arte em `ui/market/box/`, gerada por
+  `tools/feirante_caixa_art.py` a partir de `tools/art/feirante_caixa/` (Scenario).
+- Tutorial: `box_guide.gd` e `week_tutorials.json`, falando com a tela pelo grupo `box_board` (`guide_state`, `tutorial_rect`,
+  `guide_say`).
+
+## Missões
+Cap. 3 conhecer o Feirante, inventar um prato e mandar a primeira caixa; cap. 7 nível 2; cap. 9 nível 3; cap. 11 nível 4 e dar o
+mordedor ao Tiro. Extras: três caixas e uma caixa cheia.
+
+## Ele já recusou
+Montar prato na banca, balança com rivais, frase com pistas, cartela de bingo, desafio de contagem, mapa de botões, adivinhar o
+preferido, cozinha própria do Feirante, Vender no Feirante.
+
+## Testes
+`box_test` (regras e economia), `box_lesson_test` (primeira caixa pelo guia), `cart_test`, `cart_arrival_test`. Fotos e filme:
+`tests/box_shots.gd` (`-- --only=abre,cheia,fecha,presente,fim,comprar`).
+Falta: o iPhone de verdade e o Vitor jogar.

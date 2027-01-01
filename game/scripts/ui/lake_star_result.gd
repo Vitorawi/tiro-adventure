@@ -82,7 +82,7 @@ func setup(p_game: LakeGame, p_out: Dictionary) -> void:
 		_center(body, pill, y + 16.0)
 		_late.append(pill)
 		y += 34.0
-	_two_buttons(body, y + 34.0, news(out))
+	_two_buttons(body, y + 34.0, news(out) or game.tutorial)
 	if Motion.reduced:
 		_t = 9.0
 	tick(0.0)
@@ -197,6 +197,21 @@ func _counted() -> float:
 
 func _ready_at() -> float:
 	return _counted() + (0.52 if _rare else 0.0) + 0.1
+
+
+## Aula: a contagem acabou e os botões já estão à vista.
+func settled() -> bool:
+	return _goals_box != null and _t >= _ready_at() + 0.5
+
+
+## Aula: o lugar da estrela `i` na tela.
+func star_rect(i: int) -> Rect2:
+	var wide := (_goals_box.size.x - 18.0) / 3.0
+	return Rect2(_goals_box.global_position + Vector2(1.0 + i * (wide + 8.0), 0.0), Vector2(wide, LakeTrio.TALL))
+
+
+func earned_well() -> bool:
+	return bool(_got[1]) or int(_had[1]) > 0
 
 
 func _pop(at: float) -> float:

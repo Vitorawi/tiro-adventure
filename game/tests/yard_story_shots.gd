@@ -7,6 +7,7 @@ var main: Node
 
 
 func _initialize() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	_run.call_deferred()
 	create_timer(100).timeout.connect(func() -> void: quit(1))
 

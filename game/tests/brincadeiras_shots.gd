@@ -9,6 +9,7 @@ var folder := ""
 
 
 func _initialize() -> void:
+	load("res://scripts/ui/path_guide.gd").set("enabled", false)  # a conversa da Laís tem teste próprio (path_guide_test)
 	Engine.max_fps = 60
 	var out := "brincadeiras_v2"
 	for arg: String in OS.get_cmdline_user_args():
