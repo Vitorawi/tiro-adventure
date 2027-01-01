@@ -17,7 +17,7 @@
   "cat": {"r":72,"reach":66,"ring":1.0,"per_hop":0.35,"few_hops":2,"max_hops":3,"more_from":4,"cross_from":4,"cross":0.3,"corners":[[-104,544],[104,544],[-104,668],[104,668]],"from_x":215,"cross_y":610},
   "rub": {"r":112,"reach":24,"ring":1.1,"need":520},
   "pops": {"r":112,"reach":44,"ring":1.1,"four_from":5,"five_from":8,"float":6,"spots":{"3":[[-92,-22],[0,42],[92,-30]],"4":[[-108,-18],[-38,48],[36,-44],[108,30]],"5":[[-118,26],[-62,-46],[0,42],[62,-50],[118,22]]}},
-  "butterfly": {"x":0,"y":300,"reach":48,"tiro_y":345,"tiro_reach":80,"leave":3.5,"lesson_leave":9.0,"show":{"y":357,"tiro_y":377,"tiro_reach":66}},
+  "butterfly": {"x":0,"y":300,"reach":48,"tiro_y":345,"tiro_reach":80,"leave":3.5,"lesson_leave":5.0,"show":{"y":357,"tiro_y":377,"tiro_reach":66}},
   "hen": {"y":405,"from_x":230,"walk":0.7,"reach":58,"stay":4.0},
   "memory": {"show":0.9},
   "drift": {"speed":20,"limit":46},
@@ -25,7 +25,14 @@
   "show": {"start":0.4,"act_seconds":18,"final_seconds":9,"final_gap":0.18,"final_ring":0.9,"first_plain":2,"max_plain":2,"base_shape":0.5,"final_kinds":["tap","cat","pops"]},
   "points": {"good":10,"perfect":15,"wish":20,"gold":2,"final":2,"memory":2,"double":2,"chain":[[0,1],[4,1.5],[8,2],[14,3]]},
   "crowd": [0.25,0.5,0.75],
-  "lesson": {"cards":10,"free_cards":3,"butterfly_cards":[7,8],"shape_cards":[4,6],"cat_card":5,"cat_hops":1,"ring":4.2,"gap":0.25,"tolerance":46,"star_points":[0,8,15],"single_limit":12},
+  "lesson": {"start":0.4,"tolerance":46,"single_limit":12,"max_plain":2,"own":0.55,"own_shape":0.28,"length":[0.62,0.13,1.5],"pace":[1.0,0.92,0.85,0.78],"first_skip":["stay","double"],
+    "star_points":[[150,500,1300],[150,550,1300],[150,550,1300],[150,550,1300]],
+    "parts":[
+      {"name":"Aquecer","seconds":12,"ring":3.2,"gap":0.3,"shapes":["heart","mountain","loop","bolt","wave","eight"],"tap":0.22,"pops":0.28},
+      {"name":"Treinar","seconds":16,"ring":2.6,"gap":0.24,"shapes":["star","fish","heart","triangle","loop","eight","bolt","mountain"],"cat":0.2,"rub":0.16,"pops":0.1,"stay":0.1,"double":0.14,"butterfly":0.16,"gold":0.4},
+      {"name":"Turbo!","news":"Vale por dois!","seconds":11,"ring":1.9,"gap":0.14,"shapes":["bolt","mountain","smile","hook","zigzag","triangle","wave"],"tap":0.2,"pops":0.16,"cat":0.14,"gold":0.5}
+    ]},
+  "shapes": {"heart":"#EC3F9B","star":"#F2A31E","bolt":"#8E55D9","mountain":"#2F8BE6","loop":"#F47A1F","fish":"#1FA5B5","triangle":"#E0453A","eight":"#4FB34A","wave":"#2F8BE6","zigzag":"#E0453A","smile":"#F2A31E"},
   "levels": [
     {"level":1,"text":"Passe o dedo na trilha!","ring":2.6,"gap":0.55,"tolerance":46,"tap":0.25,"cat":0.25,"paws":[200,940,1580]},
     {"level":2,"text":"Olha a borboleta!","ring":2.4,"gap":0.52,"tolerance":45,"butterfly":0.22,"tap":0.19,"cat":0.19,"rub":0.14,"paws":[200,920,1520]},

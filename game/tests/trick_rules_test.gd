@@ -74,8 +74,8 @@ func _lesson() -> void:
 	state.get("inventory").add("apple_biscuit", 20)
 	check(state.call("start_trick_lesson", "sit") == "", "abre a aula")
 	var plan: Dictionary = state.call("trick_lesson_plan")
-	check(plan.mode == "lesson" and plan.trick == "sit" and (plan.sequence as Array).size() == 10, "plano da aula")
-	check(bool(plan.first_ever) and bool(plan.fresh) and not bool(plan.veteran), "primeira aula de todas")
+	check(plan.mode == "lesson" and plan.trick == "sit" and (plan.tricks as Array)[0] == "sit", "plano do treino")
+	check(bool(plan.first_ever) and bool(plan.fresh) and plan.level == 1, "primeira aula de todas")
 	check(state.call("start_trick_lesson", "sit") != "", "uma de cada vez")
 	state.call("cancel_trick_lesson", "sit")
 	check(_cookies() == 20 and _stat("trick_lesson") == 0 and (state.call("trick_lesson_plan") as Dictionary).is_empty(), "sair não gasta")
@@ -109,7 +109,7 @@ func _lesson() -> void:
 	round_bot.call("lesson", state, "sit")
 	round_bot.call("lesson", state, "sit")
 	state.call("start_trick_lesson", "sit")
-	check(bool(state.call("trick_lesson_plan").veteran), "nível 2+ começa com anel")
+	check(int(state.call("trick_lesson_plan").level) >= 2, "o treino fica mais rápido com o nível do truque")
 	state.call("cancel_trick_lesson", "sit")
 
 
@@ -132,9 +132,9 @@ func _show_pay() -> void:
 	var offer: Dictionary = state.call("start_trick_show")
 	check(offer.get("level") == 1 and offer.get("first_today") and offer.plan.mode == "show", "oferta do show: " + str(offer.get("level")))
 	check((offer.plan.tricks as Array).has("talk") and (offer.plan.tricks as Array).size() == 4, "inclui os da Nina: " + str(offer.plan.tricks))
-	check((offer.plan.teach as Array).has("butterfly") and (offer.plan.teach as Array).has("memory"), "novidades por ver")
+	check((offer.plan.teach as Array).has("memory"), "novidade do show por ver")
 	for kind: String in ["tap", "cat", "rub", "pops"]:
-		check((offer.plan.teach as Array).has(kind), "ensina " + kind)
+		check(not (offer.plan.teach as Array).has(kind), "o treino já ensinou " + kind)
 	check(state.call("start_trick_show").has("error") and state.call("start_trick_lesson", "sit") != "", "uma partida de cada vez")
 	state.call("cancel_trick_show")
 	check(state.call("trick_show_finish", {}).has("error"), "show cancelado não paga")

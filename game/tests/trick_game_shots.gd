@@ -71,6 +71,8 @@ func _run() -> void:
 		await _meal_shots()
 	if only.has("variedade"):
 		await _variety_shots()
+	if only.has("filme"):
+		await _film()
 	if gif:
 		await _gif()
 	if not costs.is_empty():
@@ -222,7 +224,7 @@ func _lesson_shots() -> void:
 	var n := 0
 	for trick: String in ["sit", "lie_down", "paw", "roll", "spin", "talk", "jump"]:
 		n += 1
-		_lesson_plan(trick, {"veteran": true})
+		_lesson_plan(trick, {"tricks": ["sit", "paw", "lie_down"]})
 		disc = wait_disc()
 		draw(disc, 1.0, 6)
 		lift()
@@ -232,37 +234,22 @@ func _lesson_shots() -> void:
 		await shot("t%d_%s_b_meio" % [n, trick])
 		adv(0.45)
 		await shot("t%d_%s_c_fim" % [n, trick])
-	# Borboleta, dourado, anel no fim.
-	_lesson_plan("sit", {"veteran": true, "start": 7, "previous": [2, 2, 1, 2, 0, 2, 2]})
-	wait_disc()
-	adv(0.7)
-	await shot("a05_borboleta")
-	_lesson_plan("roll", {"veteran": true, "start": 9, "previous": [2, 2, 1, 2, 0, 2, 2, 2, 1]})
-	disc = wait_disc()
-	adv(0.4)
-	await shot("a06_dourado")
-	adv(float(disc.duration) * 0.72)
-	await shot("a07_urgente")
-	draw(disc, 1.0, 6)
-	lift()
-	adv(0.9)
-	await shot("a08_final")
+	# O treino inteiro, jogado pelo robô, do primeiro ao último desenho.
+	_lesson_plan("sit", {"fresh": true, "first_ever": true})
+	_bot("medio")
+	for i in 14:
+		adv(2.6)
+		await shot("b%02d" % i)
 	await _close()
-	# Uma aula de verdade inteira, jogada pelo robô, até o cartão.
+	# Um treino de verdade inteiro, jogado pelo robô, até o cartão.
 	await _open_lesson("sit")
 	_bot("bom")
-	for i in 90:
+	for i in 120:
 		adv(0.5)
 		if str(_game().get("state")) == "done":
 			break
 	await frames(30)
-	await shot("a09_cartao")
-	await _close()
-	await _open_lesson("sit")
-	adv(1.0)
-	var exit: Control = _game().find_child("LessonExit", true, false)
-	exit.pressed.emit()
-	await shot("a10_sair")
+	await shot("c_cartao")
 	await _close()
 
 
@@ -471,13 +458,6 @@ func _variety_shots() -> void:
 		lift()
 		adv(0.3)
 	await _close()
-	# Aula com o gatinho e a tela baixa.
-	await _open_lesson("sit")
-	_lesson_plan("sit", {"veteran": true, "start": 5, "previous": [2, 2, 2, 1, 2]})
-	wait_disc()
-	adv(0.5)
-	await shot("v12_aula_gato")
-	await _close()
 
 
 func _meal_shots() -> void:
@@ -518,7 +498,7 @@ func _gif() -> void:
 			adv(4.0 if level == 0 else 1.5)
 		else:
 			await _open_lesson("paw")
-			_lesson_plan("paw", {"veteran": true})
+			_lesson_plan("paw", {"tricks": ["sit", "paw", "lie_down"]})
 			_bot("bom")
 			adv(0.6)
 		for i in (120 if level == 0 else 320):
@@ -527,6 +507,26 @@ func _gif() -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(folder.path_join("%s_%03d.png" % [kind, i]))
 		await _close()
+
+
+## `--only=filme`: o primeiro treino de todos inteiro, 30 quadros por segundo, com o dedo desenhado.
+func _film() -> void:
+	var folder := out.path_join("filme")
+	DirAccess.make_dir_recursive_absolute(folder)
+	await _open_lesson("sit")
+	_lesson_plan("sit", {"fresh": true, "first_ever": true})
+	_bot("medio")
+	var n := 0
+	var tail := 0
+	while n < 1600 and tail < 75:
+		adv(1.0 / 30.0)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_jpg(folder.path_join("%04d.jpg" % n), 0.92)
+		n += 1
+		if game.get("run") == null or bool(_run_of().get("done")):
+			tail += 1
+	await _close()
 
 
 ## Tempo real (sem `manual`): o robô joga o show de nível 10 por 20 s e mede quadros, trabalho por quadro e desenhos.

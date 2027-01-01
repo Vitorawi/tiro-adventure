@@ -116,7 +116,6 @@ func _run() -> void:
 			child.queue_free()
 	state.call("reset")
 	_recognizer()
-	_sequence()
 	state.get("progress").seen["intro"] = true
 	state.get("inventory").add("apple_biscuit", 20)
 	state.call("dev_week_goto", 1)
@@ -276,24 +275,7 @@ func _recognizer() -> void:
 	check(rules.call("classify", open_circle) == "cw", "roda aberta e pequena vale")
 
 
-## Os cartões da aula: mesma sequência no mesmo período, metade do truque da aula, o resto do que ele já sabe.
-func _sequence() -> void:
-	var alone: Array = state.call("trick_lesson_sequence", "sit")
-	check(alone.size() == 10 and alone.all(func(id: String) -> bool: return id == "sit"), "sem nada aprendido, todos os cartões são o truque da aula")
-	var progress: Object = state.get("progress")
-	progress.tricks["sit"] = true
-	progress.tricks["paw"] = true
-	var mixed: Array = state.call("trick_lesson_sequence", "lie_down")
-	check(mixed.size() == 10 and mixed.count("lie_down") == 5, "metade dos cartões é o truque da aula (%d)" % mixed.count("lie_down"))
-	check(mixed.slice(0, 3).all(func(id: String) -> bool: return id == "lie_down"), "o começo é do truque da aula")
-	check(mixed.all(func(id: String) -> bool: return id in ["lie_down", "sit", "paw"]), "o resto é o que já aprendeu")
-	check(mixed.has("sit") and mixed.has("paw") or mixed.count("sit") + mixed.count("paw") == 5, "mistura os aprendidos")
-	check(mixed == state.call("trick_lesson_sequence", "lie_down"), "a sequência é a mesma no mesmo período")
-	progress.tricks.erase("sit")
-	progress.tricks.erase("paw")
-
-
 func _complete(id: String, stars: int) -> Dictionary:
 	var round_bot: GDScript = load("res://tests/helpers/trick_round.gd")
-	# 1 estrela = não encostar; 2 = só 5 gestos (10 pontos); 3 = todos.
-	return round_bot.call("lesson", state, id, stars > 1, 5 if stars == 2 else 99)
+	# 1 estrela = não encostar; 2 = só as 22 primeiras jogadas; 3 = todas.
+	return round_bot.call("lesson", state, id, stars > 1, 22 if stars == 2 else 99)

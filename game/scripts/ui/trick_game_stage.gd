@@ -34,6 +34,8 @@ const JUMP_TUCK := 15.0
 ## Palmas entre um pulo e outro.
 const JUMP_REST := 0.6
 const CROWD_X := 34.0
+const COACH_X := 42.0
+const COACH_HEIGHT := 236.0
 
 ## Camadas do mundo, na ordem de desenho (nós, não z_index: a lição, o aviso e a folha continuam por cima do jogo).
 const Z_BG := -20
@@ -134,7 +136,7 @@ static func art_paths(show: bool, hat: String, cats: bool = true) -> Array[Strin
 			if name == "hat_" + hat:
 				out.append(PLAY + name + ".png")
 			continue
-		if not show and (name.begins_with("bloblo") or name.begins_with("lais") or name == "palm" or name == "brush"):
+		if not show and (name.begins_with("bloblo") or (name.begins_with("lais") and not cats)):
 			continue
 		# A bandana tem um desenho por pose: só quando ele está com ela. O gatinho só onde pode aparecer.
 		if (name.begins_with("neck_") and hat != "bandana") or (name.begins_with("cat_") and not cats):
@@ -194,6 +196,9 @@ func setup(run_ref: TrickPlay.Run, extra_u: float, hat: String, meal_item: Textu
 	_build_field()
 	if show_mode:
 		_build_show()
+	elif mode == "lesson":
+		# A Laís treina com ele: bate palma a cada acerto e pula no Perfeito.
+		_add_person("lais", Vector2(360.0 - COACH_X, feet_y - 14.0), COACH_HEIGHT)
 	_build_tiro(hat)
 	_disc_layer = Node2D.new()
 	_disc_layer.name = "Discs"
@@ -249,6 +254,17 @@ func _build_field() -> void:
 		sprite.scale = Vector2.ONE * k
 
 
+func _add_person(who: String, feet: Vector2, height: float) -> void:
+	var ground := _sprite(DISC.soft(), feet - Vector2(0, 3.0), Z_CROWD, "CrowdShadow_" + who)
+	ground.modulate = Color(0.05, 0.1, 0.0, 0.95)
+	var sprite := _sprite(_tex(PLAY + who + "_0.png"), feet, Z_CROWD, "Crowd_" + who)
+	sprite.centered = false
+	sprite.scale = Vector2.ONE * height / float(_art.images[who + "_0"].size[1])
+	_crowd.append({"sprite": sprite, "who": who, "base": sprite.position, "act": "", "t": 0.0, "pose": "",
+			"shadow": ground, "jump": -1.0, "rest": 0.0, "height": height})
+	_crowd_pose(_crowd[-1], 0)
+
+
 func _build_show() -> void:
 	var info: Dictionary = _art.fields.field_show
 	for i in (info.lamps as Array).size():
@@ -272,16 +288,8 @@ func _build_show() -> void:
 	veil.material = material
 	veil.visible = false
 	_put(veil, Z_VEIL)
-	for who: String in ["bloblo", "lais"]:
-		var x := CROWD_X if who == "bloblo" else 360.0 - CROWD_X
-		var ground := _sprite(DISC.soft(), Vector2(x, CROWD_FEET + extra - 3.0), Z_CROWD, "CrowdShadow_" + who)
-		ground.modulate = Color(0.05, 0.1, 0.0, 0.95)
-		var sprite := _sprite(_tex(PLAY + who + "_0.png"), Vector2(x, CROWD_FEET + extra), Z_CROWD, "Crowd_" + who)
-		sprite.centered = false
-		sprite.scale = Vector2.ONE * CROWD_HEIGHT / float(_art.images[who + "_0"].size[1])
-		_crowd.append({"sprite": sprite, "who": who, "base": sprite.position, "act": "", "t": 0.0, "pose": "",
-				"shadow": ground, "jump": -1.0, "rest": 0.0})
-		_crowd_pose(_crowd[-1], 0)
+	_add_person("bloblo", Vector2(CROWD_X, CROWD_FEET + extra), CROWD_HEIGHT)
+	_add_person("lais", Vector2(360.0 - CROWD_X, CROWD_FEET + extra), CROWD_HEIGHT)
 	for spec: Array in [["squirrel_cheer", Vector2(122, 424), 40.0, false], ["hen_sit", Vector2(240, 426), 42.0, true], ["cat_watch", Vector2(100, 503), 46.0, false]]:
 		var texture := _tex(_shared[spec[0]][0])
 		var sprite := _sprite(texture, Vector2(spec[1].x, spec[1].y + extra), Z_CRITTER, "Critter_" + str(spec[0]))
@@ -342,7 +350,7 @@ func _build_badge() -> void:
 	_badge.name = "Chain"
 	_badge.visible = false
 	# Acima do balão da Laís; na tela baixa não há espaço e ele some enquanto ela pede.
-	_badge.position = Vector2(276.0, feet_y - (205.0 if _low() else 254.0))
+	_badge.position = Vector2(276.0 if show_mode else 62.0, feet_y - (205.0 if _low() else 254.0))
 	_badge.draw.connect(func() -> void:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color("ffd34d")
@@ -544,6 +552,44 @@ func bow() -> void:
 	_push("sit_4", 0.16, Vector2.ONE, Vector2.ONE, 24.0, 0.0)
 	_push("bow", 0.12, Vector2(1.08, 0.92), Vector2.ONE)
 	_push("bow", 2.4)
+
+
+## Cada figura do treino tem a sua graça: [quadro, pulo, balanço, palavra].
+const FIGURES := {
+	"heart": ["look_up", 0.0, 0.05, "Te amo!"], "star": ["bow", 0.0, 0.0, "Tcharam!"], "bolt": ["clumsy", 0.0, 0.16, "Brrr!"],
+	"zigzag": ["clumsy", 0.0, 0.16, "Brrr!"], "mountain": ["sit_4", 46.0, 0.0, "Upa!"], "loop": ["sit_4", 62.0, 0.1, "Iupi!"],
+	"fish": ["chew", 0.0, 0.0, "Nham!"], "triangle": ["stay_toss", 8.0, 0.0, "Pizza!"], "eight": ["puzzled", 0.0, 0.14, "Uau!"],
+	"wave": ["look_up", 10.0, 0.12, "Lá lá!"], "smile": ["chew", 14.0, 0.0, "Hihi!"]}
+
+
+## Faz a graça da figura. `false` = não é figura (o Tiro faz o truque).
+func play_figure(gesture: String, trick: String) -> bool:
+	if show_mode or not FIGURES.has(gesture) or gesture == str(TrickPlay.trick_def(trick).gesture):
+		return false
+	var act: Array = FIGURES[gesture]
+	var pose := str(act[0])
+	var height := 0.0 if reduced else float(act[1])
+	_interrupt()
+	_trick_busy = true
+	_stay_id = -1
+	_push("sit_0", ANTIC, Vector2.ONE, Vector2(1.13, 0.85))
+	if height > 0.0:
+		_push(pose, 0.15, Vector2(0.92, 1.1), Vector2.ONE, 0.0, height)
+		_push(pose, 0.13, Vector2.ONE, Vector2.ONE, height, 0.0)
+	_push(pose, 0.1, Vector2(1.1, 0.9), Vector2.ONE)
+	_push(pose, 0.55, Vector2.ONE, Vector2.ONE, 0.0, -1.0, 0.0 if reduced else float(act[2]))
+	_push("sit_0", 0.1, Vector2(1.07, 0.93), Vector2.ONE)
+	match gesture:
+		"heart":
+			_hearts(tiro.position + Vector2(0, -196), 10)
+		"star":
+			confetti(26)
+		"bolt", "zigzag":
+			burst(chest() + Vector2(0, -40), GOLD, 14, 170.0)
+		"loop", "smile":
+			confetti(12)
+	popup(str(act[3]), tiro.position + Vector2(26, -208), Color("fff0a0"))
+	return true
 
 
 func _stay_toss(good: bool) -> void:
@@ -837,7 +883,7 @@ func _step_crowd(delta: float) -> void:
 			stretch = 0.0
 		_crowd_pose(entry, frame)
 		var sprite: Sprite2D = entry.sprite
-		var size_k := CROWD_HEIGHT / float(_art.images[str(entry.who) + "_0"].size[1])
+		var size_k := float(entry.height) / float(_art.images[str(entry.who) + "_0"].size[1])
 		sprite.scale = Vector2(1.0 - stretch * 0.5, 1.0 + stretch) * size_k
 		sprite.position = (entry.base as Vector2) + Vector2(0, -hop)
 		var near := 1.0 - height / 70.0
@@ -968,12 +1014,23 @@ func snapshot() -> void:
 		_prev_x[disc.id] = float(disc.x)
 
 
+func gesture_of(id: int) -> String:
+	for disc: Dictionary in run.discs:
+		if int(disc.id) == id:
+			return "" if str(disc.kind) in ["double", "stay"] else str(disc.gesture)
+	return ""
+
+
 func _make_view(id: int) -> void:
 	for disc: Dictionary in run.discs:
 		if int(disc.id) == id:
 			var colors: Array[Color] = []
 			for trick: String in disc.tricks:
 				colors.append(_color_of(trick))
+			# No treino cada figura tem a própria cor.
+			var tints: Dictionary = run.d.get("shapes", {})
+			if not show_mode and colors.size() == 1 and tints.has(str(disc.gesture)):
+				colors = [Color(str(tints[str(disc.gesture)]))]
 			var view: TrickDisc = DISC.new()
 			view.name = "Disc_%d" % id
 			view.reduced = reduced
@@ -1088,7 +1145,7 @@ func on_event(event: Dictionary) -> void:
 				_finale = true
 				confetti(45)
 			else:
-				confetti(24)
+				confetti(36)
 		"act":
 			if int(event.n) < 2:
 				confetti(20)
@@ -1108,7 +1165,7 @@ func _on_hit(event: Dictionary, view: TrickDisc) -> void:
 	var touch := TrickPlay.TOUCH_KINDS.has(kind)
 	match kind:
 		"rub":
-			_hearts(chest() + Vector2(0, -40), 9)
+			_hearts(chest() + Vector2(0, -40) if show_mode else tiro.position + Vector2(0, -196), 9)
 			_rub_left = 0.7
 		"cat":
 			_toss_biscuit(0.0, from)
@@ -1117,16 +1174,18 @@ func _on_hit(event: Dictionary, view: TrickDisc) -> void:
 			confetti(8)
 	var was_stay := view != null and view.kind == "stay"
 	if not was_stay and not touch:
-		play_trick(trick, mode != "single")
-		if mode != "single":
+		var figure := view != null and play_figure(gesture_of(int(event.disc)), trick)
+		if not figure:
+			play_trick(trick, mode != "single")
+		if mode != "single" and not figure:
 			_toss_biscuit(maxf(0.0, trick_frames_time(trick) + 0.1 - 0.42))
-	if trick == "talk":
+	if trick == "talk" and not touch:
 		popup("Au au!", tiro.position + Vector2(76, -150) * maxf(unit, 0.8), Color("ffd0c8"))
 	if bool(event.gold):
 		confetti(34)
 		popup("Dourado!", from + Vector2(0, -44), GOLD)
-	if show_mode:
-		_crowd_act("cheer" if perfect or bool(event.gold) else "clap", 0.9 if perfect else 0.6)
+	_crowd_act("cheer" if perfect or bool(event.gold) else "clap", 0.9 if perfect else 0.6)
+	if mode != "single":
 		if int(event.points) > 0:
 			popup("+%d" % int(event.points), from + Vector2(0, -8), GOLD if perfect else Color.WHITE)
 		if bool(event.requested):
@@ -1183,7 +1242,7 @@ func render(alpha: float, delta: float) -> void:
 	_heart_wait -= delta
 	if _rub_left > 0.0 and _heart_wait <= 0.0 and not reduced:
 		_heart_wait = 0.2
-		_hearts(chest() + Vector2(0, -50), 1)
+		_hearts(chest() + Vector2(0, -50) if show_mode else tiro.position + Vector2(0, -196), 1)
 	if run.stroke.is_empty():
 		for id: int in views:
 			(views[id] as TrickDisc).finger = Vector2.INF

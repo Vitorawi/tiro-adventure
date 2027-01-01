@@ -220,16 +220,41 @@ func _painting() -> void:
 	# Emenda um disco no outro sem levantar o dedo.
 	var chain: Object = motor.call("new_run", motor.call("plan", "lesson", 1, 3, {"trick": "sit"}))
 	chain.step()
-	var at := Vector2(0, 760)
-	chain.finger_down(at)
-	for card in 3:
-		while chain.discs.filter(func(x: Dictionary) -> bool: return x.state == "in" or x.state == "live").is_empty():
+	var down := false
+	var glued := 0
+	var last := Vector2.ZERO
+	while chain.card < 8:
+		var live: Array = chain.discs.filter(func(x: Dictionary) -> bool: return x.state == "in" or x.state == "live")
+		if live.is_empty():
 			chain.step()
-		for i in 22:
-			at += Vector2(0, -9)
-			chain.finger_move(at)
+			continue
+		var card: int = chain.card
+		if str(live[0].kind) not in ["trick", "gold"]:
+			chain.finger_up(Vector2.ZERO)
+			down = false
+			round_bot.call("touch", chain, live[0])
 			chain.step()
-		check(chain.results[card] == 2, "emendado: cartão %d" % card)
+			continue
+		if down:
+			glued += 1
+			var from: Vector2 = last
+			for i in range(1, 9):
+				chain.finger_move(from.lerp(_trace(live[0])[0], i / 8.0))
+				chain.step()
+		for point: Vector2 in _trace(live[0]):
+			if down:
+				chain.finger_move(point)
+			else:
+				chain.finger_down(point)
+				down = true
+			last = point
+			if chain.card != card:
+				break
+			chain.step()
+		check(chain.results[card] == 2, "emendado: cartão %d (%s)" % [card, live[0].gesture])
+		if chain.results[card] != 2:
+			break
+	check(glued > 0, "emendou sem levantar o dedo")
 	# Recua para pegar impulso e sobe: ainda vale.
 	var back := _single_run("sit")
 	var way := PackedVector2Array()
@@ -715,63 +740,70 @@ func _final() -> void:
 
 
 func _lesson() -> void:
-	var plan: Dictionary = motor.call("plan", "lesson", 1, 4, {"trick": "sit", "fresh": true, "first_ever": true,
-			"sequence": ["sit", "sit", "sit", "paw", "sit", "roll", "sit", "sit", "talk", "sit"]})
-	var run: Object = motor.call("new_run", plan)
+	# Primeiro treino de todos: o primeiro desenho espera, o segundo é um toque, nada se repete e as três partes passam.
+	var options := {"trick": "sit", "fresh": true, "first_ever": true, "teach": ["cat", "rub", "pops"]}
+	var run: Object = motor.call("new_run", motor.call("plan", "lesson", 1, 4, options))
 	for i in 1200:
 		run.step()
-	check(run.card == 0 and run.results[0] == -1, "sem anel: o primeiro gesto nunca falha")
-	var qualities: Array = []
-	var butterfly := false
-	var gold := false
-	while not run.done:
-		var live: Array = run.discs.filter(func(x: Dictionary) -> bool: return x.state == "in" or x.state == "live")
-		if not live.is_empty():
-			gold = gold or (live[0].gold and run.card == 9)
-			check(live[0].kind != "cat", "primeira aula sem gatinho")
-			_swipe(run, _trace(live[0]))
-		else:
-			run.step()
-		butterfly = butterfly or run.butterfly.on
-		for event: Dictionary in run.events:
-			if event.type == "attempt":
-				qualities.append(event.quality)
-		run.events.clear()
-	check(qualities == ["clumsy", "almost", "good"], "o Tiro aprende: " + str(qualities))
-	check(not butterfly and gold and motor.call("paws", plan, run) == 3, "primeira aula sem borboleta, final dourado, 3 estrelas")
-	# Retomada e veterano.
-	var resumed: Dictionary = motor.call("plan", "lesson", 1, 4, {"trick": "sit", "start": 7, "previous": [2, 2, 2, 1, 1, 0, 2]})
-	run = motor.call("new_run", resumed)
-	run.step()
-	check(run.card == 7 and run.results.slice(0, 7) == [2, 2, 2, 1, 1, 0, 2] and run.butterfly.on, "retoma no gesto 8, com a borboleta")
-	while not run.done:
-		run.step()
-	check(run.results.slice(7) == [0, 0, 0] and run.tick < 60 * 60, "gestos com tempo passam em branco: " + str(run.results))
-	run = motor.call("new_run", motor.call("plan", "lesson", 1, 4, {"trick": "sit", "veteran": true}))
-	run.step()
-	check(run.discs[0].timed, "veterano já começa com o anel")
+	check(run.card == 0 and run.results[0] == -1, "o primeiro desenho espera a pessoa")
+	var seen := _watch_lesson(run)
+	check(seen.kinds[0] == "trick" and seen.kinds[1] == "tap", "desenho e logo um toque: " + str(seen.kinds.slice(0, 4)))
+	check(seen.parts == [0, 1, 2], "aquecer, treinar e turbo")
+	check(not seen.butterfly and not seen.kinds.has("double") and not seen.kinds.has("stay"), "primeiro treino sem borboleta, par nem Fica")
+	check(motor.call("paws", run.plan, run) == 3 and run.card >= 20, "sem errar, 3 estrelas (%d jogadas)" % run.card)
+	# Variedade: em qualquer truque, desde o começo.
+	for trick: String in ["sit", "paw", "lie_down"]:
+		for seed_value in 6:
+			run = motor.call("new_run", motor.call("plan", "lesson", 1 + seed_value % 4, 30 + seed_value,
+					{"trick": trick, "tricks": ["sit", "paw", "lie_down"]}))
+			seen = _watch_lesson(run)
+			var early := {}
+			for shape: String in seen.shapes.slice(0, 5):
+				early[shape] = true
+			check(early.size() >= 4, "%s: quatro desenhos diferentes nos cinco primeiros %s" % [trick, str(seen.shapes.slice(0, 5))])
+			for i in range(1, seen.shapes.size()):
+				check(seen.shapes[i] != seen.shapes[i - 1], "nunca o mesmo desenho seguido")
+			check(seen.longest <= 2, "no máximo dois desenhos seguidos sem outra jogada (%d)" % seen.longest)
+	# Quem não encosta: o relógio acaba e fica com 1 estrela.
+	run = round_bot.call("run", motor.call("plan", "lesson", 2, 7, {"trick": "sit"}), false)
+	check(run.done and run.score == 0 and run.tick < 60 * 60 and motor.call("paws", run.plan, run) == 1, "sem encostar acaba em menos de um minuto")
 
 
-	# Truque já conhecido: outro desenho nos cartões 5 e 7 e o gatinho no 6.
-	plan = motor.call("plan", "lesson", 1, 9, {"trick": "paw"})
-	run = motor.call("new_run", plan)
-	var shapes := {}
-	while not run.done:
+## Joga com o dedo perfeito e anota o que apareceu.
+func _watch_lesson(run: Object) -> Dictionary:
+	var seen := {"kinds": [], "shapes": [], "parts": [], "butterfly": false, "longest": 0}
+	var known := {}
+	var plain := 0
+	var at := 0
+	while not run.done and at < 20000:
+		at += 1
+		if not seen.parts.has(run.act):
+			seen.parts.append(run.act)
+		seen.butterfly = seen.butterfly or run.butterfly.on
 		var live: Array = run.discs.filter(func(x: Dictionary) -> bool: return x.state == "in" or x.state == "live")
+		for disc: Dictionary in live:
+			if known.has(disc.id):
+				continue
+			known[disc.id] = true
+			seen.kinds.append(str(disc.kind))
+			if str(disc.kind) in ["trick", "gold"]:
+				seen.shapes.append(str(disc.gesture))
+				plain += 1
+			else:
+				plain = 0
+			seen.longest = maxi(seen.longest, plain)
 		if live.is_empty():
 			run.step()
-		elif live[0].kind == "cat":
-			shapes[run.card] = "cat"
-			check(int(live[0].need) == 2, "gatinho de 1 pulo na aula")
+		elif str(live[0].kind) in ["tap", "cat", "rub", "pops"]:
 			round_bot.call("touch", run, live[0])
+			for i in 6:
+				run.step()
+		elif live[0].kind == "stay" or live[0].locked != "":
 			run.step()
 		else:
-			shapes[run.card] = live[0].gesture
 			_swipe(run, _trace(live[0]))
 		run.events.clear()
-	check(shapes[5] == "cat" and shapes[4] != "hook" and shapes[6] != "hook" and shapes[0] == "hook" and shapes[9] == "hook",
-			"desenhos da aula: " + str(shapes))
-	check(motor.call("paws", plan, run) == 3, "3 estrelas com gatinho")
+	return seen
 
 
 func _single() -> void:
