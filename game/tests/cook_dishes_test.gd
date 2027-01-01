@@ -150,7 +150,7 @@ func _preview_rules() -> void:
 func _known_and_cycle() -> void:
 	reset_world()
 	state.call("dev_week_goto", 2)
-	state.call("dev_content_day", 2)
+	state.call("dev_content_day", 4)
 	give("carrot", 4)
 	give("corn", 1)
 	give("egg", 2)

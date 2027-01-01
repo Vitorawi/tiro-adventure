@@ -80,6 +80,11 @@ func _item(dish: Dictionary) -> String:
 	return id
 
 
+## Um item de cada ingrediente do prato.
+func _items(dish: Dictionary) -> Array:
+	return dish.it.map(func(id: String) -> String: return str(dish_rules.call("ingredient", id)["items"][0]))
+
+
 func _play() -> void:
 	state.dev_jump_to_chapter(2)
 	state.progress.seen["npc_intro:merchant"] = true
@@ -98,6 +103,8 @@ func _play() -> void:
 	check(worth == maxi(1, 6 - tips), "cada dica tira uma; nunca vale menos de 1: %d com %d dicas" % [worth, tips])
 	var solution: Array = rules.call("plan", state.week.box.order, {}, state.week.box.tips, {}, 3)
 	check(solution.size() == 3, "com todas as dicas a caixa ainda fecha")
+	# Um lugar só no fogão: na primeira caixa prato nenhum faz esperar; depois dela valem os tempos de sempre.
+	check(state.dish_plan(solution[0].t, _items(solution[0])).seconds == 45.0, "primeira caixa: prato em 45 s")
 	for dish: Dictionary in solution:
 		var item := _item(dish)
 		check(state.box_put(item) == "", "o prato entra")
@@ -111,6 +118,7 @@ func _play() -> void:
 	var sent: Dictionary = state.box_send()
 	check(sent.stars == worth and state.coins == coins + int(sent.coins) and sent.coins > 0, "mandou: as estrelas que a caixa valia e as moedas")
 	check(state.progress.stat("box_closed") == 1 and state.progress.stat("box_full") == 0, "contou a caixa")
+	check(state.dish_plan(solution[0].t, _items(solution[0])).seconds >= 60.0, "depois da primeira, o tempo de sempre")
 	# Repetido: o mesmo prato vale menos. Caixa cheia: presente.
 	var closed := 0
 	while state.box_level() < 4 and closed < 12:
@@ -156,7 +164,9 @@ func _run() -> void:
 	check(root.get_node("Database").merchant_box_problems().is_empty(), str(root.get_node("Database").merchant_box_problems()))
 	state.reset()
 	state.unlimited_storage = true
+	rules.set("search_msec", 700)
 	_levels()
+	rules.set("search_msec", 220)
 	_first()
 	_play()
 	if failures == 0:

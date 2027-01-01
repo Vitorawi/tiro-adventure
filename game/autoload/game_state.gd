@@ -2948,7 +2948,7 @@ func dish_plan(type_id: String, picks: Array, stars: int = 1) -> Dictionary:
 	for pick: Variant in picks:
 		consume[str(pick)] = int(consume.get(str(pick), 0)) + 1
 	plan.consume = consume
-	plan.seconds = float(def.get("seconds", 60))
+	plan.seconds = _first_box_seconds(float(def.get("seconds", 60)))
 	if plan.state == "gororoba":
 		plan.output = str(Database.dishes.get("gororoba", {}).get("item", "gororoba"))
 		plan.name = Database.item_name(plan.output)
@@ -3328,6 +3328,12 @@ func cook_finish_at(recipe_id: String, count: int) -> float:
 
 func recipe_seconds(recipe_id: String) -> float:
 	var recipe: Dictionary = Database.recipes[recipe_id]
+	if recipe.has("dish_type"):
+		return _first_box_seconds(_recipe_seconds(recipe))
+	return _recipe_seconds(recipe)
+
+
+func _recipe_seconds(recipe: Dictionary) -> float:
 	if farm_week_active():
 		if recipe.has("first_seconds") and week_day() <= int(Database.farm.early_through) and progress.stat("produce:" + Database.recipe_output(recipe)) == 0:
 			return float(recipe.first_seconds)
@@ -4961,6 +4967,13 @@ func cart_day() -> int:
 ## A caixa já chegou? (o Feirante está na estrada e já se apresentou)
 func box_open() -> bool:
 	return shop_error("week_cart") == "" and not merchant_intro_due() and not _box_order().is_empty()
+
+
+## Na primeira caixa o fogão tem um lugar só: prato não faz esperar, para a pessoa fechar a caixa na mesma visita.
+func _first_box_seconds(seconds: float) -> float:
+	if progress.stat("box_closed") > 0 or not week.box.has("order"):
+		return seconds
+	return minf(seconds, float(Database.merchant_box.get("first_seconds", seconds)))
 
 
 func box_stars() -> int:

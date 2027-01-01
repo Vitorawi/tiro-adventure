@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "first_seconds": 45,
   "value": 6,
   "tip_cost": 1,
   "old_cost": 2,

@@ -9,7 +9,9 @@ extends RefCounted
 ## ingrediente (até 3 de cada), para contar milhares de trios sem travar a tela.
 
 const BITS := 3
-const SEARCH_MSEC := 220  # depois disso fica a melhor caixa encontrada: no celular ninguém espera por uma conta
+## Depois disso fica a melhor caixa encontrada: no celular ninguém espera por uma conta. Os testes dão mais tempo,
+## para o resultado não depender de a máquina estar ocupada.
+static var search_msec := 220
 
 
 static func data() -> Dictionary:
@@ -239,7 +241,7 @@ static func _order(level: int, pantry: Dictionary, seen: Dictionary, rng: Random
 	var gap := 1 << 20
 	var started := Time.get_ticks_msec()
 	for attempt in 500:
-		if not best.is_empty() and (Time.get_ticks_msec() - started > SEARCH_MSEC or (attempt == 300 and not mine.is_empty())):
+		if not best.is_empty() and (Time.get_ticks_msec() - started > search_msec or (attempt == 300 and not mine.is_empty())):
 			break
 		var easy := attempt > 220
 		var wanted := _shuffled(types, rng).slice(0, 3)

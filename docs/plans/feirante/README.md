@@ -17,6 +17,8 @@ da carroça (E10, "Economia da primeira semana", gorjeta com truque, "Encomenda 
 - `BoxRules` (`scripts/state/box_rules.gd`, puro) + `data/merchant_box.json` (níveis, prêmios, presentes, quem encomenda).
 - Só entram ingredientes e tipos que a pessoa já abriu e **sempre há um jeito de fechar com 6**.
 - Jeitos de fechar, do nível 1 ao 10: 39, 22, 15, 11, 8, 6, 4, 3, 2, 1. Níveis 5, 7 e 9: um de cada ingrediente.
+- **Primeira caixa sem espera:** enquanto nenhuma caixa foi mandada, cada prato fica pronto em até 45 s (`first_seconds`), porque o
+  fogão ainda tem um lugar só na fila. Depois valem os tempos de sempre.
 - Nível 4 dá o **mordedor** do Dentinhos (única origem dele).
 - As estrelas da caixa são só dela: não somam nas 25 do Dentinhos (`play_stars` = quintal + lagoa).
 - `GameState`: `box_open/box_view/box_shelf/box_put/box_take/box_tip/box_send/box_open_gift/box_level/box_stars`; cozinha:
