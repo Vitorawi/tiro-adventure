@@ -509,11 +509,11 @@
   ],
   "week_play": {
     "days": {
-      "ball": 10,
-      "catch": 10,
-      "fetch": 10,
-      "squeak": 10,
-      "lake": 10
+      "ball": 5,
+      "catch": 5,
+      "fetch": 5,
+      "squeak": 5,
+      "lake": 5
     },
     "opens": {
       "_nota": "Brincadeiras ligadas a um objeto: air abre quando o graveto de mastigar é entregue ao Tiro (qualquer fase), run com o primeiro leite recolhido.",

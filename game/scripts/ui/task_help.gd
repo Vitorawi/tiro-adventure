@@ -60,6 +60,8 @@ static func describe(kind: String, id: String, amount: int = 1, trail: Array[Str
 			var missing := maxi(0, amount - GameState.inventory.count(id))
 			if missing == 0:
 				return _base(Database.item_name(id), "Você já tem.", {"screen": "tasks"}, "Missões")
+			if id == "chew_ring":
+				return _base(Database.item_name(id), "O Feirante dá de presente quando a caixa chega ao nível 4.", {"world": "farm", "place": "week_cart"}, "Ir")
 			var source := best_source(id)
 			if source.is_empty():
 				# Peça sem receita nem rota (ex.: o parafuso): vem do prêmio do passo de missão que está aberto.

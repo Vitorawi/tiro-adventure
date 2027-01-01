@@ -3094,21 +3094,21 @@
     {
       "name": "O Feirante chegou",
       "opens": {"text": "O galinheiro abriu!", "icon": "res://assets/sprites/ui/missions/open_galinheiro.png"},
-      "description": "Atenda o primeiro desejo do Tiro, conheça o Feirante e leve a primeira encomenda.",
+      "description": "Conheça o Feirante, invente um prato e mande a primeira caixa.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "As galinhas",
-      "opens": {"text": "Biscoito novo!", "icon": "res://assets/sprites/ui/missions/biscuit.png"},
+      "opens": {"text": "O quintal abriu!", "icon": "res://assets/sprites/ui/missions/open_quintal.png"},
       "description": "Monte o galinheiro, pegue ovos e faça um prato com ovo.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "Senta!",
+      "name": "O quintal",
       "opens": {"text": "A lagoa abriu!", "icon": "res://assets/sprites/ui/missions/open_lagoa.png"},
-      "description": "Prepare biscoitos e ensine o Senta.",
+      "description": "Brinque no quintal, prepare biscoitos e ensine o Senta.",
       "target": "",
       "rewards": {}
     },
@@ -3121,29 +3121,29 @@
     },
     {
       "name": "O pomar",
-      "opens": {"text": "Dá para inventar!", "icon": "res://assets/sprites/ui/missions/open_inventar.png"},
-      "description": "Colha frutas e faça um prato com fruta.",
+      "opens": {"text": "Livro de receitas!", "icon": "res://assets/sprites/ui/missions/book.png"},
+      "description": "Colha frutas, faça um mingau e suba o nível da caixa.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "Cozinheiro inventor",
-      "opens": {"text": "Pedidos especiais!", "icon": "res://assets/sprites/ui/missions/open_carroca.png"},
-      "description": "Invente pratos e abra o Livro de receitas.",
+      "name": "Sempre aprendendo",
+      "opens": {"text": "Xampu de filhote!", "icon": "res://assets/sprites/ui/missions/shampoo.png"},
+      "description": "Veja o Livro de receitas, chegue ao trampolim e ensine o Dá a pata.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "A carroça",
-      "opens": {"text": "O quintal abriu!", "icon": "res://assets/sprites/ui/missions/open_quintal.png"},
-      "description": "Entregue uma encomenda especial na carroça e dê um banho com xampu.",
+      "name": "Mais caixas",
+      "opens": {"text": "O show vem aí!", "icon": "res://assets/sprites/ui/missions/open_palco.png"},
+      "description": "Suba o nível da caixa, abra a Toca da lagoa e dê um banho com xampu.",
       "target": "",
       "rewards": {}
     },
     {
-      "name": "O quintal",
+      "name": "O show",
       "opens": {"text": "Dentinhos chegando!", "icon": "res://assets/sprites/ui/missions/open_mordedor.png"},
-      "description": "Brinque no quintal, aprenda mais truques e faça um show.",
+      "description": "Ensine o Deita, abra o portão do quintal e faça um show.",
       "target": "",
       "rewards": {}
     },
@@ -3460,25 +3460,6 @@
       },
       "ready": "Caminha montada!"
     },
-    "week_teether": {
-      "shop": "farm_stall",
-      "name": "Kit do mordedor",
-      "items": {
-        "chew_ring": 1
-      },
-      "unique": true,
-      "price": 50,
-      "icon": "item_chew_ring",
-      "max": 1,
-      "requirements": {
-        "story_day": 11
-      },
-      "description": "Um mordedor para dar ao Tiro pelo painel Para crescer.",
-      "destination": {
-        "growth": true
-      },
-      "ready": "Mordedor pronto!"
-    },
     "week_oat": {
       "shop": "farm_stall",
       "name": "Aveia",
@@ -3758,7 +3739,7 @@
       "icon": "trick_paw",
       "animation": "give_paw",
       "requirements": {
-        "story_day": 10
+        "story_day": 8
       },
       "lesson": {
         "hint": "Desça o dedo e vire para o lado.",

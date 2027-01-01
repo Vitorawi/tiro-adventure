@@ -77,13 +77,6 @@ func _scene(id: String, text: String, seconds: float) -> void:
 		state.finish_fishing_tutorial()
 		state.inventory.from_dict({"bait_worm": 9})
 		state.fishing.stars["fish_lambari"] = [1, 1, 0]
-	if id == "week_cart_special":
-		var dish: String = load("res://scripts/state/dish_rules.gd").call("make_id", "petisco", ["ovo", "banana"], 1)
-		state.inventory.from_dict({dish: 1})
-		state.progress.stats["cart_delivery"] = 9
-		state.week.merchant = {"hearts": 20, "asks": [{"kind": "ing", "key": "batata"}, {"kind": "group", "key": "doce"}],
-			"known": ["cenoura", "batata", "banana"], "closed": {"client": "nina", "items": ["ovo", "banana"], "open": [],
-			"misses": ["cenoura"], "tries": 1, "hints": ["ovo"]}}
 	state.dev_week_hour(9)
 	for need: String in state.dog.needs:
 		state.dog.needs[need] = 95.0
@@ -104,9 +97,6 @@ func _scene(id: String, text: String, seconds: float) -> void:
 	await create_timer(seconds).timeout
 	if id == "week_gate":
 		await _tap_node("Gate_0", 5.0)
-	elif id == "week_cart_special":
-		await _tap_node("Dish_dish_petisco_ovo+banana_1", 1.2)
-		await _tap_node("DeliverOrder", 9.0)
 
 
 func _press(point: Vector2) -> void:

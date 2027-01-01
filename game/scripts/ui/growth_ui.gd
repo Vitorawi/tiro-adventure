@@ -356,7 +356,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 ## Onde nasce a lembrança, numa linha: quem dá, qual estação faz ou onde se acha.
 static func _source_hint(item: String) -> String:
 	if item == "chew_ring" and GameState.farm_week_active():
-		return "Logo ela chega na banca da vovó." if GameState.shop_item_locked("week_teether") != "" else "Compre na banca da vovó."
+		return "Presente do Feirante no nível 4."
 	var giver := TaskHelp.reward_source_text(item)
 	if giver != "": return giver.split(" · ")[0]
 	var source := TaskHelp.best_source(item)

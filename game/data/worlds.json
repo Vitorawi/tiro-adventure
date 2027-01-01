@@ -141,7 +141,7 @@
         "description": "Bolinha, cordinha e outras brincadeiras.",
         "panel": "week_yard",
         "requirements": {
-          "story_day": 10
+          "story_day": 5
         },
         "hidden": true
       },

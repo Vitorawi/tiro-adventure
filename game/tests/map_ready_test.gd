@@ -45,10 +45,10 @@ func _run() -> void:
 	if room != null:
 		await _chapters()
 		_mark("capítulos")
-		await _announce_stage()
-		_mark("palco")
 		await _announce_yard()
 		_mark("quintal")
+		await _announce_stage()
+		_mark("palco")
 	print("map_ready_test: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -170,12 +170,12 @@ func _open_farm() -> void:
 
 ## Capítulo a capítulo: todo lugar desenhado (sem compra) abre ao toque, e o quintal só existe com brincadeira aberta.
 func _chapters() -> void:
-	for chapter: int in [2, 5, 6, 9, 10]:
+	for chapter: int in [2, 4, 5, 6, 10]:
 		state.dev_content_day(chapter)
 		state.news.clear()
 		await process_frame
 		check(seen("week_yard") == state.yard_open("ball"), "capítulo %d: quintal à vista = %s, brincadeira aberta = %s" % [chapter, seen("week_yard"), state.yard_open("ball")])
-		check(seen("week_yard") == (chapter >= 10), "capítulo %d: quintal só a partir do 10" % chapter)
+		check(seen("week_yard") == (chapter >= 5), "capítulo %d: quintal só a partir do 5" % chapter)
 		check(seen("week_training") == (chapter >= 6), "capítulo %d: palco só depois dos biscoitos do capítulo 5" % chapter)
 		for sprite: Sprite2D in room.get("_objects"):
 			var action := str(_object(sprite.name).get("action", ""))
@@ -195,6 +195,8 @@ func _chapters() -> void:
 
 ## Capítulo 5: primeiro os biscoitos; com eles prontos, "O palco abriu!" e o palco aparece.
 func _announce_stage() -> void:
+	load("res://scripts/ui/play_box.gd").call("close_current", true)
+	await wait(0.4)
 	state.dev_content_day(4)
 	state.news.clear()
 	for id: String in state.progress.main_quests(4):
@@ -205,6 +207,7 @@ func _announce_stage() -> void:
 	check(not seen("week_training"), "capítulo 5: sem biscoito, sem palco")
 	check(str(state.trick_lesson_error("sit")) != "" and state.trick_lesson_cookies().is_empty(), "e a aula pediria um biscoito")
 	state.news.clear()
+	state.progress.claimed_quests["week_fetch"] = true
 	state._count("week_oat_biscuit", 3)
 	state._changed()
 	take_all()
@@ -222,25 +225,26 @@ func _announce_stage() -> void:
 	await wait(0.4)
 
 
-## Capítulo 9 → 10 de verdade: a caixinha traz "O quintal abriu!", o quintal aparece e o Ir abre as brincadeiras.
+## Capítulo 4 → 5 de verdade: a caixinha traz "O quintal abriu!", o quintal aparece e o Ir abre as brincadeiras.
 func _announce_yard() -> void:
-	state.dev_content_day(9)
-	state.progress.claimed_quests["week_cart_special"] = true
-	state.progress.claimed_quests["week_den"] = true
+	state.dev_content_day(4)
+	for id: String in state.progress.main_quests(4).slice(0, -1):
+		state.progress.claimed_quests[id] = true
 	state.news.clear()
 	state._changed()
 	await wait(0.3)
-	check(not seen("week_yard"), "ainda não no banho do capítulo 9")
-	check(state.progress.current_main_quest() == "week_bath", "falta o banho")
+	check(not seen("week_yard"), "ainda não no fim do capítulo 4")
+	check(state.progress.current_main_quest() == "week_egg_dish", "falta o prato com ovo")
 	places.call("open", "farm", "week_yard")
 	await wait(0.3)
 	check(main.find_child("YardMenu", true, false) == null, "o menu não abre antes da hora")
 	await wait(3.5)  # o aviso usa a mesma faixa da novidade
-	state._count("shampoo_bath")
+	state.dev_set_phase("puppy")
+	state._note_fed_dish("egg_mash")
 	state._changed()
 	take_all()
 	await wait(0.5)
-	check(state.progress.chapter_index() == 10 and state.progress.current_main_quest() == "week_fetch", "capítulo 10 começa na bolinha")
+	check(state.progress.chapter_index() == 5 and state.progress.current_main_quest() == "week_fetch", "capítulo 5 começa na bolinha")
 	check(seen("week_yard"), "o quintal aparece no Sítio")
 	check(str(state.news_now().get("text", "")) == "O quintal abriu!", "a faixa anuncia: %s" % str(state.news_now()))
 	quiet()
