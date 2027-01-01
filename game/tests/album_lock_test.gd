@@ -108,7 +108,8 @@ func _pages() -> void:
 	check(pages.size() == 11, "onze páginas")
 	var total := 0
 	for page: Dictionary in pages: total += (page.photos as Array).size()
-	check(total == db.album.photos.size(), "todas as fotos têm página")
+	var hidden: int = db.album.photos.filter(func(photo: Dictionary) -> bool: return state.secret_hidden(str(photo.id))).size()
+	check(total == db.album.photos.size() - hidden, "todas as fotos têm página (menos a do peixe dourado, desligado por enquanto)")
 	check(state.album_page_open(0) and not state.album_page_open(1), "começo: só a primeira página")
 	state.growth.phase = "puppy"
 	check(state.album_page_open(1) and not state.album_page_open(4), "Filhotinho abre o Sítio")

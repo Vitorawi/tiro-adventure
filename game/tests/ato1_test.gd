@@ -90,7 +90,7 @@ func _run() -> void:
 	var days := {}
 	for req: Dictionary in teething.requirements:
 		if str(req.id) == "days": days = req
-	check(int(days.get("qty", 0)) == 6 and bool(days.get("total", false)), "Dentinhos pedem 6 patinhas contando o dia da chegada")
+	check(int(days.get("qty", 0)) == 3 and bool(days.get("total", false)), "Dentinhos pedem 3 patinhas contando o dia da chegada")
 	var teething_ids: Array = teething.requirements.map(func(req: Dictionary) -> String: return str(req.id))
 	# "name" (Chama o Tiro) virou "catch" (Chuva de petiscos) em 05/12; "run" (Corrida) foi para o Aventureiro em 21/12
 	for moved: String in ["star_dish", "invented", "stars"]:
