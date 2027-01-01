@@ -22,3 +22,15 @@ ser parcial). A bandeja de hoje também vende a muda `week_sweet_potato_seed`: a
 `week_orchard`/`main_7_orchard` apontam para essa tela.
 
 Arte e fontes em `/mnt/project-files/pomar/tela/` (`py montar.py saida.html`; precisa da pasta `arte/`).
+
+# No jogo (01/01/2027)
+
+O Vitor aprovou o popup e pediu **só as frutas que já existem**: maçã e banana. Laranja, limão e cadeado ficaram fora.
+
+- **Tela:** `OrchardBox` (`scripts/ui/orchard_box.gd`, extends `PlayBox`, `kind` `"orchard"`), aberta por `PlayBox.open("orchard")` / `RoomView.open_orchard_tray()`. Nós: `OrchardBox`, `Tree_<fruta>`, `Pick_<fruta>`, `Time_<fruta>`, `PickAll`, `CloseBox`.
+- **Não cobre o alto nem as abas:** `_has_point` só pega a faixa entre o pedido e a barra; não bloqueia a linha 2, não mexe na câmera. Por isso o aviso e a fala da lição continuam na faixa (exceções para `kind == "orchard"` em `notice.gd` e `tutorial_guide.gd`).
+- **Regras intactas:** `GameState.harvest_orchard` (2 h, 2 frutas, resto parcial). A tela só lê `week.orchard_ready` e `orchard_amount`: sobrou uma, aparece uma.
+- **Voo:** a fruta que o pedido da faixa quer vai para ele; as outras vão à Mochila, com o "+N" (`CollectFx.quiet` enquanto isso).
+- **Fruta nova:** desenhos em `tools/pomar_art.py` (laranja e limão já estão nas fontes), lugar das frutas em `OrchardBox.TREES` e a fruta em `config.json → farm.orchard_fruit`. Com três ou mais, rever a largura das árvores.
+- A muda de batata-doce, que aparecia na bandeja antiga, continua à venda na banca da vovó.
+- Teste `orchard_box_test` (`-- --shots`, `-- --movie`).

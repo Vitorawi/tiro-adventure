@@ -633,11 +633,11 @@
       "day": 7,
       "title": "Pomar",
       "format": "hand",
-      "text": "Toque na macieira ou bananeira para colher. A fruta volta depois de duas horas.",
+      "text": "Toque no pomar e pegue as frutas maduras. A fruta volta depois de duas horas.",
       "steps": [
         {
           "target": "@orchard",
-          "say": "Escolha uma árvore e toque em Colher."
+          "say": "Toque no pomar e pegue as frutas."
         }
       ],
       "quest": "week_orchard",

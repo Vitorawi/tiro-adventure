@@ -699,9 +699,10 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		return strip.go_rect(_quest) if strip != null else Rect2()
 	if id in ["plot", "harvest", "coop", "orchard"]:
 		if id == "orchard":
-			var button := _control_rect("OrchardHarvest")
-			if button.has_area():
-				return button
+			for button_name: String in ["Pick_apple", "Pick_banana", "OrchardHarvest"]:
+				var button := _control_rect(button_name)
+				if button.has_area():
+					return button
 		if id == "coop" and GameState.station("chicken_coop").ready_count(GameState.now()) == 0:
 			return Rect2()
 		if not behind and (_sheet_open() or _minigame()):

@@ -59,6 +59,9 @@ func _screens() -> Dictionary:
 		"banca": ["farm", func() -> void: ui("places").call("run", "farm", "market:sell"), now.call("market_stall")],
 		"galinheiro": ["farm", func() -> void: _station("farm", "chicken_coop"), now.call("pen/pen_screen")],
 		"brincar": ["farm", func() -> void: ui("play_box").call("open"), now.call("play_box")],
+		"pomar": ["farm", func() -> void: ui("play_box").call("open", "orchard"), func() -> Control:
+			var box := ui("play_box").call("current") as Control
+			return box if box != null and box.get("kind") == "orchard" else null],
 		"passeios": ["farm", func() -> void: events.sheet_requested.emit("Passeios", ui("walks_ui").call("build")), now.call("walk_box")],
 		"conversa": ["farm", func() -> void: ui("places").call("open_npc", "bloblo"), now.call("mission_talk")],
 		"fogão": ["house", func() -> void: _station("house", "stove"), now.call("cook_panel")],

@@ -725,28 +725,7 @@ static func _fill_feed_row(row: HBoxContainer, station_id: String, recipe_id: St
 	row.add_child(button)
 
 
-static func orchard(room: RoomView, anchor: Dictionary) -> ActionTray:
-	var entries: Array[Dictionary] = []
-	for item: String in Database.farm.orchard_fruit:
-		entries.append({
-			"id": item, "item": item, "icon": Database.item_icon(item),
-			"caption_fn": func() -> String:
-				var remaining := GameState.orchard_remaining(item)
-				return TimeText.short(remaining) if remaining > 0 else Database.item_name(item),
-		})
-	if GameState.shop_item_locked("week_sweet_potato_seed") == "" and GameState.buy_shop_item_error("week_sweet_potato_seed") != "Você já tem":
-		entries.append({"id": "sweet_potato_seed", "item": "sweet_potato",
-			"icon": Database.item_icon("sweet_potato"), "caption": "Muda"})
-	return ActionTray.open(room, anchor.above, entries, {
-		"mode": "pick", "title": "Pomar", "icon": Database.item_icon("apple"), "art": "",
-		"below": anchor.below, "selected": "apple",
-		"detail": func(item: String) -> Control:
-			if item == "sweet_potato_seed":
-				return SellUi.cart_buy_row("week_sweet_potato_seed", GameState.cart_day())
-			return orchard_detail(item, room.world_to_screen(anchor.below)),
-	})
-
-
+## O pomar fora do Sítio à vista (o de verdade é a `OrchardBox`).
 static func orchard_detail(item: String, origin: Vector2) -> Control:
 	var panel := UiKit.vbox(8)
 	var amount := GameState.orchard_amount(item)  # a safra, ou só o que sobrou de uma colheita parcial

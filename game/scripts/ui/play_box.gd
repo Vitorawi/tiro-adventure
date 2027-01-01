@@ -16,6 +16,7 @@ const LIFT := 170.0               # quanto o Tiro sobe quando o menu abre na tel
 const MENUS := {
 	"yard": {"title": "Do que vamos brincar?", "node": "YardMenu", "place": "week_yard"},
 	"stage": {"title": "Qual truque hoje?", "node": "TrickNotebook", "place": "week_training"},
+	"orchard": {"title": "", "node": "OrchardBox", "place": "orchard"},
 	"nina": {"title": "Qual truque hoje?", "node": "NinaMenu", "place": ""},
 }
 const GAMES: Array[Dictionary] = [
@@ -83,8 +84,9 @@ static func open(which: String = "yard") -> PlayBox:
 		room.close_tray()
 	if is_instance_valid(_current):
 		_current.free()
-	# O quintal é o caminho das fases; palco e Nina seguem na caixa de cartões.
-	var box: PlayBox = (load("res://scripts/ui/yard_path.gd") as GDScript).new() if which == "yard" else PlayBox.new()
+	# O quintal é o caminho das fases e o pomar tem as árvores; palco e Nina seguem na caixa de cartões.
+	var own := str({"yard": "res://scripts/ui/yard_path.gd", "orchard": "res://scripts/ui/orchard_box.gd"}.get(which, ""))
+	var box: PlayBox = (load(own) as GDScript).new() if own != "" else PlayBox.new()
 	_current = box
 	box.kind = which
 	box._room = room

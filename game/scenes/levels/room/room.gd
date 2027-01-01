@@ -2583,8 +2583,7 @@ func open_orchard_tray() -> bool:
 			close_tray()
 			clear_pointer()
 			Events.sheet_close_requested.emit()
-			StationTray.orchard(self, object_anchor(sprite))
-			return true
+			return PlayBox.open("orchard") != null
 	return false
 
 

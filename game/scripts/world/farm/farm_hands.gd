@@ -602,6 +602,8 @@ func _reset_art() -> void:
 	if not is_visible_in_tree():
 		return
 	_art_todo = SeedBox.art_paths()
+	if GameState.has_upgrade("orchard"):
+		_art_todo.append_array(OrchardBox.art_paths())
 	for file in PlotView.SOW_ART:
 		_art_todo.append(PlotView.AREA + file + ".png")
 	for file in FarmFx.SOW_ART:
