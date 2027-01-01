@@ -82,8 +82,10 @@ func run() -> void:
   event.global_position=point
   sponge.gui_input.emit(event)
  await frames()
- var option: Button=main.find_child('BathShampoo',true,false)
- check(option != null and option.is_visible_in_tree(),'popup oferece xampu')
+ main.find_child('FoodMenu',true,false).call('reveal','herb_shampoo')
+ await frames()
+ var option: Control=main.find_child('FoodGive',true,false)
+ check(option != null and option.is_visible_in_tree(),'a roda oferece xampu')
  await shot('banho_xampu')
  await click(option)
  check(state.inventory.count('herb_shampoo')==2 and state.progress.stat('shampoo_bath')==1,'toque no banho usa uma unidade')

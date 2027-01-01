@@ -201,9 +201,9 @@ func _cares() -> void:
 	check(node("Care_sponge").get("level") > 40.0, "o medidor do banho enche")
 	before = stat("bathe")
 	await tap(center("Care_sponge"))
-	var plain := main.find_child("BathPlain", true, false) as Button
+	var plain := main.find_child("FoodGive", true, false) as Control
 	if plain != null and plain.is_visible_in_tree():
-		plain.pressed.emit()
+		await tap(plain.get_global_rect().get_center())
 	await frames()
 	check(stat("bathe") == before + 1, "toque na esponja dá banho")
 	tray.call("close_food_menu")
@@ -212,9 +212,9 @@ func _cares() -> void:
 	await create_timer(0.3).timeout
 	before = stat("play")
 	await tap(center("Care_ball"))
-	plain = main.find_child("PlayBall", true, false) as Button
-	if plain != null and plain.is_visible_in_tree():
-		plain.pressed.emit()
+	var ball := main.find_child("PlayBall", true, false) as Button
+	if ball != null and ball.is_visible_in_tree():
+		ball.pressed.emit()
 	await frames()
 	check(stat("play") == before + 1, "toque na bolinha brinca")
 	tray.call("close_food_menu")
@@ -315,9 +315,9 @@ func _requests() -> void:
 	var before := stat("bathe")
 	await quiet()
 	await tap(center("NeedBubble"))
-	var plain := main.find_child("BathPlain", true, false) as Button
+	var plain := main.find_child("FoodGive", true, false) as Control
 	if plain != null and plain.is_visible_in_tree():
-		plain.pressed.emit()
+		await tap(plain.get_global_rect().get_center())
 	await frames(8)
 	check(stat("bathe") == before + 1, "o balão do banho dá banho")
 	tray.call("close_food_menu")
