@@ -108,7 +108,7 @@ func _run() -> void:
 
 	# 1. A primeira caixa, seguindo tudo.
 	var blank := Vector2(180, 620)
-	says("Esta caixa leva 3 pratos!", "abriu")
+	says("Ponha um prato em cada lugar!", "abriu")
 	await tap(blank)
 	says("E só pode usar o que está aqui.", "um toque em qualquer lugar passa a fala")
 	await tap(blank)
@@ -174,7 +174,7 @@ func _run() -> void:
 	fake.line.clear()
 	await put({"filled": 2, "one": false})
 	says("Só mais um e a caixa fecha!", "pulou as falas do começo")
-	check("Esta caixa leva 3 pratos!" not in fake.line, "nenhuma fala atrasada")
+	check("Ponha um prato em cada lugar!" not in fake.line, "nenhuma fala atrasada")
 	var rule := {"phase": "fill", "after": true, "still": 20}
 	check(not BoxGuide.holds(rule, {"phase": "fill", "after": true}, 5.0) and BoxGuide.holds(rule, {"phase": "fill", "after": true}, 21.0)
 		and not BoxGuide.holds(rule, {"phase": "fill", "after": false}, 60.0), "dica oferecida só depois de 20 s parado e da 2ª caixa em diante")

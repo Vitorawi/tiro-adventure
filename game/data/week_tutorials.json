@@ -777,7 +777,7 @@
         },
         {
           "target": "@box_slots",
-          "say": "Esta caixa leva 3 pratos!",
+          "say": "Ponha um prato em cada lugar!",
           "advance": "tap",
           "box": {
             "phase": "fill",

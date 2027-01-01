@@ -511,7 +511,7 @@ func _layout_week(target: Rect2) -> void:
 	var screen := get_viewport_rect().size
 	var tile := _anchor_name if _anchor_name in CARE_BUTTONS else ""
 	# No quarto (botões de cuidado e pratos da roda) quem chama é a peça e a mãozinha, sem contorno.
-	_layout_focus(Rect2() if tile != "" or _anchor_name.begins_with("Care_") or _anchor_name in NO_OUTLINE else target, screen)
+	_layout_focus(Rect2() if tile != "" or _box_points() or _anchor_name.begins_with("Care_") or _anchor_name in NO_OUTLINE else target, screen)
 	_guide_care(tile)
 	if _reading() and _shown.format != "balloon":
 		_hand.rest()  # leitura: sem gesto para mostrar
@@ -534,9 +534,19 @@ func _layout_week(target: Rect2) -> void:
 		var host := _host_on_screen()
 		if host != null and (not _reading() or _shown.get("box", false)):
 			_hint.hide()
+			if host.has_method("guide_point"):
+				host.call("guide_point", _anchor_name)
 			host.call("guide_say", _say())  # na banca, na carroça e na bancada quem fala é quem está na cena
 			return
 		_place_hint(target, screen)
+
+
+## Na caixa do Feirante a própria peça se mexe, sem contorno em volta (a aba Comprar fica fora da caixa e leva o contorno).
+func _box_points() -> bool:
+	if Motion.reduced or not _anchor_name.begins_with("@box_") or _anchor_name == "@box_buy":
+		return false
+	var host := _host_on_screen()
+	return host != null and host.has_method("guide_point")
 
 
 ## A tela aberta que já tem alguém falando num balão próprio (banca, carroça, bancada, caixa de sementes): a lição usa essa voz.

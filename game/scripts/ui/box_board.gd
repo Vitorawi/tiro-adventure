@@ -93,6 +93,8 @@ var _balloon_art: NinePatchRect
 var _speech: Label
 var _said := ""
 var _guided := ""
+var _pointed := ""  # peça de que o guia fala: ela mesma se mexe
+var _wave_at := 0.0
 var _air := Control.new()
 var _stage := Control.new()  # presente e resultado
 var _finger := {}
@@ -1665,6 +1667,8 @@ func _process(delta: float) -> void:
 		_gift_button.rotation = sin(_clock * 7.0) * 0.05 * maxf(0.0, sin(_clock * 1.8))
 	if _finger.is_empty():
 		_coast(delta)
+	if _pointed != "" and _clock > _wave_at:
+		_wave()
 
 
 ## A fila de pratos desliza um pouco depois do dedo e volta da ponta.
@@ -1761,7 +1765,54 @@ func guide_say(text: String) -> void:
 	say(text, true)
 
 
+## A peça de que ele fala chama sozinha, em onda (os três lugares, um por um; as seis estrelas...). "" = ninguém.
+func guide_point(id: String) -> void:
+	if id == _pointed:
+		return
+	_pointed = id
+	_wave_at = _clock + 0.35
+
+
+func _wave() -> void:
+	_wave_at = _clock + 2.1
+	if _finger.size() > 0 or tutorial_rect(_pointed).size.x <= 0.0:
+		return
+	var pieces: Array = []
+	match _pointed:
+		"@box_slots", "@box_slot":
+			for type: String in _view.types:
+				if (_slots[type].hole as Control).visible:
+					pieces.append(_slots[type].hole)
+		"@box_tray":
+			for id: String in _tray_icons:
+				pieces.append_array(_tray_icons[id].icons)
+		"@box_stars":
+			pieces.append_array(_value_stars.slice(0, _value_shown))
+		"@box_level":
+			pieces.append(_medal)
+			pieces.append_array(_level_stars.get_children().filter(func(star: Node) -> bool: return star is TextureRect))
+		"@box_tip":
+			pieces.append(_tip)
+		"@box_invent":
+			pieces.append(_invent)
+	var many := pieces.size()
+	for i in many:
+		var piece: Control = pieces[i]
+		if _anim.busy([piece.get_instance_id(), "pop"]) or _anim.busy([piece.get_instance_id(), "wave"]):
+			continue
+		var base := piece.scale
+		piece.pivot_offset = piece.size / 2.0
+		var big := 1.08 if many == 1 else 1.32
+		_act(piece, "wave", 520, func(node: Control, p: float) -> void:
+			node.scale = base * float(HomeAnim.keys([0.0, 0.4, 0.7, 1.0], [1.0, big, 0.97, 1.0], p))
+			if node is Hole:  # o lugar acende enquanto é a vez dele
+				(node as Hole).hot = p > 0.0 and p < 1.0
+				node.queue_redraw()
+			, HomeAnim.EASE_OUT, i * minf(260.0, 900.0 / maxf(1.0, many)))
+
+
 func guide_hush() -> void:
+	guide_point("")
 	if _guided == "":
 		return
 	var still := _said == _guided
