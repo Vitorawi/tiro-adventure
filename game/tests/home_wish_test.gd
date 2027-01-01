@@ -140,7 +140,7 @@ func _every_wish() -> void:
 		pet.call("_answer_wish")
 		await process_frame
 		var mood := pet.find_child("MoodBubble", true, false) as Control
-		var here: bool = (mood.visible and id == "pet") or bool(tray.call("food_open")) or (tray.get("_choice") as Control).visible \
+		var here: bool = (mood.visible and id == "pet") or bool(tray.call("wheel_open")) or (tray.get("_choice") as Control).visible \
 			or load("res://scripts/ui/notebook/notebook_screen.gd").call("current") != null or before.keys().any(func(key: String) -> bool: return stat(key) > int(before[key]))
 		check(here or not worlds.is_empty(), "%s: o toque resolve ou leva (%s)" % [id, worlds])
 		check(main.find_child("WishCard", true, false) == null, "%s: sem cartão" % id)

@@ -2692,12 +2692,16 @@ func play() -> bool:
 	return true
 
 
+const SHAMPOOS: Array[String] = ["puppy_shampoo", "herb_shampoo"]
+
+
 func bath_shampoo() -> String:
 	return "puppy_shampoo" if inventory.count("puppy_shampoo") > 0 else "herb_shampoo"
 
 
-func bathe(with_shampoo: bool = false) -> bool:
-	var shampoo := bath_shampoo() if with_shampoo else ""
+## `chosen` = o xampu que a pessoa escolheu ("" = o melhor que houver).
+func bathe(with_shampoo: bool = false, chosen: String = "") -> bool:
+	var shampoo := "" if not with_shampoo else chosen if chosen in SHAMPOOS else bath_shampoo()
 	if walking() or (with_shampoo and inventory.count(shampoo) < 1):
 		return false
 	var useful := _need_is_low("hygiene")

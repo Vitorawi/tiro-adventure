@@ -3,6 +3,7 @@ extends Control
 ## Roda de comidas da home (só apresentação): bandeja que gira com embalo e mola, tipos sobre a tábua das abas, "Dar" e
 ## arrasto até o Tiro. A lista vem da `Pantry`. Ocupa a tela toda; tudo é contado do centro da largura.
 ## Quem usa define `paws` e `head` (y na tela), chama `setup` (também para atualizar com ela aberta) e `open`.
+## O Banho usa a mesma roda (`mode` "bath"): o banho simples e os xampus que a pessoa tem.
 ## Mora na casca, logo antes da folha: recebe o toque antes do topo e das abas, e depois do guia, das folhas e dos cartões.
 
 signal given(item: String, from: Vector2)  ## `from` em coordenadas globais (de onde o prato saiu)
@@ -31,6 +32,7 @@ var bowl := Rect2()
 ## Quanto o quarto sobe com a roda aberta (vale depois de `setup`/`open`).
 var lift := 0.0
 var is_open := false
+var mode := "food"  ## "food" ou "bath" (ver `setup`)
 
 var _foods: Array[Dictionary] = []
 var _best := 0
@@ -54,6 +56,7 @@ var _name: Label
 var _qty: Panel
 var _qty_text: Label
 var _give: TextureRect
+var _give_text: Label
 var _empty_go: Button
 var _help: Button  ## sem comida: a ração da vovó, quando ela pode trazer
 var _x: Control
@@ -166,7 +169,7 @@ func _build() -> void:
 	_qty = HomeUi.patch(_plate_in, Rect2(0, 12.5, 30, 22), Color("f0d7a8"), 11)
 	_qty_text = HomeUi.text(_qty, "", Rect2(0, 0, 30, 22), 14, Palette.WOOD_INK, Palette.WOOD_INK, 0, "FoodCount")
 	_give = _pic(_plate, HomeUi.DIR + "mission_claim.png", Rect2(236, 7, 72, 38), "FoodGive")
-	HomeUi.text(_give, "Dar", Rect2(0, 0, 72, 34), 18, Color.WHITE, GREEN_INK, 4)
+	_give_text = HomeUi.text(_give, "Dar", Rect2(0, 0, 72, 34), 18, Color.WHITE, GREEN_INK, 4)
 	_empty_go = ShopV2.yellow(_plate, "FoodEmptyGo", "Ir cozinhar", Rect2(188, 3, 120, 44), func() -> void:
 		close()
 		Events.world_requested.emit("house", "place:stove"))
@@ -189,13 +192,15 @@ func _build() -> void:
 
 
 ## Monta a lista. Com a roda aberta, atualiza sem recomeçar: o prato da frente continua (ou o vizinho ocupa o lugar).
-func setup(foods: Array[Dictionary], best: int) -> void:
-	var signature := ""
+func setup(foods: Array[Dictionary], best: int, new_mode: String = "food") -> void:
+	var signature := new_mode + ";"
 	for food: Dictionary in foods:
 		signature += "%s:%s:%d:%s;" % [food.key, food.item, food.count, food.mark]
 	if is_open and signature == _signature:
 		return
 	_signature = signature
+	mode = new_mode
+	_give_text.text = "Lavar" if mode == "bath" else "Dar"
 	var keep_key := _front_key
 	var keep_index := _front
 	var offset := _pos - roundf(_pos)
@@ -277,6 +282,7 @@ func _dress_card(card: Control, food: Dictionary) -> void:
 			box = texture.get_size() * maxf(1.0, floorf(DISH / maxf(texture.get_width(), 1.0)))  # pixel: escala inteira
 		else:
 			box = Vector2(DISH, DISH * texture.get_height() / maxf(texture.get_width(), 1.0))
+			if mode == "bath": box *= minf(1.0, DISH / box.y)  # frasco é alto: cabe no lugar do prato
 	picture.texture = texture
 	picture.size = box
 	picture.position = Vector2((DISH - box.x) / 2.0, DISH - box.y)
@@ -340,7 +346,7 @@ func spin_to(index: int) -> void:
 	var n := _foods.size()
 	if index < 0 or index >= n:
 		return
-	_to = roundf(_pos) + _near(index - posmod(roundi(_pos), n), n)
+	_to = float(index) if _pair() else roundf(_pos) + _near(index - posmod(roundi(_pos), n), n)
 	if Motion.reduced or not is_open:
 		_pos = _to
 		_vel = 0.0
@@ -467,14 +473,25 @@ func _many() -> bool:
 
 ## A primeira comida da vida dele: um prato só e sem botão, para aprender a levar até a boca.
 func _solo() -> bool:
-	return _foods.size() == 1 and GameState.progress.stat("feed") == 0
+	return mode == "food" and _foods.size() == 1 and GameState.progress.stat("feed") == 0
+
+
+## No banho, só duas coisas: lado a lado, sem dar a volta (em volta, a outra ficaria escondida atrás).
+func _pair() -> bool:
+	return mode == "bath" and _foods.size() == 2
 
 
 func _near(d: float, n: int) -> float:
-	return d - n * roundf(d / n)
+	return d if _pair() else d - n * roundf(d / n)
+
+
+func _within(p: float, slack: float = 0.0) -> float:
+	return clampf(p, -slack, _foods.size() - 1.0 + slack) if _pair() else p
 
 
 func _gap() -> float:
+	if _pair():
+		return 1.15
 	return TAU / mini(7, maxi(2, _foods.size()))
 
 
@@ -557,7 +574,7 @@ func _place() -> void:
 		stud.visible = c >= -0.12
 		if stud.visible:
 			stud.position = Vector2(_cx + 165.0 * sin(t), _cy + 79.0 * c + 7.0) - Vector2(6.5, 6.5)
-	var front := posmod(roundi(_pos), n) if n > 0 else -1
+	var front := posmod(roundi(_within(_pos)), n) if n > 0 else -1
 	if front != _front or n == 0:
 		_front = front
 		_show_plate()
@@ -860,7 +877,7 @@ func _move(p: Vector2, touch: bool) -> void:
 			_drag.v = _drag.v * 0.6 + (-(p.x - _drag.p.x) / px / ms * 1000.0) * 0.4
 			_drag.p = p
 			_drag.lt = now
-		_pos = _drag.from - d.x / px
+		_pos = _within(_drag.from - d.x / px, 0.3)
 		_place()
 	if _drag.mode == "lift":
 		_ghost.position = p - Vector2(52, 48 + (30.0 if touch else 0.0))
@@ -886,17 +903,17 @@ func _up(p: Vector2, touch: bool) -> void:
 	_drag = {}
 	var n := _foods.size()
 	if g.mode == "":
-		_to = roundf(_pos)
+		_to = _within(roundf(_pos))
 		if g.hit >= 0:
 			if g.hit != _front:
-				_to = roundf(_pos) + _near(g.hit - _front, n)
+				_to = float(g.hit) if _pair() else roundf(_pos) + _near(g.hit - _front, n)
 			else:
 				_serve(Vector2(_cx, _cy + 16.0))
 		return
 	if g.mode == "spin":
 		var v: float = 0.0 if Time.get_ticks_msec() - g.lt > 90 else g.v
 		_vel = v
-		_to = roundf(_pos + v * 0.24)
+		_to = _within(roundf(_pos + v * 0.24))
 		return
 	var carried := Vector2(p.x, p.y - (30.0 if touch else 0.0))
 	if _on_bowl(p, 16.0) or _on_bowl(carried, 16.0):

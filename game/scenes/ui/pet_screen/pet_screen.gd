@@ -583,9 +583,9 @@ func head_top() -> float:
 	return head_rect().position.y + lift
 
 
-## A roda de comidas está aberta? (quem sabe é a bandeja)
+## A roda (de comidas ou do banho) está aberta? (quem sabe é a bandeja)
 func _food_open() -> bool:
-	return _care != null and _care.has_method("food_open") and bool(_care.call("food_open"))
+	return _care != null and _care.has_method("wheel_open") and bool(_care.call("wheel_open"))
 
 
 ## Mudou algo enquanto a aba estava escondida: a tela se atualiza ao reaparecer (não reconstrói nada às escondidas).

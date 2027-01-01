@@ -302,7 +302,12 @@ func _run() -> void:
 	await shot("06_opcao_banho")
 	var coat: int = state.get("growth").moments.get("coat", 0)
 	state.get("dog").needs.hygiene = 10.0
-	tap("BathShampoo")
+	main.find_child("FoodMenu", true, false).call("reveal", "puppy_shampoo")
+	await pause()
+	tap("FoodGive")
+	for i in 40:  # o frasco voa até ele
+		if not main.find_children("SoapBubble", "", true, false).is_empty(): break
+		await pause(0.05)
 	var bubbles := main.find_children("SoapBubble", "", true, false)
 	check(not bubbles.is_empty(), "banho dispara bolhas")
 	await pause(1.45)

@@ -3,6 +3,7 @@ extends Control
 ## Cuidados do Tiro: a fileira de botões que também são medidores (`CareRow`), o "Acordar", os gestos com o dedo e a
 ## comida. Gestos nunca alteram estado antes de validar o alvo.
 
+const BATH_PLAIN := "bath"  ## o banho simples na roda do banho (não é um item)
 const ChoiceWindow = preload("res://scripts/ui/care_choice_window.gd")
 const SCRUB_STEP := 260.0
 const SCRUB_TOTAL := 800.0
@@ -119,7 +120,7 @@ func _process(_delta: float) -> void:
 		StationWood.food_texture(_warm_queue.pop_back())
 		return
 	set_process(false)
-	if food_open() or not _menu.is_inside_tree():
+	if wheel_open() or not _menu.is_inside_tree():
 		return
 	var list := Pantry.entries()
 	_sync_marks()
@@ -316,7 +317,7 @@ func _refresh_inner() -> void:
 	_sync_night()
 	if GameState.dog.sleeping or GameState.walking():
 		close_food_menu()
-	elif food_open():
+	elif wheel_open():
 		_sync_wheel()
 	else:
 		var owned := Pantry.owned()
@@ -331,6 +332,11 @@ func _refresh_inner() -> void:
 # --- Roda de comidas ------------------------------------------------------------------------------
 
 func food_open() -> bool:
+	return wheel_open() and _menu.mode == "food"
+
+
+## A roda está aberta, com as comidas ou com os xampus do banho.
+func wheel_open() -> bool:
 	return is_instance_valid(_menu) and _menu.is_open
 
 
@@ -343,15 +349,27 @@ func open_food_menu() -> void:
 	if food_open():
 		close_food_menu()
 		return
+	var list := Pantry.entries()
+	_open_wheel(list, Pantry.best(list), "food")
+
+
+## A roda do banho: a mesma da comida, com o banho simples e os xampus que a pessoa tem.
+func open_bath_menu() -> void:
+	if _flying:
+		return
+	var list := bath_entries()
+	_open_wheel(list, 1 if _shampoo_asked() else 0, "bath")
+
+
+func _open_wheel(list: Array[Dictionary], best: int, mode: String) -> void:
 	close_food_menu()
 	_mount_menu()
 	if not _menu.is_inside_tree():
 		return
-	var list := Pantry.entries()
 	_sync_marks()
-	_menu.setup(list, Pantry.best(list))
+	_menu.setup(list, best, mode)
 	_menu.open()
-	if is_instance_valid(PetAnimator.home):
+	if mode == "food" and is_instance_valid(PetAnimator.home):
 		PetAnimator.home.warm(PetAnimator.FEEDING)  # a refeição carrega enquanto a pessoa escolhe o prato
 	_row_away(true)  # a roda ocupa o lugar dos botões
 	pet_screen.call("set_lift", _menu.lift)
@@ -364,7 +382,7 @@ func open_food_menu() -> void:
 
 
 func close_food_menu() -> void:
-	if food_open():
+	if wheel_open():
 		_menu.close(not is_visible_in_tree())
 	_choice.hide()
 	_choice.name = "CareChoice"
@@ -373,10 +391,14 @@ func close_food_menu() -> void:
 
 ## Atualiza a roda aberta sem recomeçar (o prato da frente continua).
 func _sync_wheel() -> void:
-	var list := Pantry.entries()
+	var bath := _menu.mode == "bath"
+	var list := bath_entries() if bath else Pantry.entries()
+	if bath and list.size() < 2:
+		close_food_menu()  # o xampu acabou: não há mais o que escolher
+		return
 	_sync_marks()
 	var before := _menu.lift
-	_menu.setup(list, Pantry.best(list))
+	_menu.setup(list, 0 if bath else Pantry.best(list), _menu.mode)
 	if not is_equal_approx(before, _menu.lift):
 		pet_screen.call("set_lift", _menu.lift)
 	var shell := _shell()
@@ -460,12 +482,14 @@ func _on_bowled(item: String, from: Vector2) -> void:
 func _on_given(item: String, from: Vector2) -> void:
 	if _flying:
 		return
-	if Motion.reduced or not is_visible_in_tree():
-		_act(item)
+	var bath := _menu.mode == "bath"
+	var act := _act.bind("sponge", "" if item == BATH_PLAIN else item) if bath else _act.bind(item)
+	if Motion.reduced or not is_visible_in_tree() or item == BATH_PLAIN:
+		act.call()
 		return
 	_flying = true
 	pet_screen.call("_sync_ask")  # o balão não pede comida com o prato já a caminho
-	var texture: Texture2D = StationWood.food_texture(item)
+	var texture: Texture2D = BagModel.picture(item) if bath else StationWood.food_texture(item)
 	if texture == null:
 		texture = Database.item_icon(item)
 	var ghost := _ghost_node(texture, FLY_SIZE)
@@ -486,7 +510,7 @@ func _on_given(item: String, from: Vector2) -> void:
 		ghost.global_position = from - half + (HomeAnim.keys([0.0, 0.45, 1.0], [Vector2.ZERO, mid, delta], p) as Vector2)
 		ghost.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.45, 1.0], [0.4, 1.25, 0.55], p)), FLY_CURVE, 0.0, func() -> void:
 			_stop_flight()
-			_act(item))
+			act.call())
 
 
 func _stop_flight() -> void:
@@ -728,13 +752,14 @@ func cancel() -> void:
 	close_food_menu()
 
 
-func _act(id: String, with_shampoo: bool = false) -> void:
+## `shampoo` = o xampu escolhido para o banho ("" = banho simples).
+func _act(id: String, shampoo: String = "") -> void:
 	var error := ""
 	if GameState.walking(): error = GameState.away_text()
 	elif GameState.dog.sleeping: return  # o Zz e o botão Acordar já dizem
 	elif id == "sponge":
 		close_food_menu()
-		if GameState.bathe(with_shampoo):
+		if GameState.bathe(shampoo != "", shampoo):
 			pet_screen.call("care_bubbles", (pet_screen.call("dog_rect") as Rect2).get_center())
 		else:
 			error = "Falta xampu"
@@ -758,18 +783,31 @@ func _act(id: String, with_shampoo: bool = false) -> void:
 		if _items.has(id): Motion.shake(_items[id])
 
 
-## Catálogo único: todo cuidado com mais de uma opção usa a mesma janelinha.
-## O arrasto mantém o gesto direto (banho comum / bola); o toque permite escolher.
+## O que a roda do banho mostra: o banho simples e um frasco por tipo de xampu guardado.
+func bath_entries() -> Array[Dictionary]:
+	var list: Array[Dictionary] = [{"key": BATH_PLAIN, "item": BATH_PLAIN, "items": [BATH_PLAIN], "count": 1, "type": "", "name": "Banho simples",
+		"icon": HomeUi.tex("nova_ic_bath"), "mark": ""}]
+	for id: String in GameState.SHAMPOOS:
+		var count := GameState.inventory.count(id)
+		if count > 0:
+			list.append({"key": id, "item": id, "items": [id], "count": count, "type": "", "name": Database.item_name(id), "icon": BagModel.picture(id), "mark": ""})
+	return list
+
+
+## Um desejo ou uma missão pede banho de xampu agora: a roda já para no frasco.
+func _shampoo_asked() -> bool:
+	if GameState.balloon_wish() == "shampoo":
+		return true
+	for id: String in GameState.progress.active_steps().values():
+		for goal: Dictionary in Database.quests[id].goals:
+			if str(goal.get("key", "")) == "shampoo_bath":
+				return true
+	return false
+
+
+## Brincar com mais de uma opção usa a janelinha; o arrasto mantém o gesto direto (banho simples / bola).
 func care_options(id: String) -> Array[Dictionary]:
 	match id:
-		"sponge":
-			var shampoo := GameState.bath_shampoo()
-			var count := GameState.inventory.count(shampoo)
-			var label := "Banho caprichado" if shampoo == "puppy_shampoo" or GameState.farm_week_active() else "Com xampu"
-			return [
-				{"name": "BathPlain", "label": "Sem xampu", "caption": "Banho", "icon": UiKit.ui_icon("action_sponge"), "action": _act.bind("sponge", false)},
-				{"name": "BathShampoo", "label": label, "caption": "Xampu", "icon": Database.item_icon(shampoo), "action": _act.bind("sponge", true), "quantity": "×%d" % count, "locked": "Falta xampu" if count < 1 else ""},
-			]
 		"ball":
 			var options: Array[Dictionary] = [{"name": "PlayBall", "label": "Bola", "caption": "Bola", "icon": UiKit.ui_icon("action_play"), "action": _act.bind("ball")}]
 			if GameState.yard_open("ball"):
@@ -793,9 +831,13 @@ func choose_care(id: String) -> void:
 		else:
 			_act(id)
 		return
+	if id == "sponge":
+		if bath_entries().size() > 1: open_bath_menu()
+		else: _act(id)  # sem xampu não há o que escolher
+		return
 	var options := care_options(id)
 	# Só abre a janelinha quando há mais de uma opção LIBERADA; com uma só, faz a ação padrão direto
-	# (banho sem xampu, bolinha) — opção trancada não vira menu.
+	# (a bolinha) — opção trancada não vira menu.
 	var open := options.filter(func(option: Dictionary) -> bool: return str(option.get("locked", "")) == "")
 	if open.size() > 1:
 		_open_care_choice(id, options)
@@ -806,7 +848,7 @@ func choose_care(id: String) -> void:
 func _open_care_choice(id: String, options: Array[Dictionary]) -> void:
 	close_food_menu()
 	_choice_id = id
-	_choice.name = "BathChoice" if id == "sponge" else "PlayChoice" if id == "ball" else "CareChoice_" + id
+	_choice.name = "PlayChoice" if id == "ball" else "CareChoice_" + id
 	for child: Node in _choice.grid.get_children():
 		_choice.grid.remove_child(child)
 		child.queue_free()
