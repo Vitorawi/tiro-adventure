@@ -231,8 +231,6 @@ func _release_shell(immediate: bool, leaving: bool = false) -> void:
 			(pair[0] as Signal).disconnect(pair[1])
 	if CookTogether.current() == null:
 		_pause_screens(false, leaving)
-		CookChef.release()
-		KitchenFx.release()
 	if is_instance_valid(_blocked_main):
 		_blocked_main.call("set_row2_blocker", "cook_panel", false)
 		if _blocked_main.has_method("set_tabs_down"):
@@ -251,6 +249,10 @@ func _exit_tree() -> void:
 		_release_shell(true, true)
 	if _current == self:
 		_current = null
+	# Só quando ela sai mesmo: soltar antes deixava um quadrado branco no lugar do Tiro enquanto a cozinha se desfaz.
+	if CookTogether.current() == null and not is_instance_valid(CookPanel.current()):
+		CookChef.release()
+		KitchenFx.release()
 
 
 ## A cozinha está aberta por cima das telas (a sala some, mas ninguém saiu dela)?
@@ -1998,6 +2000,23 @@ func _reveal(output: String, ingredients: Array) -> void:
 
 
 ## "Junto" do prato escolhido: o minigame de sempre (os ingredientes só saem no fim).
+## Ela volta no mesmo quadro em que o minigame sai; senão o Sítio piscava no meio.
+func start_together(spec: Dictionary) -> CookTogether:
+	var game := super.start_together(spec)
+	if game != null:
+		game.tree_exiting.connect(_back_from_together)
+	return game
+
+
+func _back_from_together() -> void:
+	if closing or not is_inside_tree() or CookTogether.current() != null or RecipeBookPanel.covering():
+		return
+	visible = true
+	_dirty = true
+	if _arrived:
+		_pause_screens(true)
+
+
 func _together_selected() -> void:
 	var entry := _entry(selected) if selected != "" else {}
 	if entry.is_empty() or _busy:

@@ -65,7 +65,7 @@ func mouse(at: Vector2, pressed: bool) -> void:
 
 func tap(at: Vector2) -> void:
 	mouse(at, true)
-	await wait(0.16 if film else 0.06)
+	await wait(0.1 if film else 0.06)  # curto: gravando devagar, 0,38 s de relógio já vira "segurar"
 	mouse(at, false)
 
 
@@ -126,7 +126,8 @@ func _run() -> void:
 	root.remove_child(saver)
 	saver.free()
 	load("res://scripts/ui/home_pace.gd").set("enabled", false)
-	root.size = Vector2i(360, 780)
+	root.size = Vector2i(540, 1170) if film else Vector2i(360, 780)  # filme nítido: pede override.cfg com a janela de 540x1170
+	root.content_scale_size = Vector2i(360, 780)
 	state.call("reset")
 	state.progress.seen["intro"] = true
 	state.call("dev_set_phase", "puppy")
