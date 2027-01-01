@@ -133,7 +133,7 @@ func _run() -> void:
 	state.call("dev_set_phase", "puppy")
 	_claim_before({"": "week_cart_order", "ring": "teeth_3_ring"}.get(scene, "week_bridge"))
 	for lesson: Dictionary in db.week_tutorials:
-		if not lesson.get("box", false) or scene != "" and lesson.id != {"stuck": "box_tip", "known": "box_known", "one": "box_one", "buy": "box_buy", "ring": "box_ring"}.get(scene):
+		if not lesson.get("box", false) or scene != "" and lesson.id != {"stuck": "box_tip", "known": "box_known", "one": "box_one", "buy": "box_buy", "more": "box_more", "help": "box_help", "ring": "box_ring"}.get(scene):
 			state.week.tutorial[lesson.id] = {"done": true}
 	state.week.tutorial["arrival"] = {"done": true}
 	state.coins = 60
@@ -162,6 +162,10 @@ func _run() -> void:
 	load("res://scripts/ui/places.gd").call("open", "farm", "week_cart")
 	if scene == "": _cook(dishes)
 	await wait(0.3)
+	if scene == "help":
+		await wait(1.5)
+		await shot("antes_do_help")
+		await tap((board().get("_help") as Control).get_global_rect().get_center())
 	if board() == null:
 		return _end("a caixa não abriu")
 	if scene != "":
@@ -171,7 +175,7 @@ func _run() -> void:
 	var clock := 0.0
 	var quiet := 0.0
 	var last := ""
-	while clock < (170.0 if dishes < 3 else 90.0):
+	while clock < (300.0 if dishes < 3 else 220.0):
 		await wait(0.2)
 		clock += 0.2
 		var id := str(guide.get("active")) if guide.visible else ""
@@ -218,11 +222,11 @@ func _run() -> void:
 		for one: Dictionary in db.week_tutorials:
 			if one.id == id: lesson = one
 		var stage: Dictionary = lesson.steps[step]
-		heard.append("%5.1f  %s/%d  %s  %s" % [clock, id, step, stage.target, stage.say])
-		await wait(1.9 if film else 1.1)
-		clock += 1.9 if film else 1.1
+		heard.append("%5.1f  %s/%d  %s  %s" % [clock, id, step, stage.target, guide.call("_say")])
+		await wait(2.6 if film else 1.1)
+		clock += 2.6 if film else 1.1
 		var said := str(board().get("_said"))
-		if said != str(stage.say) and key == "%s/%d" % [guide.get("active"), guide.get("step")]:
+		if said != str(guide.call("_say")) and key == "%s/%d" % [guide.get("active"), guide.get("step")]:
 			heard.append("       !! no balão: " + said)
 		await shot("%s_%d" % [id, step])
 		if "%s/%d" % [guide.get("active"), guide.get("step")] != key:
@@ -286,10 +290,14 @@ func _cooking() -> bool:
 func _kitchen(id: String, step: int) -> float:
 	var lesson: Dictionary = db.week_tutorials.filter(func(one: Dictionary) -> bool: return one.id == id)[0]
 	var stage: Dictionary = lesson.steps[step]
-	heard.append("cozinha %s/%d  %s  %s" % [id, step, stage.target, stage.say])
-	await wait(1.3 if film else 0.7)
+	heard.append("cozinha %s/%d  %s  %s" % [id, step, stage.target, guide.call("_say")])
+	await wait((2.6 if stage.get("advance", "") == "tap" else 1.3) if film else 1.0)
 	await shot("cozinha_%d_%s" % [step, str(stage.target).trim_prefix("@")])
 	if int(guide.get("step")) != step: return 1.3
+	if stage.get("advance", "") == "tap" and stage.target != "@inv_fire":
+		await tap(Vector2(180, 560))
+		await wait(0.4)
+		return 2.0
 	if stage.target == "@inv_order":
 		return 1.3 + await _read_note()
 	await tap((guide.call("_target", str(stage.target)) as Rect2).get_center())

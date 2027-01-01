@@ -36,8 +36,11 @@ var _press_at := Vector2.INF
 var _elapsed := 0.0
 var _resume_pending := true
 var _idle_since: Dictionary = {}
+const BAR_ROOM := 92.0  # a barra de baixo da banca e da cozinha
 var _box_sign := ""   # como a caixa do Feirante estava e desde quando (a dica só se oferece a quem parou)
 var _box_since := 0
+var _shown_at := 0    # quando a fala deste passo entrou (um toque na hora não a pula)
+var _more: Panel      # "Toque para continuar", nas falas de leitura do Feirante
 
 
 static func enrolled() -> bool:
@@ -87,6 +90,7 @@ func _on_visibility_changed() -> void:
 
 
 func _process(delta: float) -> void:
+	_process_more.call_deferred()
 	_elapsed += delta
 	# A chegada cuida de si (fala e mãozinha próprias).
 	var blocked: bool = is_instance_valid(main.get("_intro")) or bool(main.call("card_waiting" if visible else "story_card_pending")) \
@@ -138,7 +142,9 @@ func _count_time(delta: float) -> void:
 	var on_strip := _voice_owner == self and strip != null and strip.has_voice() and strip.voice_fits() and strip.is_visible_in_tree()
 	if on_strip:
 		_spoken += delta
-	if not _reading() or not (on_strip or _hint.visible or _host_reads()) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if _host_reads():
+		return  # o Feirante explica no ritmo de quem joga: a fala só passa com um toque
+	if not _reading() or not (on_strip or _hint.visible) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
 	_left -= delta
 	if _left <= 0.0:
@@ -177,6 +183,8 @@ func _pick() -> void:
 		var quest := str(lesson.get("quest", ""))
 		if quest != "" and not GameState.quest_unlocked(quest):
 			continue
+		if lesson.get("asked", false) and not record(lesson.id).get("asked", false):
+			continue  # só quando a pessoa pede (o "?" da caixa)
 		if lesson.has("after_quest") and not GameState.progress.claimed_quests.has(str(lesson.after_quest)):
 			continue
 		if bool(lesson.get("after_prize", false)) and _items_waiting():
@@ -427,6 +435,8 @@ func _locate_box(lesson: Dictionary) -> Dictionary:
 	if board != null:
 		box = (board.call("guide_state") as Dictionary).duplicate()
 		box.after = GameState.progress.stat("box_closed") > 0
+		box.closed = GameState.progress.stat("box_closed")
+	box.made = GameState.box_made().size()
 	var sign := var_to_str(box)
 	if sign != _box_sign:
 		_box_sign = sign
@@ -485,6 +495,7 @@ func _present(lesson: Dictionary, index: int, anchor: String) -> void:
 		_label.text = _say()
 		_spoken = 0.0
 		_left = reading_seconds(_say())
+		_shown_at = Time.get_ticks_msec()
 		var data := record(active)
 		var new_step := maxi(int(data.get("step", -1)), index)
 		if new_step != int(data.get("step", -1)) or GameState.week.tutorial.get("resume", "") != active:
@@ -499,6 +510,8 @@ func _present(lesson: Dictionary, index: int, anchor: String) -> void:
 
 
 func _say() -> String:
+	if _shown.get("box", false):
+		return BoxGuide.fill(str(_shown.steps[step].say))
 	return str(_shown.steps[step].say) if _shown.has("steps") else str(_shown.get("say", _shown.text))
 
 
@@ -513,7 +526,9 @@ func _layout_week(target: Rect2) -> void:
 	# No quarto (botões de cuidado e pratos da roda) quem chama é a peça e a mãozinha, sem contorno.
 	_layout_focus(Rect2() if tile != "" or _box_points() or _anchor_name.begins_with("Care_") or _anchor_name in NO_OUTLINE else target, screen)
 	_guide_care(tile)
-	if _reading() and _shown.format != "balloon":
+	if _reading() and _anchor_name in ["@inv_types", "@inv_goods"]:
+		_show_gesture(target)  # o bilhete é pequeno: a mãozinha mostra de que linha ele fala
+	elif _reading() and _shown.format != "balloon":
 		_hand.rest()  # leitura: sem gesto para mostrar
 	else:
 		_show_gesture(target)
@@ -862,13 +877,15 @@ func _card_closed(skipped: bool, lesson: Dictionary) -> void:
 
 
 func _accept_balloon() -> void:
-	if _shown.get("box", false) and not _shown.get("once", false):
+	if _shown.get("box", false):
 		var data := record(active)
 		var read: Array = data.get("read", [])
 		if not step in read:
 			read.append(step)
 		data.read = read
 		GameState.week.tutorial[active] = data
+		if _shown.get("once", false) and _all_read(_shown.steps, read):
+			finish(active)
 		active = ""
 		_reset_hand()
 		Events.week_tutorial_changed.emit()
@@ -881,14 +898,43 @@ func _accept_balloon() -> void:
 	hide()
 
 
+func _all_read(stages: Array, read: Array) -> bool:
+	return range(stages.size()).all(func(i: int) -> bool: return str(stages[i].get("advance", "")) != "tap" or i in BoxGuide._ints(read))
+
+
+## A pílula "Toque para continuar": aparece depois de um instante, no pé da tela, enquanto o Feirante explica.
+func _process_more() -> void:
+	var wanted := visible and _reading() and _host_reads() and Time.get_ticks_msec() - _shown_at > 900
+	if _more == null:
+		if not wanted:
+			return
+		_more = HomeUi.patch(self, Rect2(0, 0, 196, 32), Color(Palette.WOOD_INK, 0.92), 16)
+		_more.name = "BoxTapHint"
+		_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		HomeUi.text(_more, "Toque para continuar", Rect2(0, 0, 196, 31), 16, Palette.WOOD_CREAM)
+		_more.pivot_offset = _more.size / 2.0
+	_more.visible = wanted
+	if wanted:
+		var screen := get_viewport_rect().size
+		_more.position = Vector2((screen.x - _more.size.x) / 2.0, screen.y - BAR_ROOM - 40.0)
+		_more.scale = Vector2.ONE * (1.0 if Motion.reduced else 1.0 + 0.03 * sin(Time.get_ticks_msec() / 260.0))
+
+
 ## Tocar no que uma fala de leitura aponta já passa para a próxima (o toque segue para o jogo).
 func _input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click == null or click.button_index != MOUSE_BUTTON_LEFT or not visible or not _reading():
 		return
 	if click.pressed:
-		# Na caixa do Feirante qualquer toque passa a fala: quem já entendeu não espera.
 		_press_at = click.position if _anchor_rect.has_point(click.position) or _host_reads() else Vector2.INF
+		if _host_reads():
+			# Na caixa do Feirante qualquer toque passa a fala, e só isso (nada é jogado sem querer). A barra de baixo segue valendo.
+			if click.position.y > get_viewport_rect().size.y - BAR_ROOM:
+				_press_at = Vector2.INF
+				return
+			get_viewport().set_input_as_handled()
+			if Time.get_ticks_msec() - _shown_at < 450:
+				_press_at = Vector2.INF
 	elif _press_at.is_finite():
 		if click.position.distance_to(_press_at) < 12.0:
 			_accept_tapped.call_deferred(active, step)
