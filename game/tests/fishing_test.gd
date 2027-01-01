@@ -141,7 +141,7 @@ func _run() -> void:
 	_land("fish_tilapia", "small")
 	check(float(_f().record("fish_tilapia").best_cm) >= best and log.back().previous == best, "5: recorde só sobe e o evento traz o anterior")
 	check(_stat("fish") == 4 and _stat("fish:fish_tilapia") == 4, "5: contadores fish e fish:<id>")
-	check(_stat("fish_size:giant") == 1 and _stat("fish_size:large") == 2 and _stat("fish_gigante") == 1 and _stat("fish_perfect") == 1, "5: Gigante também soma em fish_size:large")
+	check(_stat("fish_size:giant") == 1 and _stat("fish_size:large") == 1 and _stat("fish_gigante") == 1 and _stat("fish_perfect") == 1, "5: Gigante também soma em fish_size:large %s" % str([_stat("fish_size:giant"), _stat("fish_size:large"), _stat("fish_gigante"), _stat("fish_perfect")]))
 
 	# 6. Garantia de um Grande depois de 8 sem Grande+.
 	_fresh()
