@@ -671,6 +671,16 @@ func _draw_growth_fx(pen: LakePen, fish: Dictionary) -> void:
 			pen.word(_star_word, LakePen.SUN, _star_y() + 16.0, pop)
 
 
+## Aula: onde fica a placa do tamanho, em u.
+func size_rect() -> Rect2:
+	return Rect2(86.0, scene.top - 2.0, 160.0, 56.0)
+
+
+## Aula: o peixe já cresceu e é a folga depois dos toques (nenhum perigo à vista).
+func grew_at_rest() -> bool:
+	return _grow != null and duel.phase == "cheer" and _grow.q > 0.12
+
+
 ## A placa do tamanho: nome, centímetros e a barra com as estrelas que ela alcança.
 func _draw_size(pen: LakePen) -> void:
 	var x := 86.0
@@ -772,7 +782,10 @@ func _choose_word(delta: float) -> void:
 		next = "Segure!"
 		color = LakePen.GOOD
 	elif gold:
-		if trick == "stuck" and duel.stuck:
+		if _grow != null and _grow.late and duel.holding:
+			next = "Encha o anel!"
+			color = Color("ffb04a")
+		elif trick == "stuck" and duel.stuck:
 			next = "Sacuda!"
 			color = LakePen.GOOD
 		elif follows and (_off_for > 0.5 or (_first and _moves < 2 and _play_for < 4.0 and duel.stage == 0)):

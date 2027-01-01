@@ -139,6 +139,8 @@ func _run() -> void:
 	state.get("progress").seen["intro"] = true
 	state.call("_mark_all_seen")
 	state.call("finish_fishing_tutorial")
+	for one: String in ["bar", "stars", "map", "grow", "fish", "rare", "rod"]:  # as aulas são do lake_lessons_test
+		state.call("learn_lake", "t_" + one)
 	state.call("dev_week_goto", 3)
 	state.call("dev_week_hour", 14)
 	state.call("dev_content_day", 6)

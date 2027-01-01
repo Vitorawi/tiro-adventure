@@ -74,6 +74,8 @@ var _bits: Array[Dictionary] = []
 var _chest: Dictionary = {}
 var _crowned := -1.0
 var _asked: Array = []  ## peixes que uma missão pede agora
+var quiet := false  ## aula: a mãozinha daqui descansa
+var scroll_only := false  ## aula: só vale arrastar
 var _bump := {"star": 9.0, "coin": 9.0}
 
 
@@ -557,7 +559,7 @@ func finger_move(id: int, at: Vector2) -> void:
 	_travel += by.length()
 	if _travel <= SWIPE:
 		return
-	if _held in ["go", "more", "close", "cast"] or _held.begins_with("rod:"):
+	if not scroll_only and (_held in ["go", "more", "close", "cast"] or _held.begins_with("rod:")):
 		return
 	_held = ""
 	if busy() or card != "":
@@ -572,6 +574,8 @@ func finger_up(id: int) -> void:
 	_finger = -99
 	var hit := _held
 	_held = ""
+	if scroll_only:
+		return
 	if _travel <= SWIPE or hit in ["go", "more", "close", "cast"] or hit.begins_with("rod:"):
 		if _spot(_finger_at) == hit:
 			press(hit)
@@ -600,6 +604,8 @@ func press(hit: String) -> void:
 		return
 	if hit == "book":
 		game.open_almanac()
+	elif hit == "help":
+		game.guide.call("replay")
 	elif hit == "more":
 		game.open_almanac(str(_of(card).id))
 	elif hit == "go":
@@ -705,7 +711,7 @@ func _draw() -> void:
 	_draw_hook()
 	_draw_bits()
 	_draw_tray()
-	if _idle >= HAND_AFTER or (_total == 0 and card == "" and not busy()):
+	if not quiet and (_idle >= HAND_AFTER or (_total == 0 and card == "" and not busy())):
 		_draw_hand()
 	_draw_bar_top()
 	_draw_card()
@@ -1026,6 +1032,10 @@ func _draw_bar_top() -> void:
 		_pen.disc(349.0, y + 6.0, 7.0, Color.WHITE)
 		_pen.disc(349.0, y + 6.0, 5.4, LakeHud.DOT)
 	spots["book"] = Rect2(309.0, y - 4.0, 51.0, 54.0)
+	if card == "" and not quiet:
+		_pen.piece("wood_disc", 334.0, y + 74.0, 38.0)
+		_pen.text("?", 334.0, y + 73.0, 23.0, LakePen.INK)
+		spots["help"] = Rect2(309.0, y + 51.0, 51.0, 48.0)
 
 
 func _draw_card() -> void:
@@ -1082,9 +1092,11 @@ func _draw_card() -> void:
 	else:
 		var inner := CARD_W - 28.0
 		LakeTrio.paint(_pen, Rect2(x + 14.0, row, inner, LakeTrio.TALL), id, one.stars, LakeTrio.fills(id, one.stars, float(one.best_q), float(one.best_cm)), k)
+		spots["trio"] = Rect2(x + 14.0, row, inner, LakeTrio.TALL)
 		row += LakeTrio.TALL + 8.0
 		if known:
 			LakeTrio.paint_rare(_pen, Rect2(x + 14.0, row, inner, LakeTrio.RARE), id, int(one.rare), k)
+			spots["trio_rare"] = Rect2(x + 14.0, row, inner, LakeTrio.RARE)
 			row += LakeTrio.RARE + 8.0
 	var go := Rect2(x + 14.0, row + 3.0, CARD_W - 28.0, 50.0)
 	spots["card"] = Rect2(x, y - 6.0, CARD_W, tall + 12.0)
