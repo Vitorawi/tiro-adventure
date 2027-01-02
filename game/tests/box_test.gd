@@ -94,11 +94,16 @@ func _play() -> void:
 	check(view.limits.keys().all(func(id: String) -> bool: return id in ["cenoura", "batata", "abobora", "aveia"]), "só pede o que já existe: %s" % [view.limits])
 	# Dica: conta um ingrediente e tira uma estrela; todas as dicas juntas ainda fecham a caixa.
 	var tip: Dictionary = state.box_tip()
-	check(tip.has("i") and state.box_view().worth == 5, "a dica conta um ingrediente e custa uma estrela")
+	check(tip.has("i") and state.box_view().worth == 6, "a primeira dica de todas é de graça")
+	check(state.box_tip_price() == 1, "a próxima já custa uma estrela")
+	var next: String = state._box_order().types.filter(func(type: String) -> bool: return type != tip.t and not state.box_made().has(type))[0]
+	var cooking: Dictionary = state.box_tip_cooking(next, [])
+	check(cooking.get("t") == next and state.box_view().worth == 5, "no Inventar a dica é do prato da vez e custa uma estrela")
+	check(cooking.i in state.box_view().tips[next], "e fica acesa no papel do pedido")
 	var guard := 0
 	while state.box_tip().has("i") and guard < 12:
 		guard += 1
-	var tips := guard + 1
+	var tips := guard + 1  # a do Inventar mais estas; a primeira não contou
 	var worth: int = state.box_view().worth
 	check(worth == maxi(1, 6 - tips), "cada dica tira uma; nunca vale menos de 1: %d com %d dicas" % [worth, tips])
 	var solution: Array = rules.call("plan", state.week.box.order, {}, state.week.box.tips, {}, 3)
@@ -113,6 +118,8 @@ func _play() -> void:
 	state.box_take(str(solution[0].t))
 	check(not state.box_view().full, "dá para tirar")
 	check(state.box_send().has("error"), "incompleta não vai")
+	check(state.box_send_error(true) == "", "com dois pratos dá para mandar assim mesmo")
+	check(rules.call("worth", 0, 0, 1) == 4, "dois pratos novos valem 4 estrelas")
 	state.box_put(dish_rules.call("make_id", solution[0].t, solution[0].it, 1))
 	var coins: int = state.coins
 	var sent: Dictionary = state.box_send()

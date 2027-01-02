@@ -7,6 +7,7 @@ extends Control
 ## Os três pratos da caixa do Feirante dividem um bilhete largo só deles (`BoxTicket`): o que falta fazer e o que ainda dá para usar.
 
 signal picked(id: String)
+signal tip_asked(type: String)  # a lâmpada do bilhete da caixa
 
 const DIR := "res://assets/sprites/ui/kitchen/"
 const NOTE := Vector2(80, 92)
@@ -130,12 +131,18 @@ class BoxTicket:
 	extends Ticket
 	const DISH_X := 41.0
 	const ROW := 57.0  # alto da fileira de ingredientes
+	const LAMP_W := 46.0
 	var room := 344.0  # largura que o varal deixa para ele
 	var orders: Array[Dictionary] = []
 	var types: Array = []
 	var bowls: Dictionary = {}  # tipo -> {disc, pic, check, x}
 	var goods: Dictionary = {}  # ingrediente -> {pic, glow, badge, text, x}
 	var sheet: Panel
+	var lamp: Panel
+	var now_type := ""  # o prato de que o bilhete fala
+	var tips: Array = []
+	var _price: Label
+	var _price_star: TextureRect
 	var _top := Control.new()
 	var _low := Control.new()
 	var _key := ""
@@ -159,6 +166,13 @@ class BoxTicket:
 		for part: Control in [_top, _low]:
 			part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			body.add_child(part)
+		lamp = HomeUi.patch(body, Rect2(0, 13, LAMP_W, 41), Color.WHITE, 12)
+		lamp.name = "AskTip"
+		lamp.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 190, 92), 12, Color8(146, 78, 14), 2))
+		lamp.pivot_offset = lamp.size / 2.0
+		SeedBox.pic(lamp, BoxBoard.art("lamp.png"), Rect2((LAMP_W - 22.0) / 2.0, 1, 22, 22), "Lamp")
+		_price = HomeUi.text(lamp, "", Rect2(0, 20, LAMP_W, 16), 13, INK, INK, 0, "Price")
+		_price_star = SeedBox.pic(lamp, load(BoxBoard.STAR_ON) as Texture2D, Rect2(25, 23, 14, 14), "Star")
 		button = HomeUi.patch(body, Rect2(60, 56, 150, 33), Color.WHITE, 11)
 		button.name = "Deliver"
 		button.add_theme_stylebox_override("panel", SeedBox._pill(Color8(103, 186, 38), 11, Color8(47, 95, 12), 2))
@@ -205,7 +219,13 @@ class BoxTicket:
 			left = view.left
 			for type: String in made:
 				if made[type].where != "box": left = BoxRules.minus(left, made[type].it)
-		var tips: Array = (view.tips as Dictionary).get(now, [])
+		tips = (view.tips as Dictionary).get(now, [])
+		now_type = now
+		lamp.visible = now != "" and not done
+		var cost := GameState.box_tip_price()
+		_price.text = "−%d" % cost if cost > 0 else "grátis"
+		_price.size.x = 24.0 if cost > 0 else LAMP_W
+		_price_star.visible = cost > 0
 		for id: String in goods:
 			var good: Dictionary = goods[id]
 			var n := int(left.get(id, 0)) - inside.count(id)
@@ -256,6 +276,8 @@ class BoxTicket:
 				match str(fit.why):
 					"jam", "again": return ["Aí falta para outro!", true]
 				return ["Esse vale!", false]
+		if not tips.is_empty() and inside.is_empty():
+			return ["Dica: leva %s!" % " e ".join(PackedStringArray(tips.map(func(id: Variant) -> String: return BoxBoard.the(str(id)).substr(2)))), false]
 		return ["Um de cada:" if bool(view.one) else "Use só isto:", false]
 
 	func _speak(line: Array) -> void:
@@ -285,7 +307,8 @@ class BoxTicket:
 		for i in 2:
 			(body.get_node("Peg_%d" % i) as Control).position.x = 46.0 if i == 0 else room - 58.0
 		button.position.x = (room - button.size.x) / 2.0
-		text.size.x = room - text.position.x - DISH_X * 3.0 - 14.0
+		text.size.x = room - text.position.x - DISH_X * 3.0 - LAMP_W - 20.0
+		lamp.position.x = room - 12.0 - DISH_X * 3.0 - LAMP_W
 		for i in types.size():
 			var type: String = types[i]
 			var x := room - 8.0 - DISH_X * (3 - i)
@@ -319,6 +342,14 @@ class BoxTicket:
 		var bowl: Dictionary = bowls.get(id.trim_prefix("box:"), {})
 		return Vector2(float(bowl.x) + DISH_X / 2.0, 34.0) if not bowl.is_empty() else Vector2(size.x / 2.0, 40.0)
 
+	func lamp_at(point: Vector2) -> bool:
+		return lamp.visible and Rect2(lamp.position.x - 2.0, 0, LAMP_W + 3.0, 56).has_point(point)
+
+	## Onde o ingrediente `id` está no bilhete.
+	func good_point(id: String) -> Vector2:
+		var pic := (goods.get(id, {}) as Dictionary).get("pic") as Control
+		return pic.position + pic.size / 2.0 if pic != null else size / 2.0
+
 	func order_at(point: Vector2) -> String:
 		if button.visible or point.y > 55.0:
 			return str(order.id)
@@ -330,6 +361,11 @@ class BoxTicket:
 
 	func sway(time: float) -> void:
 		body.rotation = 0.0 if Motion.reduced else deg_to_rad(sin(time * 1.37 + phase) * 0.3)
+		for id: String in tips:  # a dica respira
+			if goods.has(id) and not Motion.reduced:
+				var glow: Control = goods[id].glow
+				glow.pivot_offset = glow.size / 2.0
+				glow.scale = Vector2.ONE * (1.08 + 0.1 * sin(time * 5.0))
 		for type: String in bowls:
 			var flame: Control = bowls[type].flame
 			if flame.visible and not Motion.reduced:
@@ -532,6 +568,13 @@ func box_rect() -> Rect2:
 	return Rect2()
 
 
+func box_ticket() -> BoxTicket:
+	for ticket: Ticket in tickets:
+		if ticket is BoxTicket and ticket in _shown_ids():
+			return ticket
+	return null
+
+
 ## O "Levar" do bilhete da caixa (vazio = ainda falta prato).
 func take_rect() -> Rect2:
 	for ticket: Ticket in tickets:
@@ -637,6 +680,9 @@ func _on_input(event: InputEvent) -> void:
 				turn(_page - int(signf(walked)) if absf(walked) > 30.0 else _page)
 			elif is_instance_valid(info.ticket) and info.ticket == ticket:
 				ticket.bump()
+				if ticket is BoxTicket and (ticket as BoxTicket).lamp_at(button.position - ticket.position):
+					tip_asked.emit((ticket as BoxTicket).now_type)
+					return
 				var id := ticket.order_at(button.position - ticket.position)
 				if id != "": picked.emit(id)
 		return

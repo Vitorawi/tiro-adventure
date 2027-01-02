@@ -150,7 +150,6 @@ func _build() -> void:
 		map.hide()
 		add_child(map)
 		map.setup(self)
-		_skip = DevSkip.put(map, _dev_skip)
 	_layout()
 	_first_round()
 	move_child(_cover, -1)
@@ -222,20 +221,6 @@ func _first_round() -> void:
 
 # --- O mapa das estrelas ---
 
-## Atalho DEV no mapa: o peixe do cartão aberto (ou o próximo sem essas estrelas) já chega pego, e o mapa conta a volta.
-var _skip: DevSkip
-
-
-func _dev_skip(stars: int) -> void:
-	if phase != "map" or map.busy():
-		return
-	var id := map.card if map.card.begins_with("fish_") else ""
-	var out := GameState.dev_skip_fish(stars, id)
-	if out.has("error"):
-		Events.toast_requested.emit(str(out.error))
-		return
-	map.enter(out)
-
 func _show_map(out: Dictionary) -> void:
 	_close_card()
 	close_helps()
@@ -246,8 +231,6 @@ func _show_map(out: Dictionary) -> void:
 	scene.hide()
 	hud.hide()
 	hud.refresh()
-	if is_instance_valid(_skip):
-		_skip.position = Vector2(8.0, map._top() + 54.0)
 	_sync_tabs()
 	map.show()
 	map.sync_corner()
@@ -596,7 +579,7 @@ func _on_map() -> bool:
 
 func _finger_down(id: int, point: Vector2) -> void:
 	if _on_map():
-		if is_instance_valid(_skip) and _skip.holds(point) or not _has_point(point - global_position) or map.on_corner(to_u(point)):
+		if not _has_point(point - global_position) or map.on_corner(to_u(point)):
 			return
 		map.finger_down(id, to_u(point))
 		return

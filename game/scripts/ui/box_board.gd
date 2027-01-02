@@ -94,6 +94,7 @@ var _speech: Label
 var _said := ""
 var _guided := ""
 var _help: Button
+var _demo := BoxDemo.new()
 var _veiled: Array[String] = []  # na primeira caixa: o que ele ainda não apresentou ("value", "tray", "shelf")
 var _veil_at := 0.0
 var _pointed := ""  # peça de que o guia fala: ela mesma se mexe
@@ -314,8 +315,9 @@ func _ready() -> void:
 	_build_balloon()
 	_build_help()
 	_group(_stage, self, "Stage")
+	_demo.setup(self)
+	add_child(_demo)
 	_group(_air, self, "Air")
-	DevSkip.put(self, _dev_skip, Vector2(8, 4))
 	_ready_once = true
 	Events.state_changed.connect(_on_state)
 	_place()
@@ -384,13 +386,23 @@ func _build_shelf() -> void:
 	_pic(_invent, load(HomeUi.DIR + "station_plus.png") as Texture2D, Rect2(30, 136, 30, 31), "Plus")
 
 
-## "?" ao lado dele: conta tudo de novo, na hora que a pessoa quiser.
+## "?" ao lado dele, sempre à vista: conta tudo de novo, com a mãozinha jogando, na hora que a pessoa quiser.
 func _build_help() -> void:
-	_help = _tap(self, Rect2(2, 100, 46, 46), "BoxHelp", func() -> void:
-		Haptics.tap()
-		GameState.week.tutorial["box_help"] = {"asked": true})
-	_pic(_help, art("disc.png"), Rect2(4, 4, 38, 38), "Disc")
-	_text(_help, "?", Rect2(4, 4, 38, 37), 23, COUNT_INK)
+	_help = _tap(self, Rect2(1, 100, 54, 54), "BoxHelp", _ask_help)
+	_help.pivot_offset = Vector2(27, 27)
+	_pic(_help, art("help.png"), Rect2(1, 1, 52, 52), "Art")
+
+
+func _ask_help() -> void:
+	Haptics.tap()
+	_pop(_help)
+	if phase in ["arrive", "fill"]:
+		GameState.week.tutorial["box_help"] = {"asked": true}
+	elif phase == "full":
+		say("Está pronta! É só fechar a caixa.", true)
+	elif phase == "result":
+		GameState.week.tutorial["box_help"] = {"asked": true}
+		say("Na próxima caixa eu mostro de novo!", true)
 
 
 func _build_balloon() -> void:
@@ -558,7 +570,14 @@ func _build_tray() -> void:
 	var ways := int(_view.ways)
 	var seal := _plaque(_tray, "1 jeito de fechar" if ways == 1 else "%d jeitos de fechar" % ways, Rect2(206, -12, 134, 25), 13)
 	seal.name = "Ways"
-	_few = _paint(_tray, "Mandar com 2", Rect2(196, -22, 146, 40), "orange", 17, "SendTwo", _shut.bind(true))
+	_few = _paint(_tray, "Mandar só 2", Rect2(172, -22, 170, 40), "orange", 17, "SendTwo", _shut.bind(true))
+	var say := _few.get_node("Text") as Label
+	say.size.x = 118.0
+	say.position.x = 4.0
+	var worth := _group(Control.new(), _few, "Worth", Rect2(122, 7, 40, 23))  # quanto a caixa vale assim
+	HomeUi.patch(worth, Rect2(0, 0, 40, 23), CREAM, 11).name = "Back"
+	_text(worth, "4", Rect2(3, 0, 15, 22), 15, INK).name = "Stars"
+	_pic(worth, load(STAR_ON) as Texture2D, Rect2(18, 3, 17, 17), "Star")
 	_few.visible = false
 
 
@@ -719,7 +738,9 @@ func _sync_tray() -> void:
 			icon.modulate = Color(0, 0, 0, 0.17) if used else Color.WHITE
 			if not _anim.busy([icon.get_instance_id(), "pop"]):
 				icon.scale = Vector2.ONE * (0.9 if used else 1.0)
-	var with_two: bool = str(_view.stuck) != "" and (_view.inside as Dictionary).size() == 2
+	# Com dois dentro dá para mandar assim mesmo; se já há um terceiro pronto que cabe, não faz sentido oferecer.
+	var with_two: bool = (_view.inside as Dictionary).size() == 2 and not GameState.box_made().values().any(func(dish: Dictionary) -> bool: return dish.where == "bag")
+	(_few.get_node("Worth/Stars") as Label).text = str(maxi(1, int(_view.worth) - int(Database.merchant_box.old_cost)))
 	if with_two != _few.visible:
 		_few.visible = with_two
 		(_tray.get_node("Ways") as Control).visible = not with_two
@@ -761,14 +782,17 @@ func _lose_star(at: Vector2) -> void:
 # --- Seus pratos prontos ---------------------------------------------------------------
 
 func _sync_shelf(animated: bool) -> void:
+	var all := _shelf.size()
+	_shelf = _shelf.filter(func(dish: Dictionary) -> bool: return (dish.barred as Dictionary).is_empty())  # o que não encaixa nem aparece
 	_empty_text.visible = _shelf.is_empty()
+	_empty_text.text = "Nenhum prato pronto.\nInvente um!" if all == 0 else "Nenhum prato seu encaixa.\nInvente um!"
 	var keep := {}
 	for k in _shelf.size():
 		var dish: Dictionary = _shelf[k]
 		var id := str(dish.item)
 		keep[id] = true
 		var x := 4.0 + k * CARD_STEP
-		var mark := str([dish.qty, dish.old, dish.barred])
+		var mark := str([dish.qty, dish.old])
 		if not _cards.has(id):
 			var card := _group(Control.new(), _row, "Ready_" + id, Rect2(Vector2(x, 4), CARD))
 			card.pivot_offset = CARD / 2.0
@@ -798,31 +822,21 @@ func _row_min() -> float:
 
 func _dress_card(card: Control, dish: Dictionary) -> void:
 	_clear(card)
-	var barred: Dictionary = dish.barred
 	_skin(card, "card", Rect2(Vector2.ZERO, CARD))
-	var picture := _pic(card, dish_art(str(dish.item)), Rect2(7, 5, 74, 74), "Picture")
-	picture.modulate = Color.WHITE if barred.is_empty() else Color(0.93, 0.89, 0.84, 0.75)
+	_pic(card, dish_art(str(dish.item)), Rect2(7, 5, 74, 74), "Picture")
 	_text(card, str(DishRules.data().types[str(dish.type)].name), Rect2(0, 73, 88, 20), 14)
 	var list: Array = dish.it
 	var pitch := minf(24.0, 72.0 / list.size())
 	for k in list.size():
 		var at := Vector2(44.0 + (k - (list.size() - 1) / 2.0) * pitch - 11.5, 93)
 		_pic(card, ingredient_art(str(list[k])), Rect2(at, Vector2(23, 23)), "Ing_%d" % k)
-		if str(barred.get("i", "")) == str(list[k]):
-			var cross := Cross.new()
-			_group(cross, card, "Cross", Rect2(at - Vector2(1, 1), Vector2(25, 25)))
 	var word := "Cabe!"
 	var face := Color("7cb83a")
-	var ink := Color.WHITE
-	if not barred.is_empty():
-		word = "Não pediu" if barred.has("type") else "Não cabe"
-		face = Color("d9cbb6")
-		ink = Color("8a7458")
-	elif bool(dish.old):
+	if bool(dish.old):
 		word = "Cabe −2"
 		face = Color("f2a23c")
 	HomeUi.patch(card, Rect2(8, 119, 72, 22), face, 11).name = "Pill"
-	_text(card, word, Rect2(8, 118, 72 - (14 if word == "Cabe −2" else 0), 22), 13, ink)
+	_text(card, word, Rect2(8, 118, 72 - (14 if word == "Cabe −2" else 0), 22), 13, Color.WHITE)
 	if word == "Cabe −2":
 		_pic(card, load(STAR_ON) as Texture2D, Rect2(63, 122, 14, 14), "Star")
 	if int(dish.qty) > 1:
@@ -862,9 +876,6 @@ func put(item: String, from: Vector2 = Vector2.INF, dragged: bool = false) -> vo
 		return
 	var dish := _dish_of(item)
 	if dish.is_empty():
-		return
-	if not (dish.barred as Dictionary).is_empty():
-		_refuse(item, dish)
 		return
 	var type := str(dish.type)
 	var start := from if from != Vector2.INF else _card_center(item)
@@ -935,24 +946,6 @@ func take(type: String) -> void:
 
 
 ## Não cabe: o cartão treme, ele diz o porquê e o ingrediente que falta pulsa na bandeja.
-func _refuse(item: String, dish: Dictionary) -> void:
-	var barred: Dictionary = dish.barred
-	Haptics.error()
-	if _cards.has(item):
-		_shake(_cards[item], 4.0 + _shelf.find(dish) * CARD_STEP)
-	_set_pose("think", 1500)
-	if barred.has("type"):
-		say("Eu não pedi %s!" % str(dish.type))
-		return
-	var id := str(barred.i)
-	if bool(barred.out):
-		say("Nesta caixa não pode %s!" % the(id).substr(2))
-		return
-	say(("Já usou %s!" if int(_view.limits.get(id, 0)) == 1 else "Acabou %s!") % the(id))
-	for icon: TextureRect in _tray_icons[id].icons:
-		_nudge(icon)
-
-
 func ask_tip() -> void:
 	if phase != "fill" or not _flying.is_empty():
 		return
@@ -1072,17 +1065,6 @@ func _shut(few: bool) -> void:
 		node.position.y = float(HomeAnim.keys([0.0, 0.5, 0.86, 1.0], [LID_WAIT, LID_ON - 92.0, LID_ON, LID_ON], p, HomeAnim.EASE_IN_OUT))
 		node.scale = HomeAnim.keys([0.0, 0.84, 0.9, 1.0], [Vector2.ONE, Vector2.ONE, Vector2(1.04, 0.86), Vector2.ONE], p)
 		node.rotation = sin(p * PI) * -0.05, HomeAnim.LINEAR, 0.0, _shut_done.bind(sent))
-
-
-## Atalho DEV: a caixa aparece cheia e vai embora valendo `stars` estrelas.
-func _dev_skip(stars: int) -> void:
-	if not phase in ["fill", "full"] or not _flying.is_empty():
-		return
-	var error := GameState.dev_fill_box([1, 3, 6][stars - 1])
-	if error != "":
-		say(error)
-		return
-	_shut(false)
 
 
 func _shut_done(sent: Dictionary) -> void:
@@ -1382,18 +1364,19 @@ func _start_veil() -> void:
 		if str(lesson.id) != "cart":
 			continue
 		var heard: Array = BoxGuide._ints(read).map(func(i: int) -> String: return str(lesson.steps[i].target))
-		if "@box_stars" in heard:
+		if "@box_demo_close" in heard:
 			return
 		_veiled.append_array(["value", "shelf"])
-		if "@box_tray" not in heard:
+		if "@box_demo_goal" not in heard:
 			_veiled.append("tray")
 
 
 func _unveil_for(target: String, animated: bool = true) -> void:
 	match target:
-		"@box_who", "@box_slots": pass
-		"@box_tray", "@box_most": _unveil("tray", animated)
-		"@box_stars": _unveil("value", animated)
+		"@box_demo_goal", "@box_demo_cook": _unveil("tray", animated)
+		"@box_demo_close":
+			_unveil("tray", animated)
+			_unveil("value", animated)
 		_: _unveil_all(animated)
 
 
@@ -1430,8 +1413,10 @@ func _keep_veil() -> void:
 		({"value": _value, "tray": _tray, "shelf": _shelf_box}[piece] as Control).visible = false
 	var stuck := str(_view.get("stuck", "")) != ""
 	if phase == "fill":
-		_tip.visible = stuck  # a Dica só entra quando faz falta
+		_tip.visible = stuck or _demo.scene in ["tip", "follow"]  # a Dica só entra quando faz falta
 	(_tray.get_node("Ways") as Control).visible = false
+	if _demo.scene != "":
+		_few.visible = false
 
 
 func _floor_up(nodes: Array = [_tray, _shelf_box]) -> void:
@@ -1489,7 +1474,7 @@ func _line() -> String:
 	var stuck := str(_view.stuck)
 	if stuck != "":
 		if inside.size() == 2:
-			return "Não sobrou para %s. Troque um, ou mando com 2?" % the(stuck, "type")
+			return "Não sobrou para %s. Troque um, ou levo só 2?" % the(stuck, "type")
 		return "Assim não sobra para %s. Tire um!" % the(stuck, "type")
 	if not inside.is_empty():
 		var missing: Array = []
@@ -1642,10 +1627,6 @@ func _lift(item: String) -> void:
 	var dish := _dish_of(item)
 	if dish.is_empty():
 		return
-	if not (dish.barred as Dictionary).is_empty():
-		_finger.mode = "other"
-		_refuse(item, dish)
-		return
 	_finger.mode = "drag"
 	_finger["type"] = str(dish.type)
 	(_cards[item] as Control).modulate.a = 0.35
@@ -1739,7 +1720,6 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_clock += delta
-	_help.visible = phase == "fill" and _guided == ""
 	if not _view.is_empty():
 		_keep_veil()
 	if phase == "result" and is_instance_valid(_next):
@@ -1826,6 +1806,9 @@ func tutorial_rect(id: String) -> Rect2:
 		"@box_ready":
 			if fill:
 				spot = _ready_rect()
+		"@box_demo_goal", "@box_demo_cook", "@box_demo_close", "@box_demo_two", "@box_demo_old", "@box_demo_tip", "@box_demo_follow":
+			if fill:
+				spot = Rect2(_crate.position, CRATE)
 		"@box_who":
 			if fill:
 				spot = Rect2(_deal.position + _who.position, _who.size)
@@ -1863,7 +1846,7 @@ func tutorial_rect(id: String) -> Rect2:
 ## O primeiro prato pronto que cabe e ainda deixa fechar com as 6 estrelas.
 func _ready_rect() -> Rect2:
 	for dish: Dictionary in _shelf:
-		if not (dish.barred as Dictionary).is_empty() or bool(dish.old) or not GameState.box_keeps(str(dish.item)):
+		if bool(dish.old) or not GameState.box_keeps(str(dish.item)):
 			continue
 		var card: Control = _cards.get(str(dish.item))
 		if card == null:
@@ -1891,6 +1874,10 @@ func guide_point(id: String) -> void:
 	_wave_at = _clock + 0.35
 	if id != "":
 		_unveil_for(id)
+	if id.begins_with("@box_demo_") and phase == "fill":
+		_demo.play(id.trim_prefix("@box_demo_"))
+	else:
+		_demo.stop()
 
 
 func _wave() -> void:
@@ -1962,12 +1949,3 @@ class Hole extends Control:
 				var turn := TAU * (k + step * 0.19) / 16.0
 				line.append(Vector2(45, 69) + Vector2(cos(turn) * 38.0, sin(turn) * 25.0))
 			draw_polyline(line, tint, 3.4 if hot else 2.4, true)
-
-
-## O risco vermelho em cima do ingrediente que não deixa o prato entrar.
-class Cross extends Control:
-	func _draw() -> void:
-		for width: float in [6.0, 3.4]:
-			var tint := Color.WHITE if width > 5.0 else Color("d5341c")
-			draw_line(Vector2(5, 5), size - Vector2(5, 5), tint, width, true)
-			draw_line(Vector2(size.x - 5.0, 5), Vector2(5, size.y - 5.0), tint, width, true)

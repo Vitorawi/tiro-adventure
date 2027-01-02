@@ -130,7 +130,6 @@ func _build(shell: Control) -> void:
 	if not Motion.reduced:
 		_box.position.y = _host.size.y + 24.0
 		_slide_to(_rest_y, 0.34, true)
-	DevSkip.put(self, _dev_skip, Vector2(6, 8), true)
 	_guide = PathGuide.new()
 	add_child(_guide)
 	_guide.setup(self, _went.duplicate())
@@ -932,21 +931,6 @@ func _welcome_back() -> void:
 		count.text = str(int(_path.stars))
 		_busy = false
 		_walk_dog(_here(), unlocks))
-
-
-## Atalho DEV: a fase do balão aberto (ou a próxima) já vem jogada, e as estrelas saltam como na volta de uma partida.
-func _dev_skip(stars: int) -> void:
-	if _busy or closing or _picked:
-		return
-	var before := _path
-	var picked := int(_balloon.get_meta("stage", -1)) if is_instance_valid(_balloon) else -1
-	_close_balloon()
-	var done := GameState.dev_skip_stage(stars, picked)
-	if done.has("error"):
-		Events.toast_requested.emit(str(done.error))
-		return
-	_went = {"index": done.index, "stars": int(before.stages[done.index].stars), "here": int(before.here), "total": int(before.stars)}
-	_welcome_back()
 
 
 ## O ponto da trilha ao lado da fase `index` (ou na última porteira).

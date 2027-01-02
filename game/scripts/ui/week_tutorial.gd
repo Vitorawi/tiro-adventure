@@ -36,7 +36,6 @@ var _press_at := Vector2.INF
 var _elapsed := 0.0
 var _resume_pending := true
 var _idle_since: Dictionary = {}
-const BAR_ROOM := 92.0  # a barra de baixo da banca e da cozinha
 var _box_sign := ""   # como a caixa do Feirante estava e desde quando (a dica só se oferece a quem parou)
 var _box_since := 0
 var _shown_at := 0    # quando a fala deste passo entrou (um toque na hora não a pula)
@@ -440,6 +439,7 @@ func _locate_box(lesson: Dictionary) -> Dictionary:
 		box.after = GameState.progress.stat("box_closed") > 0
 		box.closed = GameState.progress.stat("box_closed")
 	box.made = GameState.box_made().size()
+	box.tipped = GameState.progress.stat("box_tip") > 0
 	var sign := var_to_str(box)
 	if sign != _box_sign:
 		_box_sign = sign
@@ -529,7 +529,7 @@ func _layout_week(target: Rect2) -> void:
 	# No quarto (botões de cuidado e pratos da roda) quem chama é a peça e a mãozinha, sem contorno.
 	_layout_focus(Rect2() if tile != "" or _box_points() or _anchor_name.begins_with("Care_") or _anchor_name in NO_OUTLINE else target, screen)
 	_guide_care(tile)
-	if _reading() and _anchor_name in ["@inv_types", "@inv_goods"]:
+	if _reading() and _anchor_name in ["@inv_types", "@inv_goods", "@inv_tip"]:
 		_show_gesture(target)  # o bilhete é pequeno: a mãozinha mostra de que linha ele fala
 	elif _reading() and _shown.format != "balloon":
 		_hand.rest()  # leitura: sem gesto para mostrar
@@ -905,6 +905,21 @@ func _all_read(stages: Array, read: Array) -> bool:
 	return range(stages.size()).all(func(i: int) -> bool: return str(stages[i].get("advance", "")) != "tap" or i in BoxGuide._ints(read))
 
 
+## Altura da barra de baixo da tela de quem fala (banca ou cozinha).
+func _bar_room() -> float:
+	var kitchen := CookPanel.current() as KitchenPanel
+	if kitchen != null and kitchen.is_visible_in_tree():
+		return get_viewport_rect().size.y - (kitchen._bar_box as Control).global_position.y
+	var stall := MarketStall.current()
+	return get_viewport_rect().size.y - (stall._bar as Control).global_position.y if stall != null else 92.0
+
+
+## O "?" da caixa continua valendo no meio de uma fala (recomeça a explicação).
+func _on_help(at: Vector2) -> bool:
+	var button := main.find_child("BoxHelp", true, false) as Control
+	return button != null and button.is_visible_in_tree() and button.get_global_rect().has_point(at)
+
+
 ## A pílula "Toque para continuar": aparece depois de um instante, no pé da tela, enquanto o Feirante explica.
 func _process_more() -> void:
 	var wanted := visible and _reading() and _host_reads() and Time.get_ticks_msec() - _shown_at > 900
@@ -919,7 +934,7 @@ func _process_more() -> void:
 	_more.visible = wanted
 	if wanted:
 		var screen := get_viewport_rect().size
-		_more.position = Vector2((screen.x - _more.size.x) / 2.0, screen.y - BAR_ROOM - 40.0)
+		_more.position = Vector2((screen.x - _more.size.x) / 2.0, screen.y - _bar_room() - 40.0)
 		_more.scale = Vector2.ONE * (1.0 if Motion.reduced else 1.0 + 0.03 * sin(Time.get_ticks_msec() / 260.0))
 
 
@@ -932,7 +947,7 @@ func _input(event: InputEvent) -> void:
 		_press_at = click.position if _anchor_rect.has_point(click.position) or _host_reads() else Vector2.INF
 		if _host_reads():
 			# Na caixa do Feirante qualquer toque passa a fala, e só isso (nada é jogado sem querer). A barra de baixo segue valendo.
-			if click.position.y > get_viewport_rect().size.y - BAR_ROOM:
+			if click.position.y > get_viewport_rect().size.y - _bar_room() or _on_help(click.position):
 				_press_at = Vector2.INF
 				return
 			get_viewport().set_input_as_handled()

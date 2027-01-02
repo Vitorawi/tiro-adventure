@@ -246,7 +246,7 @@ static func _cook_together(items: Array) -> String:
 	return "Aberto"
 
 
-## Aba "Estrelas": pula uma fase, um peixe ou uma caixa já ganhando as estrelas. Nas três telas há o mesmo atalho (`DevSkip`).
+## Aba "Estrelas": pula uma fase, um peixe ou uma caixa já ganhando as estrelas. É o único lugar: nada de DEV aparece nas telas do jogo.
 static func _stars(box: VBoxContainer) -> void:
 	_section(box, "Brincadeiras", "Fase alcançada: %d · %d estrelas. Pula a próxima fase do caminho." % [GameState.yard_stage_reached(), GameState.yard_stars_total()])
 	var play := _grid(box, 3)

@@ -40,6 +40,7 @@ var skills_mode := false  # a tela das habilidades no lugar dos pratos
 var _type_kept := false
 ## O tipo que a pessoa escolheu (ou que o pedido manda): fica fixo, e a caixa só mostra o que serve para ele. "" = livre.
 var chosen_type := ""
+var _next_memo := {}
 var _few := false
 var _v := Vector2(WIDE, 780)
 var _edge := 210.0  # beirada da mesa
@@ -413,6 +414,7 @@ func _make() -> void:
 	_pot_hit.gui_input.connect(_on_pot_input)
 	_group(_rail, _canvas, "Orders")
 	_rail.picked.connect(pick_order)
+	_rail.tip_asked.connect(ask_box_tip)
 	_say_box = Balloon.new()
 	_shade.name = "Shade"
 	_shade.texture = _fade()
@@ -942,6 +944,29 @@ func _collect() -> void:
 # --- Varal --------------------------------------------------------------------------------
 
 ## Tocou num bilhete: pronto = leva; cozinhando = mostra onde; senão escolhe o prato certo (ou abre o Inventar com o que ele pede).
+## A lâmpada do bilhete da caixa: o Feirante conta um ingrediente do prato da vez, sem sair do Inventar.
+func ask_box_tip(type: String) -> void:
+	if _busy or closing:
+		return
+	Haptics.tap()
+	var ticket := _rail.box_ticket()
+	var tip := GameState.box_tip_cooking(type, picks if type_id in ["", type] else [])
+	if tip.has("redo"):
+		_say("Tire %s da caixa!" % BoxBoard.the(str(tip.redo), "type"))
+		return
+	if not tip.has("i"):
+		_say("Já contei tudo!")
+		return
+	_say("Leva %s!" % BoxBoard.the(str(tip.i)).substr(2))
+	_chef.react("point")
+	if ticket == null or not is_instance_valid(ticket) or Motion.reduced:
+		return
+	var home := ticket.position + Vector2(_rail._x, 0) + _rail.position
+	var to := home + ticket.good_point(str(tip.i))
+	_fx.toss(BoxBoard.art("lamp.png"), home + ticket.lamp.position + ticket.lamp.size / 2.0, to,
+		{"px": 32.0, "turn": 0.0, "end": 0.9, "up": 18.0, "ms": 420.0}, func() -> void: _fx.sparks(to, 7, 34.0))
+
+
 func pick_order(id: String) -> void:
 	if _busy:
 		return
@@ -2382,6 +2407,24 @@ func tutorial_rect(id: String) -> Rect2:
 			var note := _rail.box_rect() if picks.is_empty() and _next_box() != "" else Rect2()
 			var half := note.size * Vector2(0.5, 0.45)
 			return Rect2(note.position + (Vector2(half.x, 0) if id == "inv_types" else Vector2(half.x * 0.4, note.size.y * 0.5)), half)
+		"inv_next":
+			var next := _plan_next()
+			if next == "":
+				return Rect2()
+			_pager.show_id(DishRules.main_item(next))
+			return _pager.card(DishRules.main_item(next)).get_global_rect()
+		"inv_lamp", "inv_tip":  # pedir a dica no bilhete e, depois, o ingrediente que ela acendeu
+			var ticket := _rail.box_ticket()
+			if ticket == null or not picks.is_empty() or ticket.now_type == "" or (id == "inv_tip" and ticket.tips.is_empty()):
+				return Rect2()
+			var piece: Control = ticket.lamp if id == "inv_lamp" else ticket.goods[str(ticket.tips[0])].seat
+			return piece.get_global_rect()
+		"inv_lit":  # o cartão do ingrediente que a dica contou
+			var ticket := _rail.box_ticket()
+			for told: Variant in (ticket.tips if ticket != null else []):
+				if str(told) not in picks and left_of(str(told)) > 0 and _pager.card(DishRules.main_item(str(told))) != null:
+					_pager.show_id(DishRules.main_item(str(told)))
+					return _pager.card(DishRules.main_item(str(told))).get_global_rect()
 		"inv_order":
 			return _rail.box_rect() if picks.is_empty() and _next_box() != "" else Rect2()
 		"inv_slot":
@@ -2398,6 +2441,34 @@ func tutorial_rect(id: String) -> Rect2:
 		if _live_types().any(func(type: String) -> bool: return judge(type, more) != "no"):
 			return _pager.card(item).get_global_rect()
 	return Rect2()
+
+
+## Primeira caixa: o próximo ingrediente de um prato que fecha com os outros ("" = a pessoa foi por outro caminho, e tudo bem).
+func _plan_next() -> String:
+	if not goal.begins_with("box:") or picks.size() >= space():
+		return ""
+	var made := GameState.box_made()
+	var key := hash([goal, picks, made, GameState.week.box.tips, GameState.inventory.counts])
+	if _next_memo.get("key", 0) == key:
+		return _next_memo.next
+	_next_memo = {"key": key, "next": ""}
+	var inside := {}
+	for type: String in made: inside[type] = made[type].it
+	var order := GameState._box_order()
+	var plan: Variant = BoxRules.plan(order, inside, GameState.week.box.tips, GameState.week.box.get("seen", {}), int(order.day))
+	for dish: Dictionary in (plan if plan is Array else []):
+		if str(dish.t) != goal.trim_prefix("box:"):
+			continue
+		var rest: Array = (dish.it as Array).duplicate()
+		for id: String in picks:
+			if id not in rest:
+				return ""
+			rest.erase(id)
+		for id: String in rest:
+			if left_of(id) > 0 and _pager.card(DishRules.main_item(id)) != null:
+				_next_memo.next = id
+				break
+	return _next_memo.next
 
 
 ## O prato da caixa na fila: pronto para pegar ("inv_take") ou ainda no fogo, com a fila cheia ("inv_fire").
