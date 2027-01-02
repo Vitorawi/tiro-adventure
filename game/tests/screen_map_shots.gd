@@ -136,6 +136,9 @@ func _cases() -> Dictionary:
 			state.get("inventory").call("add", "bait_worm", 9)
 			await _travel("farm")
 			ui("lake_game").call("open", main),
+		"almanaque_peixe": func() -> void:
+			state.call("note_almanac_open")
+			ui("fish_almanac").call("open", main, "fish_tilapia"),
 		"almanaque": func() -> void: ui("fish_almanac").call("open", main),
 		"bolinha_inicio": _stage(0),
 		"bolinha_jogo": func() -> void:

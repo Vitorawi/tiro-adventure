@@ -317,12 +317,12 @@ func _tabs_top() -> float:
 
 
 ## A pílula "Sítio" do mapa vira a volta, no mesmo lugar.
-## A plaquinha fica no lugar da pílula do mundo, com as tábuas na mesma altura.
+## A seta fica no lugar da pílula do mundo, com as tábuas na mesma altura.
 func _pill_place() -> Vector2:
 	if _main != null:
 		var pill := _main.find_child("MapButton", true, false) as Control
 		if pill != null and pill.is_visible_in_tree():
-			return pill.global_position - global_position + Vector2(-5.0, -8.0)
+			return pill.global_position - global_position + Vector2(0.0, 0.0)
 	return Vector2(5.0, 150.0)
 
 
@@ -895,22 +895,19 @@ class Handful extends Node2D:
 			draw_texture_rect(_grain, Rect2(-6.5, -6.5, 13, 13 * _grain.get_size().y / _grain.get_size().x), false)
 
 
-## Plaquinha de madeira em seta, com a casinha da vovó: a volta para o Sítio.
+## A seta de voltar (`BackArrow`) para o Sítio, que entra deslizando da beirada.
 class BackSign extends Button:
-	const SIZE := Vector2(127.0, 60.0)
-	const PAPER := Vector2(86.0, 31.0)  # meio da parte vazia do papel
-	const FONT_PX := 18
+	const SIZE := Vector2(BackArrow.SIZE, BackArrow.SIZE)
 
-	var _art: Texture2D
-	var _slide := 0.0  # 1 = ainda fora da tela, à esquerda
+	var _art: TextureRect
 
 	func _init() -> void:
 		custom_minimum_size = SIZE
 		size = SIZE
 		flat = true
 		focus_mode = Control.FOCUS_NONE
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_art = load(PenHen.DIR + "sign_back.png") as Texture2D
+		pivot_offset = SIZE / 2.0
+		_art = BackArrow.art(self)
 		for state: String in ["normal", "hover", "disabled", "focus", "pressed", "hover_pressed"]:
 			add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		Motion.press(self)
@@ -923,13 +920,4 @@ class BackSign extends Button:
 		create_tween().tween_method(_set_slide, 1.0, 0.0, 0.42).set_delay(0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	func _set_slide(value: float) -> void:
-		_slide = value
-		queue_redraw()
-
-	func _draw() -> void:
-		draw_set_transform(Vector2(-(SIZE.x + 24.0) * _slide, 0.0), -0.05 * _slide)
-		draw_texture_rect(_art, Rect2(Vector2.ZERO, SIZE), false)
-		var font := load(HomeUi.FONT) as Font
-		var wide := font.get_string_size("Sítio", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX).x
-		var base := PAPER.y + (font.get_ascent(FONT_PX) - font.get_descent(FONT_PX)) / 2.0
-		draw_string(font, Vector2(PAPER.x - wide / 2.0, base), "Sítio", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX, Palette.WOOD_INK)
+		_art.position.x = (SIZE.x - _art.size.x) / 2.0 - (SIZE.x + 24.0) * value

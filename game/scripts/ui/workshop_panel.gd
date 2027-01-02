@@ -122,6 +122,10 @@ func _tab_list() -> Array[Dictionary]:
 	return list
 
 
+func _has_skills() -> bool:
+	return false
+
+
 ## As habilidades moram na cozinha: o "Ver" do aviso sai da oficina e abre lá.
 func go_skills(on: bool) -> void:
 	if not on or closing:

@@ -57,6 +57,7 @@ static func problems(almanac: Node, screen: Vector2) -> Array[String]:
 				out.append("alvo fora da tela %s %s" % [control.name, rect])
 	if page == null:
 		return out
+	var bar: Rect2 = (almanac.find_child("AlmanacBar", true, false) as Control).get_global_rect()
 	if str(page.name).begins_with("AlmanacPage_"):
 		var order := ["Take_bait", "CallCard", "FightCard", "AlmanacRuler", "AlmanacNote"]
 		var previous: Control = null
@@ -67,8 +68,8 @@ static func problems(almanac: Node, screen: Vector2) -> Array[String]:
 				continue
 			if previous != null and block.position.y < previous.position.y + previous.size.y - 1.0:
 				out.append("%s encosta em %s" % [block_name, previous.name])
-			if block.position.y + block.size.y > screen.y - 58.0:
-				out.append("%s passa do papel" % block_name)
+			if block.get_global_rect().end.y > bar.position.y + 2.0:
+				out.append("%s entra na barra" % block_name)
 			previous = block
 		var names := ["FishName", "Nick", "PawRow"]
 		for i in names.size():
@@ -86,9 +87,8 @@ static func problems(almanac: Node, screen: Vector2) -> Array[String]:
 			for j in range(i + 1, cards.size()):
 				if (cards[i] as Control).get_rect().intersects((cards[j] as Control).get_rect()):
 					out.append("cartões sobrepostos %s %s" % [cards[i].name, cards[j].name])
-			for tab in almanac.find_child("Tabs", true, false).get_children():
-				if (cards[i] as Control).get_global_rect().intersects((tab as Control).get_global_rect()):
-					out.append("cartão sob o marcador %s %s" % [cards[i].name, tab.name])
+			if (cards[i] as Control).get_global_rect().end.y > bar.position.y + 2.0:
+				out.append("cartão sob a barra %s" % cards[i].name)
 	return out
 
 

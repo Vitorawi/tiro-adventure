@@ -499,19 +499,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## A plaquinha "Voltar", no canto de cima.
+## A seta de voltar (`BackArrow`), no canto de cima.
 class BackButton extends Button:
-	const SIZE := Vector2(114.0, 54.0)
-	const PX := 16
-	const SIGN := preload("res://assets/sprites/ui/pen/sign_back.png")
+	const SIZE := Vector2(BackArrow.SIZE, BackArrow.SIZE)
 
-	var _slide := 1.0
+	var _slide := -1.0
+	var _art: TextureRect
 
 	func _init() -> void:
 		name = "CloseSelector"
 		size = SIZE
 		custom_minimum_size = SIZE
 		position = Vector2(6.0, 14.0)
+		pivot_offset = SIZE / 2.0
+		_art = BackArrow.art(self)
 		flat = true
 		focus_mode = Control.FOCUS_NONE
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -524,9 +525,4 @@ class BackButton extends Button:
 		var slide := 1.0 - MapArt.spring(MapArt.part(amount, 0.7, 1.0))
 		if not is_equal_approx(slide, _slide):
 			_slide = slide
-			queue_redraw()
-
-	func _draw() -> void:
-		draw_set_transform(Vector2(-(SIZE.x + 20.0) * _slide, 0.0), -0.05 * _slide)
-		draw_texture_rect(SIGN, Rect2(Vector2.ZERO, SIZE), false)
-		MapArt.write(self, "Voltar", Vector2(77.0, 28.0), PX, Palette.WOOD_INK)
+			_art.position.x = (SIZE.x - _art.size.x) / 2.0 - (SIZE.x + 20.0) * slide

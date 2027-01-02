@@ -95,9 +95,8 @@ static func customer_row(customer: String) -> HBoxContainer:
 static func customer_info(customer: String) -> Control:
 	var panel := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
 		var inner := StepCardUi.inner_card(box, "CustomerCard", Vector4i(14, 14, 14, 14))
-		inner.add_child(customer_row(customer))
-		var back := WelcomeSheet._button("Voltar às encomendas", false, 240.0, "BackToOrders", func() -> void: Events.sheet_requested.emit("Encomendas", orders()))
-		box.add_child(back))
+		inner.add_child(customer_row(customer)))
+	panel.set_meta("sheet_back", func() -> void: Events.sheet_requested.emit("Encomendas", orders()))
 	panel.set_meta("sheet_wood", true)
 	panel.set_meta("sheet_fit_content", true)
 	return panel

@@ -114,6 +114,9 @@ func open(title: String, content: Control) -> void:
 			if not _wood:
 				%Header.move_child(action, _close_button.get_index())
 			_header_actions.append(action)
+	# Submenu (Caderneta, treino): a seta de voltar, no canto de cima à esquerda.
+	if content.has_meta("sheet_back") and _wood:
+		_header_actions.append(BackArrow.make(_close_holder, "SheetBack", content.get_meta("sheet_back"), Vector2(PopBox.EDGE - 5.0, PopBox.EDGE + 2.0)))
 	_size_meta = str(content.get_meta("sheet_size", "auto"))
 	_content_holder.add_child(content)
 	if not _bare:

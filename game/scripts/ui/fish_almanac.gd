@@ -19,6 +19,13 @@ const BAND_FLOAT := {"raso": "float_leaf", "meio": "float_wave", "fundo": "float
 const ROD_SHORT := {"bamboo_rod": "Bambu", "reel_rod": "Molinete", "angler_rod": "Pescador"}
 const BAIT_SHORT := {"bait_worm": "Minhoca", "bait_dough": "Massa", "bait_lure": "Artificial", "golden_worm": "Minhoca gorda"}
 const LEGEND_NICK := {"legend_barriguda": "tambaqui gigante", "legend_relampago": "tucunaré prateado", "legend_vovo": "pintado velhinho"}
+const SHIFT := 13.0  ## o conteúdo (27 a 305) anda isto para ficar no meio do papel
+## Onde começa cada bloco da página do peixe na tela mais baixa (o guia aponta para eles).
+const Y_TITLE := 184.0
+const Y_TAKES := 247.0
+const Y_TRICKS := 336.0
+const Y_RULER := 504.0
+const Y_NOTE := 582.0
 const INK := Color("4a2a10")
 const SOFT := Color("7a5430")
 const ORANGE := Color("a9500a")
@@ -37,7 +44,8 @@ var _casca: Node
 var _root: Control
 var _book: Control
 var _leaf: Control
-var _tabs: Control
+var _bar: Control      ## a barra de baixo de toda tela cheia (`ScreenBar`): os quatro fundos e Sair
+var _faces := {}       ## nó -> ScreenTab
 var _chrome: Control
 var _pop: Control
 var _shade: ColorRect
@@ -171,16 +179,16 @@ func _ready() -> void:
 	_root.add_child(table)
 	_book = _node(_root, "Book", Rect2(0, 0, W, _height))
 	_build_paper()
-	_leaf = _node(_book, "Leaf", Rect2(18, 24, 320, _height - 48.0))
+	_leaf = _node(_book, "Leaf", Rect2(18, 20, 322, _height - ScreenBar.tall(_root.get_viewport_rect().size.x) - 20.0))
 	_leaf.clip_contents = true
 	_shade = ColorRect.new()
 	_shade.color = Color(0.35, 0.2, 0.08, 0.22)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shade.visible = false
 	_leaf.add_child(_shade)
-	_tabs = _node(_book, "Tabs", Rect2(0, 0, W, _height))
-	_chrome = _node(_book, "Chrome", Rect2(0, 0, W, _height))
-	_pop = _node(_book, "Pop", Rect2(0, 0, W, _height))
+	_chrome = _node(_book, "Chrome", Rect2(SHIFT, 0, W, _height))
+	_pop = _node(_book, "Pop", Rect2(SHIFT, 0, W, _height))
+	_build_bar()
 	_root.resized.connect(_center)
 	_center()
 	Events.world_requested.connect(_on_world)
@@ -192,6 +200,36 @@ func _ready() -> void:
 func _center() -> void:
 	if _book != null:
 		_book.position = Vector2(floorf((_root.size.x - W) / 2.0), 0)
+	if _bar == null:
+		return
+	var tall := ScreenBar.tall(_root.size.x)
+	_bar.position = Vector2(0, _root.size.y - tall)
+	_bar.size = Vector2(_root.size.x, tall)
+	(_bar.get_node("Board") as Control).size = _bar.size
+	ScreenBar.place(_faces.values(), _root.size.x)
+
+
+## Onde a página começa na tela (o guia soma isto às medidas dela).
+func page_at() -> Vector2:
+	return _book.position + Vector2(SHIFT, 0)
+
+
+## Raso, Meio, Fundo, Lendas e Sair.
+func _build_bar() -> void:
+	_bar = Control.new()
+	_bar.name = "AlmanacBar"
+	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_bar)
+	ScreenBar.art(_bar)
+	for id: String in BANDS:
+		_add_tab("AlmanacTab_" + id, BAND_NAME[id], LakeArt.tex(BAND_ICON[id]), func() -> void: show_index(id))
+	_add_tab("AlmanacClose", "Sair", load(ScreenBar.OUT) as Texture2D, _shut)
+
+
+func _add_tab(node_name: String, title: String, icon: Texture2D, act: Callable) -> void:
+	var button := AlbumCard.tap_button(act, node_name, Vector2(70, 100))
+	_bar.add_child(button)
+	_faces[node_name] = ScreenBar.tab(button, title, icon)
 
 
 ## A página de papel: estica só o miolo liso (espiral, cantos e desenhos ficam como foram pintados).
@@ -287,7 +325,7 @@ func _click(at: Vector2) -> void:
 	if _pop.get_child_count() > 0:
 		_clear_pop()
 		return
-	for holder: Control in [_chrome, _tabs, _page]:
+	for holder: Control in [_chrome, _page]:
 		var hit := _hit(holder, at)
 		if hit != null:
 			(hit.get_meta("on_tap") as Callable).call()
@@ -330,8 +368,12 @@ func _drag_to(amount: float) -> void:
 	_place(_drag)
 
 
+func _rest() -> Vector2:
+	return Vector2(SHIFT, 0) - _leaf.position
+
+
 func _place(amount: float) -> void:
-	var rest := -_leaf.position
+	var rest := _rest()
 	_page.position = rest + Vector2(amount, 0)
 	if _other != null:
 		_other.position = rest + Vector2(amount + _other_dir * _leaf.size.x, 0)
@@ -419,7 +461,7 @@ func show_index(to_band: String) -> void:
 	_last_band = band
 	page_id = ""
 	_swap(_make_index(band))
-	_build_tabs()
+	_sync_tabs()
 	_build_chrome()
 
 
@@ -438,7 +480,7 @@ func _swap(node: Control) -> void:
 		_page.queue_free()
 	_page = node
 	_leaf.add_child(node)
-	_page.position = -_leaf.position
+	_page.position = _rest()
 
 
 func _after_page() -> void:
@@ -446,44 +488,36 @@ func _after_page() -> void:
 	_last_band = band
 	if is_new(page_id):
 		GameState.mark_seen([_seen_key(page_id)] as Array[String])  # antes dos marcadores: o ponto já some
-	_build_tabs()
+	_sync_tabs()
 	_build_chrome()
 
 
-func _build_tabs() -> void:
-	_clear(_tabs)
-	for i in BANDS.size():
-		var id: String = BANDS[i]
-		var on := id == band
-		var holder := _node(_tabs, "AlmanacTab_" + id, Rect2(307.0 if on else 313.0, 96.0 + i * 68.0, 47, 62))
-		var art := _pic(holder, LakeArt.tex("tab_%d" % i), Rect2(0, 0, 47, 62), "", TextureRect.STRETCH_SCALE)
-		art.modulate = Color.WHITE if on else Color(0.86, 0.84, 0.82)
-		var icon: String = BAND_ICON[id]
-		_pic(holder, LakeArt.tex(icon), Rect2(10, 6, 30, 30), "Icon")
-		var label := _label(holder, BAND_NAME[id], Rect2(-3, 38, 50, 18), 12, CREAM, 1, "Name", 12)
-		label.add_theme_color_override("font_outline_color", Color("3b2008"))
-		label.add_theme_constant_override("outline_size", 4)
+## Acende o fundo à vista e põe a novidade no canto de quem tem peixe novo.
+func _sync_tabs() -> void:
+	for id: String in BANDS:
+		var face := _faces["AlmanacTab_" + id] as ScreenTab
+		face.set_on(id == band, true)
+		var old := face.button.get_node_or_null("NewDot")
+		if old != null:
+			face.button.remove_child(old)
+			old.queue_free()
 		if entries().any(func(entry: Dictionary) -> bool: return str(entry.band) == id and is_new(str(entry.id))):
-			_dot(holder, Vector2(12, 11))
-		holder.set_meta("selected", on)
-		holder.set_meta("on_tap", show_index.bind(id))
+			_dot(face.button, face.corner())
 
 
 func _build_chrome() -> void:
 	_clear(_chrome)
-	var close_button := _round(_chrome, "AlmanacClose", "btn_close", Vector2(294, 32))
-	close_button.set_meta("on_tap", _shut)
 	if page_id == "":
 		return
-	_round(_chrome, "AlmanacBack", "btn_back", Vector2(26, 32)).set_meta("on_tap", func() -> void:
+	_round(_chrome, "AlmanacBack", "btn_back", Vector2(22, 20)).set_meta("on_tap", func() -> void:
 		if _to_lake:
 			_shut()
 		else:
 			show_index(band))
 	if _neighbor(-1) != "":
-		_chevron("PagePrev", Vector2(24, 128), -1)
+		_chevron("PagePrev", Vector2(24, 96), -1)
 	if _neighbor(1) != "":
-		_chevron("PageNext", Vector2(264, 128), 1)
+		_chevron("PageNext", Vector2(264, 96), 1)
 
 
 func _round(parent: Control, node_name: String, art: String, at: Vector2) -> Control:
@@ -510,12 +544,12 @@ func _make_index(of_band: String) -> Control:
 	var page := _node(null, "AlmanacIndex_" + of_band, Rect2(0, 0, W, _height))
 	var anim: Array[Callable] = []
 	var extra := _height - BASE_H
-	_label(page, "Almanaque dos peixes", Rect2(34, 38, 262, 36), 23, INK, 1, "Title", 18)
-	_pic(page, LakeArt.tex("vignette_" + of_band), Rect2(22, 80 + extra * 0.15, 288, 180), "Vignette")
+	_label(page, "Almanaque dos peixes", Rect2(28, 22, 276, 36), 24, INK, 1, "Title", 18)
+	_pic(page, LakeArt.tex("vignette_" + of_band), Rect2(22, 60 + extra * 0.15, 288, 180), "Vignette")
 	var list := entries().filter(func(entry: Dictionary) -> bool: return str(entry.band) == of_band)
-	_counter(page, of_band, list, 152.0 + extra * 0.15)
-	var top := 274.0 + extra * 0.3
-	var bottom := 716.0 + extra * 0.9
+	_counter(page, of_band, list, 132.0 + extra * 0.15)
+	var top := 248.0 + extra * 0.3
+	var bottom := 664.0 + extra * 0.9
 	var rows := ceili(list.size() / 2.0)
 	var card_h := minf(188.0 if rows == 2 else 150.0, (bottom - top - (rows - 1) * 8.0) / rows)
 	var offset := (bottom - top - rows * card_h - (rows - 1) * 8.0) / 2.0
@@ -591,10 +625,10 @@ func _make_page(id: String) -> Control:
 	var gap := (_height - BASE_H) / 5.0
 	_hero(page, entry, level, anim)
 	_title(page, entry, level, gap)
-	_takes(page, entry, level, 278.0 + gap)
-	_tricks(page, entry, level, 365.0 + gap * 2.0, anim)
-	_ruler(page, entry, level, 537.0 + gap * 3.0)
-	_note(page, entry, level, 614.0 + gap * 4.0)
+	_takes(page, entry, level, Y_TAKES + gap)
+	_tricks(page, entry, level, Y_TRICKS + gap * 2.0, anim)
+	_ruler(page, entry, level, Y_RULER + gap * 3.0)
+	_note(page, entry, level, Y_NOTE + gap * 4.0)
 	page.set_meta("anim", anim)
 	return page
 
@@ -619,30 +653,30 @@ func _hero(page: Control, entry: Dictionary, level: int, anim: Array[Callable]) 
 	var id := str(entry.id)
 	var species: Dictionary = Database.fishing.fish[_species(id)]
 	var vignette: String = "lendas" if str(entry.band) == "lendas" else str(species.zone)
-	_pic(page, LakeArt.tex("vignette_" + vignette), Rect2(22, 30, 288, 186), "Vignette", TextureRect.STRETCH_SCALE)
+	_pic(page, LakeArt.tex("vignette_" + vignette), Rect2(22, 20, 288, 172), "Vignette", TextureRect.STRETCH_SCALE)
 	var size_u := LakeArt.size(LakeArt.fish_piece(id))
 	var length := minf(156.0, 100.0 * size_u.x / size_u.y)
-	var center := Vector2(166, 154)
+	var center := Vector2(166, 130)
 	var fish := _fish(page, id, center, length, not _seen(id))
 	fish.name = "HeroFish"
 	_swim(anim, fish, center, 18.0, 0.0, true)
 	if _seen(id):
-		var speech := _node(page, "AlmanacSpeech", Rect2(86, 34, 164, 76))
+		var speech := _node(page, "AlmanacSpeech", Rect2(86, 14, 164, 76))
 		_pic(speech, LakeArt.tex("speech"), Rect2(0, 0, 164, 76), "", TextureRect.STRETCH_SCALE)
 		var says := str(_def(id).get("says", "…")) if level >= 2 else "?"
 		_label(speech, says, Rect2(14, 6, 136, 54), 14 if says.length() < 24 else 13, INK, 1, "Says", 12, 3)
 		speech.modulate = Color(1, 1, 1, 1.0 if level >= 2 else 0.65)
 	var tier := 3 if str(entry.kind) == "legend" else int(species.get("rarity", 0))
-	page.add_child(LakeArt.rarity_badge(tier, Vector2(32, 182), 28.0))
+	page.add_child(LakeArt.rarity_badge(tier, Vector2(32, 156), 28.0))
 	var hour := str(species.get("hour", "any"))
 	if hour != "any":
-		_pic(page, LakeArt.tex("badge_moon" if hour == "night" else "badge_sun"), Rect2(260, 176, 40, 40), "HourBadge")
+		_pic(page, LakeArt.tex("badge_moon" if hour == "night" else "badge_sun"), Rect2(260, 150, 40, 40), "HourBadge")
 
 
 func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 	var id := str(entry.id)
 	var legend := str(entry.kind) == "legend"
-	var y := 212.0 + gap * 0.5
+	var y := Y_TITLE + gap * 0.5
 	var species: Dictionary = Database.fishing.fish[_species(id)]
 	var seen := _seen(id)
 	var title := "???" if not seen else _name_of(id)
@@ -869,17 +903,17 @@ func _tricks(page: Control, entry: Dictionary, level: int, y: float, anim: Array
 	]
 	for i in 2:
 		var data: Dictionary = cards[i]
-		var holder := _node(page, str(data.name), Rect2(27, y + i * 87.0, 278, 84))
+		var holder := _node(page, str(data.name), Rect2(27, y + i * 83.0, 278, 81))
 		if not bool(data.show):
-			_patch(holder, "card_grey", Rect2(0, 0, 278, 84))
+			_patch(holder, "card_grey", Rect2(0, 0, 278, 81))
 			_label(holder, "?", Rect2(14, 8, 136, 62), 34, Color(SOFT, 0.55), 1, "Unknown")
 			_dash(holder, Rect2(164, 32, 96, 0))
 			_dash(holder, Rect2(164, 50, 74, 0))
 			continue
-		_patch(holder, str(data.art), Rect2(0, 0, 278, 84))
+		_patch(holder, str(data.art), Rect2(0, 0, 278, 81))
 		var art := FishAlmanacTrick.new()
 		art.name = "Trick"
-		art.position = Vector2(4, 4)
+		art.position = Vector2(4, 2)
 		art.size = Vector2(160, 76)
 		art.dim = hidden
 		holder.add_child(art)
@@ -939,8 +973,8 @@ func _ruler(page: Control, entry: Dictionary, level: int, y: float) -> void:
 func _note(page: Control, entry: Dictionary, level: int, y: float) -> void:
 	var id := str(entry.id)
 	var legend := str(entry.kind) == "legend"
-	var holder := _node(page, "AlmanacNote", Rect2(28, y + 2.0, 216, 104))
-	var art := _pic(holder, LakeArt.tex("note"), Rect2(0, 0, 216, 104), "Paper", TextureRect.STRETCH_SCALE)
+	var holder := _node(page, "AlmanacNote", Rect2(28, y, 216, 88))
+	var art := _pic(holder, LakeArt.tex("note"), Rect2(0, 0, 216, 88), "Paper", TextureRect.STRETCH_SCALE)
 	var text := ""
 	if legend:
 		text = "Na estante: o troféu dele, com foto no Álbum." if level >= 2 else "Quem pegar ganha foto, troféu e %d moedas." % int(LakeFishing.data().rewards.legend_first_coins)
@@ -950,18 +984,18 @@ func _note(page: Control, entry: Dictionary, level: int, y: float) -> void:
 	if last != "":
 		text = "Da última vez: " + last.substr(0, 1).to_lower() + last.substr(1)
 	if text != "":
-		_label(holder, text, Rect2(14, 16, 188, 82), 14, INK, 1, "LastTime" if last != "" else "Fact", 12, 4 if last != "" else 3)
+		_label(holder, text, Rect2(14, 12, 188, 70), 14, INK, 1, "LastTime" if last != "" else "Fact", 12, 4 if last != "" else 3)
 	else:
 		art.modulate = Color(1, 1, 1, 0.55)
 		for i in 3:
-			_dash(holder, Rect2(28, 39.0 + i * 17.0, 168.0 - i * 26.0, 0))
+			_dash(holder, Rect2(28, 32.0 + i * 16.0, 168.0 - i * 26.0, 0))
 	var complete := level >= (2 if legend else 3)
 	if complete:
-		var stamp := _pic(page, LakeArt.tex("stamp"), Rect2(246, y + 16.0, 60, 60), "AlmanacStamp")
+		var stamp := _pic(page, LakeArt.tex("stamp"), Rect2(246, y + 6.0, 60, 60), "AlmanacStamp")
 		stamp.pivot_offset = stamp.size / 2.0
 		stamp.rotation = deg_to_rad(-12.0)
 	else:
-		var empty := _node(page, "StampSpace", Rect2(246, y + 16.0, 60, 60))
+		var empty := _node(page, "StampSpace", Rect2(246, y + 6.0, 60, 60))
 		empty.draw.connect(func() -> void:
 			for i in 14:
 				empty.draw_arc(Vector2(30, 30), 26.0, i * TAU / 14.0, i * TAU / 14.0 + 0.26, 6, PAPER_LINE, 2.0, true))
@@ -974,7 +1008,7 @@ func _note(page: Control, entry: Dictionary, level: int, y: float) -> void:
 	else:
 		count = int(GameState.fishing.record(id).get("count", 0))
 	if count > 0:
-		_label(page, "%d pego%s" % [count, "" if count == 1 else "s"], Rect2(240, y + 80.0, 72, 20), 13, SOFT, 1, "CaughtCount", 12)
+		_label(page, "%d pego%s" % [count, "" if count == 1 else "s"], Rect2(240, y + 66.0, 72, 20), 13, SOFT, 1, "CaughtCount", 12)
 
 
 # --- Peças ------------------------------------------------------------------------------------------------------

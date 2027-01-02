@@ -17,7 +17,7 @@ const GREEN := Color("4c7d17")
 const CREAM := Color("fff3dc")
 const DARK := Color("2c0f02")
 const GOLD := Color("ffc93c")
-const HEAD := Vector2(344, 74)
+const HEAD := Vector2(290, 74)  # a seta de voltar fica à esquerda
 const EARN := Vector2(344, 61)
 const CELL := Vector2(113, 97)
 const EARNS: Array[Dictionary] = [
@@ -347,26 +347,26 @@ func _part(node: Control, node_name: String, box: Vector2, style: StyleBox = nul
 
 func _make_head() -> void:
 	_part(_head, "SkillsHead", HEAD, paper(24))
-	SeedBox.pic(_head, CookV2.tex("chef_badge"), Rect2(4, 3, 68, 67), "Hat")
+	SeedBox.pic(_head, CookV2.tex("chef_badge"), Rect2(4, 5, 62, 61), "Hat")
 	var bubble := Panel.new()
 	bubble.add_theme_stylebox_override("panel", SeedBox._pill(Color("e0671c"), 13, Color("fffdf4"), 2))
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bubble.position = Vector2(48, 44)
+	bubble.position = Vector2(43, 43)
 	bubble.size = Vector2(26, 26)
 	_head.add_child(bubble)
 	_level = HomeUi.text(bubble, "", Rect2(0, 0, 26, 25), 16, Color("fffdf4"), WOOD, 0, "Level")
-	_title = HomeUi.text(_head, "", Rect2(80, 7, 190, 28), 20, INK, INK, 0, "ChefTitle")
+	_title = HomeUi.text(_head, "", Rect2(74, 7, 154, 28), 20, INK, INK, 0, "ChefTitle")
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_bar = Bar.new()
 	_bar.name = "ChefProgress"
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.position = Vector2(80, 41)
-	_bar.size = Vector2(188, 20)
+	_bar.position = Vector2(74, 41)
+	_bar.size = Vector2(154, 20)
 	_head.add_child(_bar)
-	_left = HomeUi.text(_head, "", Rect2(170, 11, 98, 22), 14, SOFT, SOFT, 0, "ChefLeft")
+	_left = HomeUi.text(_head, "", Rect2(130, 11, 98, 22), 13, SOFT, SOFT, 0, "ChefLeft")
 	_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_prize = SeedBox.pic(_head, null, Rect2(276, 5, 62, 62), "Prize")
-	_prize.pivot_offset = Vector2(31, 31)
+	_prize = SeedBox.pic(_head, null, Rect2(230, 8, 56, 56), "Prize")
+	_prize.pivot_offset = Vector2(28, 28)
 
 
 func _make_card() -> void:
@@ -439,7 +439,7 @@ func place(view: Vector2, card_at: Vector2, queue_at: Vector2, box_at: Rect2) ->
 	size = view
 	_v = view
 	_spots = {
-		_head: Vector2(view.x / 2.0 - HEAD.x / 2.0, 14.0),
+		_head: Vector2(view.x / 2.0 - 119.0, 10.0),
 		_card: card_at,
 		_earn: queue_at,
 		_box: box_at.position,
@@ -487,7 +487,7 @@ func refresh(animate: bool = true) -> void:
 	_level.text = str(level + 1)
 	_left.visible = next > 0
 	_left.text = "" if next <= 0 else ("Falta 1" if next - score == 1 else "Faltam %d" % (next - score))
-	HomeText.fit(_title, str(data.name), 188.0 if next <= 0 else 180.0 - HomeText.width_of(_left.text, 14), [20, 18, 16, 15] as Array[int], 1)
+	HomeText.fit(_title, str(data.name), 154.0 if next <= 0 else 148.0 - HomeText.width_of(_left.text, 13), [20, 18, 16, 15] as Array[int], 1)
 	_prize.texture = skill_art(str(rows[mini(level + 1, rows.size() - 1)].skill.id))
 	if _score != score:
 		var from := _bar.shown if _score >= 0 else 0.0

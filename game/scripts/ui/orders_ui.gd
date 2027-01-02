@@ -122,7 +122,9 @@ static func _help(seen: Array[String]) -> void:
 	for customer in seen:
 		content.add_child(MarketUi.customer_row(customer))
 	MarketUi.next_order(content, "neighbors")
-	content.add_child(UiKit.soft("Voltar às encomendas", func() -> void: Events.sheet_requested.emit("Encomendas", MarketUi.orders())))
+	content.set_meta("sheet_wood", true)
+	content.set_meta("sheet_fit_content", true)
+	content.set_meta("sheet_back", func() -> void: Events.sheet_requested.emit("Encomendas", MarketUi.orders()))
 	Events.sheet_requested.emit("Sobre as encomendas", content)
 
 

@@ -6,6 +6,7 @@ extends PageCard
 
 const BOX := Vector2(94.0, 100.0)  # um pouco mais baixo que o da banca, que tem preço
 const PAPER := {"card": "card", "gold": "card_want", "shut": "card_lock"}
+const FOOT := 76.0  # daqui para baixo, nada de texto
 const NEED := Color8(194, 59, 34)
 
 var _paper := NinePatchRect.new()
@@ -39,17 +40,17 @@ func _build() -> void:
 	_count_text = HomeUi.text(_count, "", Rect2(0, 0, 28, 18), 13, INK, INK, 0, "Quantity")
 	_miss.name = "Missing"
 	_miss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_miss.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 250, 240), 14, NEED, 2))
+	_miss.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 228, 216), 10, NEED, 2))
 	inner.add_child(_miss)
 	for i in 2:
-		_miss_pics.append(SeedBox.pic(_miss, null, Rect2(4 + i * 21, 3, 21, 21), "MissingIcon_%d" % i))
+		_miss_pics.append(SeedBox.pic(_miss, null, Rect2(6 + i * 18, 2, 16, 16), "MissingIcon_%d" % i))
 	_spark = SeedBox.pic(inner, SeedBox.art("star"), Rect2(-5, -4, 26, 26), "Combines")
-	_taste = SeedBox.pic(inner, null, Rect2(area.x - 25.0, 75, 21, 21), "Taste")
-	_ring = HomeUi.patch(inner, Rect2(area.x - 28.0, -4, 31, 31), Color.WHITE, 16)
+	_taste = SeedBox.pic(inner, null, Rect2(area.x - 27.0, 75, 21, 21), "Taste")
+	_ring = HomeUi.patch(inner, Rect2(area.x - 31.0, 3, 28, 28), Color.WHITE, 16)
 	_ring.name = "Asker"
 	_ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	_ring.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 236, 190), 16, INK, 2))
-	_face = SeedBox.pic(_ring, null, Rect2(0, 0, 31, 31), "Face")
+	_face = SeedBox.pic(_ring, null, Rect2(0, 0, 28, 28), "Face")
 	_selected_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(_selected_mark)
 
@@ -82,10 +83,18 @@ func dress(content: Dictionary) -> void:
 		picture.size.y = 48
 	_caption.position = Vector2(3, 61 if two else 72) if pantry else Vector2(4, 42)
 	_caption.size = Vector2(area.x - 6.0, 32 if two else 20) if pantry else Vector2(area.x - 8.0, 37)
-	HomeText.fit(_caption, words, area.x - (6.0 if pantry else 8.0), [13, 12] as Array[int], (2 if two else 1) if pantry else 3)
+	var plan := HomeText.fit(_caption, words, area.x - (6.0 if pantry else 8.0), [13, 12] as Array[int], (2 if two else 1) if pantry else 3)
+	if not pantry:  # o pé do cartão (estrelas, rostinho, o que falta) é só dele: nome de três linhas sobe e o desenho encolhe
+		var tall := HomeText.height_of(int(plan.lines), int(plan.px))
+		if int(plan.lines) > 2:
+			picture.position.y = 2
+			picture.size.y = FOOT - 1.0 - tall
+		_caption.position.y = minf(42.0, FOOT - 1.0 - tall) if int(plan.lines) > 2 else 42.0
+		_caption.size.y = FOOT - _caption.position.y - 1.0
 	_caption.modulate.a = 0.72 if faded else 1.0
 	for i in 3:
-		_stars[i].visible = stars >= 0
+		_stars[i].visible = stars > 0 and (content.get("missing", []) as Array).is_empty()
+		_stars[i].position.x = (10.0 if str(content.get("taste", "")) != "" else area.x / 2.0 - 20.0) + i * 14.0
 		_stars[i].texture = KitchenCard.star(i < stars)
 	_tag(_count, _count_text, "×%d" % int(content.count) if pantry else "", "Quantity", 13, true)
 	if pantry:
@@ -98,8 +107,8 @@ func dress(content: Dictionary) -> void:
 		_miss_pics[i].visible = i < missing.size()
 		_miss_pics[i].texture = missing[i] if i < missing.size() else null
 		_miss_pics[i].texture_filter = UiKit.filter_for(_miss_pics[i].texture) if _miss_pics[i].visible else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_miss.position = Vector2(-1, -4)
-	_miss.size = Vector2(8.0 + 21.0 * mini(2, missing.size()), 27)
+	_miss.size = Vector2(10.0 + 18.0 * mini(2, missing.size()), 20)
+	_miss.position = Vector2(8.0 if str(content.get("taste", "")) != "" else (area.x - _miss.size.x) / 2.0, 76)
 	var who: Texture2D = content.get("face")
 	_ring.visible = who != null
 	_face.texture = who

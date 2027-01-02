@@ -33,8 +33,10 @@ func node(id: String) -> Control:
 	return book().find_child(id, true, false) as Control if book() != null else null
 
 
+## À vista e atendendo (os botões da barra que agora não servem ficam pálidos no lugar).
 func shown(id: String) -> bool:
-	return node(id) != null and node(id).is_visible_in_tree()
+	var one := node(id)
+	return one != null and one.is_visible_in_tree() and not (one is BaseButton and (one as BaseButton).disabled)
 
 
 func pause(seconds: float) -> void:
@@ -291,7 +293,7 @@ func _pages() -> void:
 	check(await until(func() -> bool: return book().get("cur") == 2), "o índice leva à página")
 	await pause(0.1)
 	await tap_node("StartPage")
-	check(await until(func() -> bool: return book().get("cur") == 0) and not shown("StartPage"), "Início volta para a capa")
+	check(await until(func() -> bool: return book().get("cur") == 0) and bool(node("StartPage").get_meta("selected", false)), "Capa volta para a capa")
 	await pause(0.1)
 	await tap(node("AlbumTab_farm").get_global_rect().get_center())
 	await until(func() -> bool: return book().get("cur") == 2)

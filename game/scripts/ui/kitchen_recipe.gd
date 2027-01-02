@@ -8,6 +8,7 @@ extends Control
 signal unit_pressed(id: String)
 
 const BOX := Vector2(182, 177)
+const MOOD := 22.0  # o cartão cresce isto para cima quando conta o que o Tiro achou do prato
 const WOOD := Color("6a3214")
 const INK := Color("5a2c12")
 const SOFT := Color("8a4f24")
@@ -81,12 +82,12 @@ func _init() -> void:
 	side_button = _button("TogetherButton", func() -> void: _side_run.call())
 	_mood = HomeUi.patch(self, Rect2(8, -15, 90, 22), Color("fff7e8"), 11)
 	_mood.name = "DishTaste"
-	_mood.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff7e8"), 11, WOOD, 2))
-	_ring = HomeUi.patch(self, Rect2(BOX.x - 29.0, -10, 37, 37), Color.WHITE, 19)
+	_mood.add_theme_stylebox_override("panel", SeedBox._pill(Color("f6dfb4"), 10, Color("f6dfb4"), 0))
+	_ring = HomeUi.patch(self, Rect2(BOX.x - 33.0, 4, 28, 28), Color.WHITE, 19)
 	_ring.name = "Asker"
 	_ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	_ring.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 236, 190), 19, INK, 2))
-	_face = SeedBox.pic(_ring, null, Rect2(0, 0, 37, 37), "Face")
+	_face = SeedBox.pic(_ring, null, Rect2(0, 0, 28, 28), "Face")
 
 
 func _button(node_name: String, action: Callable) -> Button:
@@ -127,7 +128,7 @@ func dress(view: Dictionary, animate: bool = false) -> void:
 		_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # rosto reduzido: pixel nítido sairia serrilhado
 	var changed := _title != str(view.name)
 	_title = str(view.name)
-	var wide := 140.0 if who != null else 166.0
+	var wide := 132.0 if who != null else 166.0
 	# Uma linha sempre que couber (até 14 px): sobra respiro para o aviso e os ingredientes.
 	var single := HomeText.width_of(str(view.name), 14) <= wide
 	var sizes: Array[int] = [17, 16, 15, 14]
@@ -164,22 +165,25 @@ func _clear(node: Control) -> void:
 		old.queue_free()
 
 
-## Etiqueta em cima do cartão: o rostinho e se o Tiro já comeu e gostou ([rostinho, frase]).
+## Primeira linha do cartão, que cresce para cima para caber: o rostinho e se o Tiro já comeu e gostou ([rostinho, frase]).
 func _dress_taste(taste: Array) -> void:
 	_clear(_mood)
 	_mood.visible = not taste.is_empty()
+	var more := MOOD if _mood.visible else 0.0
+	_paper.position.y = -more
+	_paper.size.y = BOX.y + more
 	if taste.is_empty():
 		return
 	var face := str(taste[0])
 	var left := 27.0 if face != "" else 9.0
 	var wide := HomeText.width_of(str(taste[1]), 12) + left + 9.0
-	_mood.position = Vector2(8, -15)
-	_mood.size = Vector2(wide, 22)
+	_mood.position = Vector2((BOX.x - wide) / 2.0, 6.0 - MOOD)
+	_mood.size = Vector2(wide, 20)
 	_mood.set_meta("taste", face)
 	if face != "":
-		_mood.add_child(UiKit.taste_face(face, 24))
-		(_mood.get_child(0) as Control).position = Vector2(1, -1)
-	var words := HomeUi.text(_mood, str(taste[1]), Rect2(left, 0, 1, 22), 12, INK if face != "" else SOFT, INK, 0, "Text")
+		_mood.add_child(UiKit.taste_face(face, 20))
+		(_mood.get_child(0) as Control).position = Vector2(1, 0)
+	var words := HomeUi.text(_mood, str(taste[1]), Rect2(left, 0, 1, 20), 12, INK if face != "" else SOFT, INK, 0, "Text")
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 
@@ -190,6 +194,8 @@ func _dress_sub(view: Dictionary, y: float) -> void:
 	_sub.size = Vector2(166, 18)
 	var icon: Texture2D = view.get("icon")
 	var stars := int(view.get("stars", -1))
+	if stars == 0:
+		stars = -1  # ainda sem estrela: nada de lugar vazio
 	var have := int(view.get("have", 0))
 	var tag := "tem %d" % have if have > 0 else ""
 	var tag_w := HomeText.width_of(tag, 12) + 14.0 if tag != "" else 0.0

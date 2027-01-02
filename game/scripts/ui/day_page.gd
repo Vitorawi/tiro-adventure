@@ -32,7 +32,6 @@ var _view := TextureRect.new()
 var _paint := ShaderMaterial.new()
 var _tiro: IsoFigure
 var _paw := Control.new()
-var _header := Control.new()
 var _sheet := Control.new()
 var _split := 0.5
 var _zoom := 0.0  # 1 = a varanda ocupa a página toda (na aula, antes da folha); 0 = só a parte de cima
@@ -70,9 +69,6 @@ func _init() -> void:
 	_view.stretch_mode = TextureRect.STRETCH_SCALE
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene.add_child(_view)
-	_header.name = "DayHeader"
-	_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_header)
 	_sheet.name = "DaySheet"
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_sheet)
@@ -97,6 +93,12 @@ func teaching() -> bool:
 ## O papel passa por trás das abas, mas o toque ali é delas.
 func _has_point(point: Vector2) -> bool:
 	return point.y < _bottom
+
+
+## Os botões da barra de baixo, antes do Sair (`FramePanel`).
+func bar_tabs() -> Array:
+	return [["DayTab", "Dia e noite", "res://assets/sprites/ui/day/sun.png", func() -> void: pass],
+		["MealHelp", "Ajuda", "res://assets/sprites/ui/notebook/part_help.png", func() -> void: teach("again")]]
 
 
 func place(area: Vector2, bottom: float) -> void:
@@ -140,7 +142,7 @@ func refresh() -> void:
 		return
 	_signature = next
 	_layout_scene()
-	_build_header()
+	FramePanel.sync_current()
 	_build_sheet()
 	if lesson == "":
 		for period: String in _order:
@@ -434,22 +436,6 @@ func _play_hungry(delta: float) -> void:
 
 
 # --- Alto e folha ----------------------------------------------------------------------------------------------
-
-func _build_header() -> void:
-	for old: Node in _header.get_children():
-		_header.remove_child(old)
-		old.queue_free()
-	_header.size = Vector2(size.x, 70.0)
-	_header.visible = lesson == ""
-	var close := GrowthPage.round_button(_header, "CloseButton", "close", Vector2(size.x - 28.0, 36.0))
-	close.pressed.connect(func() -> void: FramePanel.close_current())
-	var help := StepCardUi.help_button(func() -> void: teach("again"))
-	help.name = "MealHelp"
-	help.focus_mode = Control.FOCUS_NONE
-	_header.add_child(help)
-	help.size = Vector2(48, 48)
-	help.position = Vector2(4.0, 12.0)
-
 
 ## A frase da folha: o que está acontecendo agora, sem números.
 func phrase() -> String:

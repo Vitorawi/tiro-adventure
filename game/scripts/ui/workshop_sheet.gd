@@ -60,8 +60,7 @@ func _init() -> void:
 	var ring := HomeUi.patch(back_button, Rect2(11, 5, 38, 38), Color.WHITE, 19)
 	ring.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff7e8"), 19, WOOD, 3))
 	_back_pic = SketchPic.new(back_button, Rect2(18, 12, 25, 24), "Project")
-	var arrow := SeedBox.pic(back_button, CookV2.tex("arrow"), Rect2(2, 16, 17, 17), "Arrow")
-	arrow.flip_h = true
+	SeedBox.pic(back_button, SeedBox.art("back"), Rect2(-1, 13, 23, 23), "Arrow")
 
 
 func _button(node_name: String, action: Callable) -> Button:

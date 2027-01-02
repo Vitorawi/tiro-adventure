@@ -348,25 +348,9 @@ static func _overlay(width: float, history: Array[Dictionary]) -> Control:
 		TaskHelp.open(previous.kind, previous.id, previous.amount, rest))
 	back.name = "HelpBack"
 	back.custom_minimum_size = Vector2(44, 44)
-	var plate := SellUi.soft(TextureRect.new())
-	plate.texture = ItemUi.tex("plate")
-	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	plate.stretch_mode = TextureRect.STRETCH_SCALE
-	back.add_child(plate)
-	plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	plate.offset_left = -20.0
-	plate.offset_right = 20.0
-	plate.offset_top = -20.0
-	plate.offset_bottom = 20.0
-	var arrow := UiKit.ctl("back", 22, Palette.WOOD_INK)
-	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.add_child(arrow)
-	arrow.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	arrow.offset_left = -11.0
-	arrow.offset_right = 11.0
-	arrow.offset_top = -11.0
-	arrow.offset_bottom = 11.0
-	back.pressed.connect(func() -> void: Motion.bounce(plate))
+	back.size = Vector2(44, 44)
+	var arrow := BackArrow.art(back)
+	back.pressed.connect(func() -> void: Motion.bounce(arrow))
 	layer.add_child(back)
 	SellUi.place(back, 0.0, IN + 6.0, 0.0, IN + 50.0, 0.0, IN + 5.0, 0.0, IN + 49.0)
 	return layer

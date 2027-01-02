@@ -13,7 +13,7 @@ const NOTE := Vector2(80, 92)
 const INK := Color("5a2c12")
 const CREAM := Color("fff3dc")
 const SHOWN := 4
-const ARROW := 38.0
+const ARROW := 28.0
 const SLOP := 9.0
 
 
@@ -340,6 +340,7 @@ class BoxTicket:
 var tickets: Array[Ticket] = []
 var pot: Array = []  # o que está na panela do Inventar e o tipo que ela mostra (só o bilhete da caixa usa)
 var pot_type := ""
+var corner := 0.0  # o canto direito que o botão Habilidades ocupa: os bilhetes param antes dele
 
 var _box_orders: Array[Dictionary] = []
 var _hot: Dictionary = {}
@@ -350,8 +351,8 @@ var _x := 0.0
 var _pages: Array[Array] = []
 var _page := 0
 var _chosen := ""
-var _prev: TextureRect
-var _next: TextureRect
+var _prev: Panel
+var _next: Panel
 var _finger: Dictionary = {}
 var _anim := HomeAnim.new()
 
@@ -391,7 +392,7 @@ func fill(orders: Array[Dictionary], chosen: String, hot: Dictionary, animate: b
 			fresh.append(ticket)
 		old.erase(id)
 		if boxed:
-			(ticket as BoxTicket).room = minf(size.x - 16.0 - (ARROW if orders.size() > _box_orders.size() else 0.0), 400.0)
+			(ticket as BoxTicket).room = minf(_wide() - 16.0 - (ARROW if orders.size() > _box_orders.size() and (corner <= 0.0 or order != orders[0]) else 0.0), 400.0)
 			var full := bool(ticket.get_meta("ready", false))
 			(ticket as BoxTicket).dress_box(_box_orders, chosen, hot, pot, pot_type)
 			if bool(ticket.get_meta("ready", false)) and not full:
@@ -416,12 +417,17 @@ func fill(orders: Array[Dictionary], chosen: String, hot: Dictionary, animate: b
 			drop_in(fresh[i], 0.1 + i * 0.08)
 
 
+## A largura que os bilhetes podem usar.
+func _wide() -> float:
+	return size.x - corner
+
+
 ## Divide os bilhetes em páginas que cabem inteiras: a caixa tem a dela; os outros vão de três ou quatro em quatro.
 func _split() -> void:
 	_pages.clear()
 	var alone := tickets.all(func(ticket: Ticket) -> bool: return not ticket is BoxTicket) and tickets.size() <= SHOWN \
-			and tickets.size() * NOTE.x + 12.0 <= size.x
-	var per := SHOWN if alone else clampi(floori((size.x - 2.0 * ARROW + 12.0) / NOTE.x), 1, SHOWN)
+			and tickets.size() * NOTE.x + 12.0 <= _wide()
+	var per := SHOWN if alone else clampi(floori((_wide() - (ARROW if corner > 0.0 else 2.0 * ARROW) + 12.0) / NOTE.x), 1, SHOWN)
 	for ticket: Ticket in tickets:
 		if ticket is BoxTicket or _pages.is_empty() or _pages[-1][0] is BoxTicket or _pages[-1].size() >= per:
 			_pages.append([ticket])
@@ -455,10 +461,12 @@ func _place(animate: bool, fresh: Array[Ticket] = []) -> void:
 		for ticket: Ticket in _pages[p]:
 			total += ticket.size.x
 		var n := _pages[p].size()
-		var gap := clampf((size.x - 12.0 - total) / n, 0.0, 8.0)
-		var next := (size.x - total - gap * n) / 2.0 + gap / 2.0
+		var gap := clampf((_wide() - 12.0 - total) / n, 0.0, 8.0)
+		var next := (_wide() - total - gap * n) / 2.0 + gap / 2.0
+		if corner > 0.0 and p > 0:
+			next = maxf(next, ARROW + 5.0)
 		if _pages[p][0] is BoxTicket and _pages.size() > 1:
-			next = 8.0 if p == 0 else size.x - 8.0 - total
+			next = 8.0 if p == 0 else _wide() - 8.0 - total
 		for ticket: Ticket in _pages[p]:
 			var at := Vector2(size.x * p + next, 1.0 if ticket is BoxTicket else 1.0 + sag((next + ticket.size.x / 2.0) / maxf(1.0, size.x)))
 			next += ticket.size.x + gap
@@ -476,8 +484,8 @@ func _settle(animate: bool) -> void:
 	else:
 		_anim.stop([_run.get_instance_id(), ^"position"])
 		_run.position.x = _x
-	_prev.position = Vector2(1, 34)
-	_next.position = Vector2(size.x - ARROW - 1.0, 34)
+	_prev.position = Vector2(3, 36)
+	_next.position = Vector2(size.x - ARROW - 3.0, 36) if corner <= 0.0 else Vector2(size.x - corner / 2.0 - ARROW / 2.0, 68)
 	_prev.visible = _page > 0
 	_next.visible = _page < _pages.size() - 1
 	_mark(_prev, false)
@@ -492,14 +500,20 @@ func turn(page: int) -> void:
 	_settle(true)
 
 
-func _arrow(node_name: String, back: bool) -> TextureRect:
-	var result := SeedBox.pic(self, load(CookV2.DIR + "cv_arrow.png") as Texture2D, Rect2(0, 34, ARROW, ARROW), node_name)
-	result.flip_h = back
-	SeedBox.pic(result, load(CookV2.DIR + "cv_check.png") as Texture2D, Rect2(ARROW - 15.0, -4, 18, 18), "Ready")
+## A linguinha de papel que vira a página do varal. Não é a seta de voltar (`BackArrow`), por isso tem outro desenho.
+func _arrow(node_name: String, back: bool) -> Panel:
+	var result := HomeUi.patch(self, Rect2(0, 36, ARROW, 38), Color.WHITE, 11)
+	result.name = node_name
+	result.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff3dc"), 11, INK, 2))
+	var chevron := UiKit.ctl("back" if back else "chev", 20, INK)
+	chevron.position = Vector2((ARROW - 20.0) / 2.0, 9)
+	chevron.size = Vector2(20, 20)
+	result.add_child(chevron)
+	SeedBox.pic(result, load(CookV2.DIR + "cv_check.png") as Texture2D, Rect2(ARROW - 14.0, -7, 18, 18), "Ready")
 	return result
 
 
-func _mark(arrow: TextureRect, on: bool) -> void:
+func _mark(arrow: Control, on: bool) -> void:
 	(arrow.get_node("Ready") as Control).visible = on
 
 
@@ -604,7 +618,7 @@ func _on_input(event: InputEvent) -> void:
 		var ticket := _ticket_at(button.position)
 		var seen := button.position.x + _run.position.x
 		if button.pressed:
-			var side := -1 if _prev.visible and seen < ARROW + 6.0 else 1 if _next.visible and seen > size.x - ARROW - 6.0 else 0
+			var side := -1 if _prev.visible and seen < ARROW + 10.0 else 1 if _next.visible and seen > _next.position.x - 5.0 and button.position.y > _next.position.y - 5.0 else 0
 			if side != 0:
 				turn(_page + side)
 				_run.accept_event()

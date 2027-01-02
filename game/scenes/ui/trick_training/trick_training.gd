@@ -16,7 +16,6 @@ var _hint: Label
 var _points: HBoxContainer
 var _button: Button
 var _animator: PetAnimator
-var _back: Button
 var _guided_done := false
 ## Como a mãozinha fala de cada gesto.
 const GESTURE_SAY := {
@@ -28,6 +27,9 @@ const GESTURE_SAY := {
 ## Folha em madeira ilustrada (a `Sheet` lê a meta ao abrir o conteúdo).
 func _init() -> void:
 	set_meta("sheet_wood", true)
+	set_meta("sheet_back", func() -> void:
+		Events.sheet_close_requested.emit()
+		TrickUi.open_nina())
 
 
 func _ready() -> void:
@@ -85,10 +87,6 @@ func _ready() -> void:
 	_button.custom_minimum_size.y = 52
 	_button.hide()
 	add_child(_button)
-	_back = WelcomeSheet._button("Voltar ao treino", false, 220.0, "TrickBack", func() -> void:
-		Events.sheet_close_requested.emit()
-		TrickUi.open_nina())
-	add_child(_back)
 	Events.state_changed.connect(_validate)
 	_hint.text = "Quando o cartão chegar ao anel, desenhe o %s no quadrado" % _gesture_name()
 	_refresh_points()
@@ -202,7 +200,6 @@ func attempt() -> void:
 	_track.show_box = false  # já aprendeu: o "Desenhe aqui" sai, fica só o Tiro mostrando o truque
 	_track.queue_redraw()
 	_animator.react(StringName(Database.progression.tricks[trick_id].animation))
-	_back.hide()
 	var done := StepCardUi.go_button("Pronto!", func() -> void: Events.sheet_close_requested.emit())
 	done.name = "TrickDone"
 	done.custom_minimum_size.y = 52

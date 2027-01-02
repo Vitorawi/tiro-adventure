@@ -281,9 +281,9 @@ func fit(area: Vector2, scale_by: float, left: float) -> void:
 	_word.pivot_offset = word.size / 2.0
 	_rare.position = at(0, 58.0 + s + 68.0, 360, 26).position
 	_rare.size = at(0, 0, 360, 26).size
-	_close.position = at(308, 4, 0, 0).position
-	_help.position = at(260, 4, 0, 0).position
-	_home.position = at(8, 5, 0, 0).position
+	_close.position = at(6, 4, 0, 0).position
+	_help.position = at(308, 4, 0, 0).position
+	_home.position = at(100, 5, 0, 0).position
 
 
 func side() -> float:
@@ -292,7 +292,7 @@ func side() -> float:
 
 func _round_button(node_name: String) -> Button:
 	var button := tap_button(func() -> void: pass, node_name, Vector2.ONE * 48.0 * k)
-	CookV2.contained(button, "close", button.size / 2.0, 40.0 * k, "Art")
+	BackArrow.art(button)
 	add_child(button)
 	return button
 

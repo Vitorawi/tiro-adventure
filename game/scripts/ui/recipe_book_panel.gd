@@ -357,7 +357,8 @@ func _make_book() -> void:
 	plate.dress(KitchenFx.art(HomeUi.DIR + "mission_go.png"), _all.size)
 	NotebookKit.text(_all, "Ver todas as receitas", Rect2(8, -2, 172, 41), [16, 15, 14], Color("fffbe9"), "Caption", 1, 0, Color("8a3c02"), 5)
 	_next = _round("BookNext", Rect2(314, bottom - 45.0, 46, 46), 1, func() -> void: step(1))
-	_back = _round("BookBack", Rect2(0, 8, 48, 48), -1, _step_back)
+	_back = _button("BookBack", Rect2(0, 8, 48, 48), _step_back)
+	BackArrow.art(_back)
 
 
 func _button(node_name: String, box: Rect2, action: Callable) -> Button:
@@ -430,8 +431,6 @@ func _make_bar() -> void:
 		var button := NotebookKit.tap(_bar, str(data.node), Rect2(0, 0, 84, 100), _on_tab.bind(id))
 		_tabs[id] = KitchenPanel.tab_face(button, data)
 		(_tabs[id].tab as ScreenTab).set_on(id == "book")
-	if _tabs.has("skills"):
-		_tabs.skills.seal.call("show_fresh", KitchenSkills.unseen() != "")
 
 
 func _place_parts() -> void:
@@ -754,7 +753,6 @@ func _on_tab(id: String) -> void:
 			close()
 		"cook": _to_kitchen("")
 		"invent": _to_kitchen("invent")
-		"skills": _to_kitchen("skills")
 
 
 ## Volta à cozinha que está por baixo, ou abre a da Casa.

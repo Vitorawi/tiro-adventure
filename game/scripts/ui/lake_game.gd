@@ -250,6 +250,7 @@ func _show_map(out: Dictionary) -> void:
 	if is_instance_valid(_skip):
 		_skip.position = Vector2(8.0, map._top() + 54.0)
 	map.show()
+	map.sync_bar()
 	map.enter(out)
 	guide.call("map_entered")
 
@@ -574,13 +575,17 @@ func _playing() -> bool:
 	return phase == "play" and _cover == null and not confirming and not is_instance_valid(helps) and not almanac_open() and not bool(guide.call("busy"))
 
 
+func map_free() -> bool:
+	return _on_map()
+
+
 func _on_map() -> bool:
 	return phase == "map" and _cover == null and not almanac_open() and bool(guide.call("lets_map"))
 
 
 func _finger_down(id: int, point: Vector2) -> void:
 	if _on_map():
-		if is_instance_valid(_skip) and _skip.holds(point):
+		if is_instance_valid(_skip) and _skip.holds(point) or map.bar.get_global_rect().has_point(point):
 			return
 		map.finger_down(id, to_u(point))
 		return

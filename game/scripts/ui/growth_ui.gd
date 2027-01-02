@@ -431,6 +431,7 @@ static func history() -> void:
 	book.name = "GrowthHistory"
 	book.set_meta("sheet_wood", true)
 	book.set_meta("sheet_size", "tall")
+	book.set_meta("sheet_back", func() -> void: open())
 	Events.sheet_requested.emit("Caderneta", book)
 
 
@@ -445,7 +446,6 @@ static func _build_history(box: VBoxContainer) -> void:
 	var info := GameState.growth_info()
 	var silk := GameState.silk_info()
 	box.add_theme_constant_override("separation", 8)
-	box.add_child(WelcomeSheet._button("Voltar ao crescimento", false, 250.0, "BackToGrowth", open))
 	var personality := PillarUi.personality_title()
 	box.add_child(personality)
 	var heading := StepCardUi.wood("Caderneta", 22)

@@ -52,7 +52,6 @@ var _next: TextureRect  # o próximo: a lápis, com a cor subindo conforme os pe
 var _paint := ShaderMaterial.new()
 var _level := -1.0  # quanto da cor já subiu, de 0 a 1
 var _card := Control.new()
-var _header := Control.new()
 var _places := GrowthPlaces.new()
 var _balloon: Balloon
 var _was_ready := false
@@ -124,9 +123,6 @@ func _init() -> void:
 	_hero.add_child(_card)
 	add_child(_places)
 	_places.picked.connect(choose)
-	_header.name = "GrowthHeader"
-	_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_header)
 	talk = PageTalk.new()
 	add_child(talk)
 	Events.state_changed.connect(refresh)
@@ -176,6 +172,12 @@ func _has_point(point: Vector2) -> bool:
 	return point.y < _bottom
 
 
+## Os botões da barra de baixo, antes do Sair (`FramePanel`).
+func bar_tabs() -> Array:
+	return [["GrowthTab", "Crescer", "res://assets/sprites/ui/notebook/part_tiro.png", func() -> void: pass],
+		["GrowthHistoryButton", "Caderneta", "res://assets/sprites/ui/notebook/part_book.png", func() -> void: GrowthUi.history()]]
+
+
 func place(area: Vector2, bottom: float) -> void:
 	size = area
 	_bottom = bottom
@@ -183,11 +185,6 @@ func place(area: Vector2, bottom: float) -> void:
 	var k := maxf(area.x / MEADOW.get_width(), area.y / MEADOW.get_height())
 	_back.size = MEADOW.get_size() * k
 	_back.position = Vector2((area.x - _back.size.x) / 2.0, 0.0)
-	_header.size = area
-	var close := round_button(_header, "CloseButton", "close", Vector2(area.x - 26.0, 28.0))
-	close.pressed.connect(func() -> void: FramePanel.close_current())
-	var book := round_button(_header, "GrowthHistoryButton", "book", Vector2(26.0, 28.0))
-	book.pressed.connect(func() -> void: GrowthUi.history())
 	_signature = ""
 	refresh()
 	if not _entered:
@@ -213,7 +210,7 @@ func refresh() -> void:
 	if _phase != str(info.phase):
 		_phase = str(info.phase)
 		_build_dogs()
-	_header.visible = lesson == ""
+	FramePanel.sync_current()
 	_build_places(gifts)
 	_mark_days()
 	_layout_hero()
@@ -960,17 +957,6 @@ static func current() -> GrowthPage:
 
 
 # --- Peças que outras páginas também usam (a do dia e noite) ---------------------------------------------------
-
-static func round_button(host: Control, node_name: String, piece: String, center: Vector2) -> Button:
-	var button := _bare_button()
-	button.name = node_name
-	button.size = Vector2(48, 48)
-	button.position = center - Vector2(24, 24)
-	host.add_child(button)
-	CookV2.contained(button, piece, Vector2(24, 24), 38.0, "Art")
-	Motion.press(button)
-	return button
-
 
 ## Botão sem desenho próprio (o desenho entra como filho).
 static func _bare_button() -> Button:

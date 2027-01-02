@@ -16,7 +16,6 @@ const CARDS_UP := 190.0
 const DOTS_UP := 207.0
 const BALLOON_UP := 396.0
 const FEET_UP := 424.0
-const CLOSE_UP := 158.0
 const TABS_UP := 104.0  # o topo da barra de abas
 const SPACE_AT := Vector2(8.0, 86.0)
 const BOOK_AT := Vector2(34.0, 40.0)  # o canto livre do alto
@@ -56,6 +55,8 @@ var _dots := Control.new()
 var _balloon := BagBalloon.new()
 var _book: Button
 var _leave: Button
+var _bar: Control  ## por cima do mapa, a barra de toda tela cheia (`ScreenBar`)
+var _bar_tabs: Array = []
 var _hopper := Timer.new()
 var _warmer := Timer.new()
 var _next_step: Control
@@ -259,17 +260,23 @@ func _float(host: Control) -> void:
 	Events.sheet_requested.connect(_on_sheet)
 	Events.sheet_close_requested.connect(_on_leave)
 	Events.world_requested.connect(_on_world)
-	_leave = BagBalloon._button("CloseButton", Rect2(0.0, 0.0, 60.0, 60.0), _stage)
-	var cross := MissionBalloon._picture(TextureRect.new(), _leave, "Art")
-	cross.texture = CookV2.file_texture("res://assets/sprites/ui/cook_v2/cv_close.png")
-	cross.position = Vector2(3.0, 3.0)
-	cross.size = Vector2(54.0, 54.0)
-	_leave.pressed.connect(func() -> void: _sink(false))
-	_leave.visible = only_item == ""
+	_bar = Control.new()
+	_bar.name = "BagBar"
+	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_bar)
+	ScreenBar.art(_bar)
+	var bag := AlbumCard.tap_button(func() -> void:
+		_sink(true)
+		host.call("show_screen", &"bag"), "WholeBag", Vector2(84, 100))
+	_leave = AlbumCard.tap_button(func() -> void: _sink(false), "CloseButton", Vector2(84, 100))
+	for one: Array in [[bag, "Mochila", HomeUi.tex("tab_bag")], [_leave, "Sair", load(ScreenBar.OUT)]]:
+		_bar.add_child(one[0])
+		_bar_tabs.append(ScreenBar.tab(one[0], one[1], one[2] as Texture2D))
 	_place()
 	if host.has_method("set_row2_blocker"):
 		_blocked_main = host
 		host.call("set_row2_blocker", "bag_page", true)
+		host.call("set_tabs_hidden", "bag_page", true)
 	var bar := host.find_child("WorldBar", true, false) as CanvasItem
 	if bar != null and bar.visible:
 		_world_bar = bar
@@ -287,6 +294,7 @@ func _sink(immediate: bool) -> void:
 			(pair[0] as Signal).disconnect(pair[1])
 	if is_instance_valid(_blocked_main):
 		_blocked_main.call("set_row2_blocker", "bag_page", false)
+		_blocked_main.call("set_tabs_hidden", "bag_page", false)
 	_blocked_main = null
 	if is_instance_valid(_world_bar):
 		_world_bar.visible = true
@@ -800,8 +808,6 @@ func _pick(id: String) -> void:
 ## O que muda na tela quando algo vem para a frente: brilho, Tiro e balão.
 func _enter_front() -> void:
 	_dots.visible = false
-	if _leave != null:
-		_leave.visible = false  # um X por vez: o do balão
 	_show_rays(true)
 	_sync_space(true)
 	var id := _sel
@@ -864,8 +870,6 @@ func _shut(quiet_end: bool = false) -> void:
 	_tiro.leave()
 	var remade := _remake_front()
 	_dots.visible = true
-	if _leave != null:
-		_leave.visible = true
 	_sync(true)
 	var at := _page_of(id) if id != "" else -1
 	var cell: BagCell = _shelves[at].cell_of(id) if at >= 0 else null
@@ -1311,7 +1315,11 @@ func _place() -> void:
 	_dots.position = Vector2(0.0, _base - DOTS_UP)
 	_balloon.position = Vector2(10.0, _base - BALLOON_UP)
 	if _leave != null:
-		_leave.position = Vector2(150.0, _base - CLOSE_UP)
+		var tall := ScreenBar.tall(size.x)
+		_bar.position = Vector2(0.0, size.y - tall)
+		_bar.size = Vector2(size.x, tall)
+		(_bar.get_node("Board") as Control).size = _bar.size
+		ScreenBar.place(_bar_tabs, size.x)
 	if _book == null and solo == "":
 		_book = CookV2.header_button(_stage, "BagRecipeBook", "book", BOOK_AT, PetNotebook.open.bind("recipes"))
 		_book.visible = false

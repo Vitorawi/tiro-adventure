@@ -38,6 +38,8 @@ var card := ""  ## peixe com o cartão aberto; "visit" = o raro
 var spots: Dictionary = {}  ## o que dá para tocar agora: nome -> Rect2 (u da tela)
 var world_end := 1450.0
 
+var bar: Control  ## a barra de baixo, a mesma de toda tela cheia
+var faces: Dictionary = {}  ## nome do botão -> ScreenTab
 var _pen := LakePen.new()
 var _fish: Array[Dictionary] = []  ## {id, band, place, x, y, wide, tall, ph, sp, span, px, py, dir, face, pop, known, stars, rare (estrelas do raro), best_q, best_cm, open}
 var _gates: Array[Dictionary] = []  ## {id, name, y, end, need, rod, open (0..1), shake}
@@ -94,7 +96,42 @@ static func art() -> Array:
 	return list
 
 
+## Lagoa · Almanaque · Ajuda · Sair.
+func _build_bar() -> void:
+	if bar != null:
+		return
+	bar = Control.new()
+	bar.name = "LakeBar"
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.size = Vector2(ScreenBar.WIDE, ScreenBar.TALL)
+	add_child(bar)
+	ScreenBar.art(bar)
+	for row: Array in [["LakeTabMap", "Lagoa", LakeArt.tex("rod_head_bamboo_rod"), "close"], ["LakeTabBook", "Almanaque", LakeArt.tex("book"), "book"],
+			["LakeTabHelp", "Ajuda", load("res://assets/sprites/ui/notebook/part_help.png"), "help"], ["LakeExit", "Sair", load(ScreenBar.OUT), "exit"]]:
+		var hit := str(row[3])
+		var button := AlbumCard.tap_button(func() -> void:
+			if hit == "exit" or game.map_free() and not scroll_only:
+				press(hit), str(row[0]), Vector2(84, 100))
+		bar.add_child(button)
+		faces[row[0]] = ScreenBar.tab(button, str(row[1]), row[2])
+	ScreenBar.place(faces.values())
+	(faces["LakeTabMap"] as ScreenTab).set_on(true, false)
+
+
+## Página nova no almanaque: a flor no canto do botão.
+func sync_bar() -> void:
+	var face := faces["LakeTabBook"] as ScreenTab
+	var old := face.button.get_node_or_null("NewDot")
+	var fresh := game.hud != null and game.hud._new
+	if fresh and old == null:
+		Marks.pin_novelty(face.button, face.corner(), 24.0, "NewDot")
+	elif not fresh and old != null:
+		old.free()
+
+
 func layout(height_u: float) -> void:
+	_build_bar()
+	bar.position.y = height_u - ScreenBar.TALL
 	height = height_u
 	size = Vector2(360.0, height)
 	scroll = clampf(scroll, 0.0, _max_scroll())
@@ -322,7 +359,7 @@ func _next_gate() -> void:
 		_burst(Vector2(180.0, height * 0.3), 22, [LakePen.SUN, Color("fff6c8"), Color("ffc93c")], 130.0)
 		Haptics.big()
 		for i in 6:
-			_send("coin", Vector2(180.0, height * 0.3), Vector2(290.0, _top() + 23.0), 26.0, func() -> void:
+			_send("coin", Vector2(180.0, height * 0.3), Vector2(290.0, _top() + 22.0), 26.0, func() -> void:
 				_bump.coin = 0.0
 				_coins = GameState.coins, i * 0.08)])
 	steps.append([1.9, func() -> void:
@@ -505,7 +542,7 @@ func _cast_here() -> void:
 
 
 func _max_scroll() -> float:
-	return maxf(0.0, world_end - height)
+	return maxf(0.0, world_end - height + ScreenBar.TALL)
 
 
 func _look(y: float, seconds: float) -> void:
@@ -846,8 +883,7 @@ func _slot(i: int) -> Rect2:
 
 
 func _tray_y() -> float:
-	var low := game.scene.safe_bottom if game != null and game.scene != null else 0.0
-	return height - low - TRAY - 10.0 + (1.0 - _tray) * (TRAY + 40.0 + low)
+	return height - ScreenBar.TALL - TRAY - 2.0 + (1.0 - _tray) * (TRAY + 30.0)
 
 
 ## A caixa de baixo: três varas (a água de cada uma, ou as estrelas que faltam) e o Pescar.
@@ -1007,35 +1043,23 @@ func _draw_hand() -> void:
 
 func _draw_bar_top() -> void:
 	var y := _top()
-	_pen.piece("wood_close", 26.0, y + 23.0, 44.0)
-	spots["exit"] = Rect2(0.0, y - 4.0, 52.0, 54.0)
-	_paper(54.0, y, 178.0, 44.0, 21.0)
+	_paper(10.0, y, 252.0, 44.0, 21.0)
 	var jump := float(_bump.star)
-	_pen.piece("star_on", 72.0, y + 21.0, 34.0 * (1.0 + 0.35 * sin(PI * clampf(jump / 0.3, 0.0, 1.0))))
+	_pen.piece("star_on", 30.0, y + 21.0, 34.0 * (1.0 + 0.35 * sin(PI * clampf(jump / 0.3, 0.0, 1.0))))
 	var label := "%d/%d" % [_total if _gates.is_empty() else mini(_total, _need), _need]
-	_pen.text(label, 92.0, y + 22.0, 18.0, LakePen.INK, "left")
-	var from := 92.0 + LakePen.text_width(label, 18) + 8.0
-	var wide := 188.0 - from
+	_pen.text(label, 50.0, y + 22.0, 18.0, LakePen.INK, "left")
+	var from := 50.0 + LakePen.text_width(label, 18) + 8.0
+	var wide := 216.0 - from
 	_pen.box(from, y + 15.0, wide, 14.0, 7.0, Color("8d5a2b"))
 	if _bar > 0.02:
 		_pen.box(from, y + 15.0, maxf(14.0, wide * _bar), 14.0, 7.0, Color("ffb92e"))
 		_pen.box(from + 4.0, y + 17.0, maxf(6.0, wide * _bar - 8.0), 4.0, 2.0, Color(1, 1, 1, 0.45))
-	_pen.piece("chest_closed" if not _gates.is_empty() else "trophy", 209.0, y + 21.0, 31.0)
-	spots["bar"] = Rect2(54.0, y - 2.0, 178.0, 50.0)
-	_pen.box(238.0, y + 3.0, 68.0, 38.0, 19.0, Color(0.29, 0.14, 0.03, 0.84))
+	_pen.piece("chest_closed" if not _gates.is_empty() else "trophy", 238.0, y + 21.0, 31.0)
+	spots["bar"] = Rect2(10.0, y - 2.0, 252.0, 50.0)
+	_pen.box(270.0, y + 3.0, 80.0, 38.0, 19.0, Color(0.29, 0.14, 0.03, 0.84))
 	var coin := float(_bump.coin)
-	_pen.piece("coin", 256.0, y + 22.0, 25.0 * (1.0 + 0.3 * sin(PI * clampf(coin / 0.25, 0.0, 1.0))))
-	_pen.text(str(_coins), 272.0, y + 22.0, 16.0, LakePen.CREAM, "left", 0.0, LakePen.INK, 30.0)
-	_pen.piece("wood_disc", 334.0, y + 22.0, 44.0)
-	_pen.piece("book", 334.0, y + 22.0, 29.0)
-	if game.hud != null and game.hud._new:
-		_pen.disc(349.0, y + 6.0, 7.0, Color.WHITE)
-		_pen.disc(349.0, y + 6.0, 5.4, LakeHud.DOT)
-	spots["book"] = Rect2(309.0, y - 4.0, 51.0, 54.0)
-	if card == "" and not quiet:
-		_pen.piece("wood_disc", 334.0, y + 74.0, 38.0)
-		_pen.text("?", 334.0, y + 73.0, 23.0, LakePen.INK)
-		spots["help"] = Rect2(309.0, y + 51.0, 51.0, 48.0)
+	_pen.piece("coin", 290.0, y + 22.0, 25.0 * (1.0 + 0.3 * sin(PI * clampf(coin / 0.25, 0.0, 1.0))))
+	_pen.text(str(_coins), 306.0, y + 22.0, 16.0, LakePen.CREAM, "left", 0.0, LakePen.INK, 40.0)
 
 
 func _draw_card() -> void:
@@ -1051,7 +1075,7 @@ func _draw_card() -> void:
 	var known := int(one.known) >= 2 or rare
 	var plain := not rare and not golden
 	var tall := 76.0 + (LakeTrio.TALL + 8.0 + (LakeTrio.RARE + 8.0 if known else 0.0) if plain else 84.0) + 66.0
-	var y := minf(float(one.py) - scroll + float(one.tall) * 0.5 + 42.0, height - tall - 20.0)
+	var y := minf(float(one.py) - scroll + float(one.tall) * 0.5 + 42.0, height - ScreenBar.TALL - tall - 8.0)
 	var x := 10.0
 	var tip := clampf(float(one.px), 40.0, 300.0)
 	var k := 1.0 if Motion.reduced else clampf(_card_t / 0.24, 0.0, 1.0)
