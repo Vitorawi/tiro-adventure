@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,6 +26,12 @@ SIDE = {"apple": (0, 190, 2.2), "sunflower": (1, 96, 2.5), "corn": (2, 110, 2.5)
 TALL = {"gate": (0, 126, 3), "line": (1, 126, 3), "arrow": (2, 52, 3), "oak": (3, 250, 2), "poplar": (4, 92, 2.2),
         "house": (5, 330, 2), "silo": (6, 310, 2), "tractor": (7, 170, 2.2), "cow": (8, 120, 2.2), "sheep": (9, 92, 2.2),
         "glass": (10, 210, 2), "hay": (11, 150, 2.2)}
+# Beiras dos cantos novos do caminho: rio (linha 1), outono (linha 2) e noite de festa (linha 3).
+SIDE2 = {"willow": (0, 230, 2), "reeds": (1, 92, 2.5), "boat": (2, 150, 2.2), "rocks": (3, 112, 2.5),
+         "maple": (4, 200, 2.2), "maple_red": (5, 200, 2.2), "pine": (6, 130, 2.2), "mushrooms": (7, 84, 2.5),
+         "leaves": (8, 104, 2.5), "stump": (9, 84, 2.5), "lantern": (10, 64, 2.5), "stall": (11, 210, 2.2)}
+# Poderes desenhados para outros joguinhos: a cópia mora aqui porque a pasta do passeio é outro pacote.
+BORROWED = {"bubble": "ui/leash/course/bubble.png", "turbo": "ui/leash/course/power_turbo.png", "letter": "ui/yard/letter_t.png"}
 # As três pistas iguais viram uma peça só, de ponta a ponta da estrada (315 u).
 WIDE = {"gate_wide": (0, 334, 2.4), "line_wide": (1, 334, 2.4), "log_wide": (2, 312, 2.4), "fence_wide": (3, 312, 2.4),
         "puddle_wide": (4, 316, 2.4)}   # sobram na folha os fardos em fila
@@ -57,6 +63,45 @@ def save(piece: str, img: Image.Image, wide: float, density: float) -> None:
     canvas.paste(img.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"), (M, M))
     canvas.save(OUT / f"{piece}.png", optimize=True)
     images[piece] = {"w": round(canvas.width / density, 1), "h": round(canvas.height / density, 1)}
+
+
+def birds() -> None:
+    """A gralha de frente: quatro quadros na mesma caixa, com o corpo sempre no mesmo lugar."""
+    img = Image.open(SRC / "gralha.webp").convert("RGBA")
+    for i, x in enumerate((187, 575, 963, 1347)):
+        box = img.crop((x - 215, 80, x + 215, 420)).convert("RGBa").resize((430, 340), Image.LANCZOS).convert("RGBA")
+        box.save(OUT / f"bird_{i}.png", optimize=True)
+        images[f"bird_{i}"] = {"w": 150, "h": 118.6}
+
+
+def double_disc() -> None:
+    """O disco "2x": a mesma moeda do turbo, com o meio liso e o número."""
+    img = Image.open(OUT.parents[2] / "ui/leash/course/power_turbo.png").convert("RGBA")
+    w, h = img.size
+    a = np.array(img).astype(float)
+    y, x = np.mgrid[0:h, 0:w]
+    r = np.hypot((x - w / 2) / (w / 2), (y - h / 2) / (h / 2))
+    edge = np.clip((.84 - r) / .03, 0, 1)[..., None]
+    gold = np.array([255, 205, 70]) * (1.06 - .16 * (y / h))[..., None]
+    a[..., :3] = a[..., :3] * (1 - edge) + gold.clip(0, 255) * edge
+    img = Image.fromarray(a.clip(0, 255).astype("uint8"))
+    font = ImageFont.truetype(str(next((ROOT / "game/assets/fonts").glob("Fredoka*.ttf"))), round(h * .50))
+    try:
+        font.set_variation_by_axes([700, 100])
+    except (OSError, ValueError):
+        pass
+    ImageDraw.Draw(img).text((w / 2, h * .49), "2x", font=font, anchor="mm", fill=(255, 250, 232), stroke_width=round(h * .055), stroke_fill=(122, 66, 20))
+    img.save(OUT / "double.png", optimize=True)
+
+
+def autumn_leaves() -> None:
+    """A folha que cai no outono: a do quintal com a cor virada."""
+    leaf = np.array(Image.open(OUT.parents[1] / "yard/rain/leaf_0.png").convert("RGBA")).astype(float)
+    lum = leaf[..., :3].max(2, keepdims=True) / 255
+    for name, tone in (("fall_0", (250, 176, 44)), ("fall_1", (222, 84, 40))):
+        out = leaf.copy()
+        out[..., :3] = lum ** .8 * np.array(tone) * 1.15
+        Image.fromarray(out.clip(0, 255).astype("uint8")).save(OUT / f"{name}.png", optimize=True)
 
 
 def grow(piece: str, top: float, low: float, extra: float, density: float) -> None:
@@ -115,7 +160,11 @@ def main() -> None:
     cells("obst", OBST)
     cells("beira", SIDE)
     cells("altas", TALL)
+    cells("lados2", SIDE2)
     cells("largas", WIDE, 2)
+    birds()
+    double_disc()
+    autumn_leaves()
     grow("line", .70, .88, 32, 3)
     grow("gate", .66, .88, 6, 3)
     grow("line_wide", .76, .84, 32, 2.4)
@@ -138,6 +187,10 @@ def main() -> None:
     loop(Image.open(SRC / "chao.webp"), 256).resize((1024, 1024), Image.LANCZOS).save(OUT / "ground.png")
     back = Image.open(SRC / "fundo.webp").convert("RGB")
     back.resize((1440, round(1440 * back.height / back.width)), Image.LANCZOS).save(OUT / "back.png")
+    for place in ("rio", "outono", "noite"):
+        Image.open(SRC / f"fundo_{place}.webp").convert("RGB").resize((1440, 630), Image.LANCZOS).save(OUT / f"back_{place}.png")
+    for piece, origin in BORROWED.items():
+        Image.open(OUT.parents[2] / origin).save(OUT / f"{piece}.png", optimize=True)
     # o alto e o lado dos fardos: a frente de um fardo da fila, deitada, com a corda atravessada e a junta no fim
     face = Image.open(SRC / "largas.webp").convert("RGB").crop((1722, 1322, 1998, 1438)).transpose(Image.ROTATE_90)
     tile = Image.new("RGB", (face.width * 2, face.height))

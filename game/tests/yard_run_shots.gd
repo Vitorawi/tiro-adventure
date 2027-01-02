@@ -70,6 +70,7 @@ func _run() -> void:
 		if "aula" in only: await _lesson()
 		if "jogo" in only: await _match()
 		if "fim" in only: await _end()
+		if "poderes" in only: await _toys()
 	print("CAPTURAS: ", folder)
 	quit(0)
 
@@ -131,6 +132,31 @@ func _answer(game: Control) -> void:
 	var act := str(game.get("_need"))
 	if act != "":
 		game.call("gesture", act)
+
+
+## Uma foto logo depois de cada poder, da bolha estourada, do que o turbo derruba e da gralha chegando.
+func _toys() -> void:
+	var game := await _open(level)
+	_robot(game, skill, 5)
+	var done := {}
+	for i in 110:
+		var run: Object = game.get("run")
+		await _play(game, 0.4)
+		for toy: String in ["magnet", "double", "turbo", "spring", "fly"]:
+			if float(run.get(toy)) > 0.0 and not done.has(toy):
+				done[toy] = true
+				await save("n%d_%s" % [level, toy])
+				break
+		if bool(run.get("bubble")) and not done.has("bubble"):
+			done["bubble"] = true
+			await save("n%d_bubble" % level)
+		for thing: Dictionary in run.get("things"):
+			var gap := float(thing.d) - float(run.get("dist"))
+			if thing.kind == "bird" and gap > 350.0 and gap < 1100.0 and not done.has("bird"):
+				done["bird"] = true
+				await save("n%d_bird" % level)
+		if i in [6, 45, 75]:
+			await save("n%d_%d" % [level, i])
 
 
 func _match() -> void:
