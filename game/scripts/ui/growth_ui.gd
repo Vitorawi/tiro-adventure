@@ -372,7 +372,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 					view.hint = "No quintal ou na lagoa"
 				"play_run":
 					view.action = "Brincar"
-					view.hint = "Corrida no quintal" if GameState.yard_open("run") else "Abre com o primeiro leite"
+					view.hint = "Corrida no quintal" if GameState.yard_open("run") else "Abre no primeiro portão"
 				"trick_learned":
 					view.action = "Treinar"
 					view.hint = "Aula do Tiro"

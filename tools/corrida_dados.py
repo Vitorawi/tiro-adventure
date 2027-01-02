@@ -1,3 +1,6 @@
+# GERA game/data/yard_run.json (níveis, metas, trechos e tempos da Corrida do quintal). Rode dentro de game/:
+#   python3 ../tools/corrida_dados.py
+# Depois meça com tests/yard_run_measure.gd. Não edite o JSON à mão.
 import json
 S=[]
 def s(id,mn,rows,mx=99): S.append({"id":id,"min":mn,"max":mx,"rows":rows})

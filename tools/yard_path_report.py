@@ -2,7 +2,7 @@
 
 Lê os pontos medidos por game/tests/yard_path_measure.gd (um f<fase>.json por fase) e refaz as
 estrelas com os cortes atuais dos JSON. As fases 6 a 10 abrem com o primeiro portão (8 estrelas) e as
-11 a 15 com o segundo (18); destas, só 11 a 13 são medidas (ainda por pontos). Uso:
+11 a 15 com o segundo (18); destas, só 11 a 13 são medidas. Uso:
   py -X utf8 -I tools/yard_path_report.py <pasta com f1.json...f13.json> [segundos de menu por partida]
 """
 import json
@@ -13,12 +13,13 @@ from pathlib import Path
 
 GAME = Path(__file__).resolve().parent.parent / "game" / "data"
 CUTS = {}
-for name, first in (("yard_ball", 1), ("yard_rain", 2)):
-    for index, level in enumerate(json.loads((GAME / f"{name}.json").read_text(encoding="utf-8"))["levels"]):
-        if first + index * 2 > 13:
-            break
-        # Fase sem objetivo próprio conta pontos: 1 estrela por terminar.
-        CUTS[first + index * 2] = level["goal"]["need"] if "goal" in level else [1, *level["paws"]]
+LEVELS = {kind: json.loads((GAME / f"{name}.json").read_text(encoding="utf-8"))["levels"]
+          for kind, name in (("ball", "yard_ball"), ("catch", "yard_rain"), ("run", "yard_run"))}
+WAY = json.loads((GAME / "growth.json").read_text(encoding="utf-8"))["week_play"]["path"]["stages"]
+for phase, (kind, at) in enumerate(WAY[:13], 1):
+    level = LEVELS[kind][int(at) - 1]
+    # Fase sem objetivo próprio conta pontos: 1 estrela por terminar.
+    CUTS[phase] = level["goal"]["need"] if "goal" in level else [1, *level["paws"]]
 folder = Path(sys.argv[1])
 menu = float(sys.argv[2]) if len(sys.argv) > 2 else 15.0
 people = {}

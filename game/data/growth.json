@@ -301,7 +301,7 @@
         {
           "id": "run",
           "how": "Brinque de Corrida no quintal.",
-          "explain": "Jogue a Corrida no quintal: deslize para trocar de faixa e desviar. Ela abre com o primeiro leite.",
+          "explain": "Jogue a Corrida no quintal: deslize para trocar de pista, pular e abaixar. Ela abre depois do primeiro portão.",
           "type": "stat",
           "counter": "play_run",
           "qty": 1,

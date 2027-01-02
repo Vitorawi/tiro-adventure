@@ -204,6 +204,10 @@ func path(stage: int, stars: int = 0) -> int:
 ## Uma partida inteira da Chuva de petiscos ou da Corrida no quintal (o relógio injetado anda o tempo da partida).
 func arcade(kind: String) -> void:
 	action("quintal")
+	if kind == "run":
+		state.advance_clock(40.0)
+		verify.call(load("res://tests/helpers/yard_run_bot.gd").call("play", state, "medium").get("done", false), "Partida da Corrida")
+		return
 	var round: Dictionary = state.start_yard_round(kind)
 	if kind == "catch":
 		# A Chuva nova é refeita pelo motor: relatório vazio = 0 ponto, só conta a partida.

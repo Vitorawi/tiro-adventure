@@ -731,8 +731,7 @@ func _handle(events: Array[Dictionary]) -> void:
 
 # --- Dedo ------------------------------------------------------------------------------------------------------------
 
-## Arrasto relativo: encostar não move nada; `dx` do dedo × `move.gain` = px do Tiro. O excesso na beirada é jogado fora
-## (o alvo é preso ali a cada movimento), então voltar responde na hora. Um dedo manda; se ele sai, o outro assume sem salto.
+## Deslizar em qualquer lugar da tela: lados trocam de pista, cima pula, baixo abaixa; um toque curto também pula.
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
@@ -859,7 +858,8 @@ func _tutorial_tick(delta: float) -> void:
 			_drop_fingers()
 			_start_match(false)
 		return
-	if run.phase != "run":
+	if run.phase != "run" or not _acts.is_empty():   # o gesto feito entra no próximo passo: o mundo volta a andar
+		_waiting = false
 		_lesson_done()
 		return
 	var next := _ahead(run.lane)

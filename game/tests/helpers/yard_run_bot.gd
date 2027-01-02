@@ -122,3 +122,11 @@ static func run_match(match_plan: Dictionary, skill: String, seed: int) -> Objec
 		run.call("step", brain.acts())
 		run.call("take_events")
 	return run
+
+
+## Uma partida inteira pelas regras do jogo: começa a fase aberta, o robô corre e o `GameState` refaz e paga.
+static func play(state: Node, skill: String = "good", level: int = 0) -> Dictionary:
+	var round: Dictionary = state.call("start_yard_round", "run", level)
+	if round.has("error"):
+		return round
+	return state.call("yard_run_finish", int(round.id), run_match(round.plan, skill, 1).call("report"))

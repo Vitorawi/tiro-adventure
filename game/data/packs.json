@@ -3,7 +3,7 @@
   "packs": {
     "quintal": {
       "name": "Quintal do Tiro",
-      "folders": ["res://assets/sprites/ui/yard/ball", "res://assets/sprites/ui/yard/rain", "res://assets/sprites/ui/trick/play"],
+      "folders": ["res://assets/sprites/ui/yard/ball", "res://assets/sprites/ui/yard/rain", "res://assets/sprites/ui/yard/run", "res://assets/sprites/ui/trick/play"],
       "keep": [
         "res://assets/sprites/ui/yard/ball/ball_*.png",
         "res://assets/sprites/ui/yard/ball/balloon_pink.png",
