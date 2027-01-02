@@ -42,6 +42,15 @@ func _run() -> void:
 	dog.set_process(false)
 	check(state.get("growth").phase == "teething", "o atalho abre no Dentinhos")
 	var target: TextureRect = pet.get("_dog_sprite")
+	# o rostinho dele (missões, pedidos, conversas, caderneta) é sempre o da fase, nunca o pixel antigo
+	var art: GDScript = load("res://scripts/ui/dog_art.gd")
+	var look: Dictionary = state.call("dog_look")
+	var faces := {"missões": load("res://scripts/ui/quest_art.gd").call("face", "tiro"), "alto da tela": load("res://scripts/ui/home_ui.gd").call("head_texture"),
+		"cabeça": art.call("head"), "de frente": art.call("front"), "retrato": look.portrait, "de frente na ficha": look.idle_front}
+	for place: String in faces:
+		var face: Texture2D = load(faces[place]) if faces[place] is String else faces[place]
+		var file: Texture2D = (face as AtlasTexture).atlas if face is AtlasTexture else face
+		check(file != null and file.resource_path.begins_with("res://assets/sprites/dogs/tiro/dentinhos/"), "rostinho da fase em " + place)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dog_home_dentinhos.json"))
 	for id: String in data.clips:
 		dog.call("_play", StringName(id), 1)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Recorta as folhas do cachorro dos joguinhos (estilo "game") no conjunto único que todos os joguinhos usam.
-Entrada: tools/art/tiro/jogo/fonte/<folha>.webp + as pranchas de pose (tools/tiro_jogo_pranchas.py).
+Entrada: tools/art/tiro/jogo/fonte/<folha>.webp + pranchas.json (de qual folha e lugar sai cada pose; escrito uma vez, não muda).
 Saída: game/assets/sprites/dogs/tiro/puppy/game/<pose>.png e game/data/dog_tiro_puppy.json (tamanho e pontos de cada pose).
 Todas as poses saem no MESMO tamanho de cachorro: `u` diz a escala de cada desenho. O tamanho em cada joguinho mora em data/dog_scenes.json.
 Depois: godot --headless --path game --import. Uso: python3 tools/tiro_jogo_art.py [--folha /tmp/conferir]"""
@@ -137,7 +137,7 @@ def run_back(images: dict) -> None:
 
 
 def main() -> None:
-    plan = json.loads((ART / "pranchas.json").read_text())   # gravado por tiro_jogo_pranchas.py
+    plan = json.loads((ART / "pranchas.json").read_text())   # de qual folha e lugar sai cada pose
     OUT.mkdir(parents=True, exist_ok=True)
     old = old_points()
     by_hand = json.loads((ART / "pontos_pose.json").read_text())

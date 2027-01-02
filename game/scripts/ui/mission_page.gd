@@ -11,6 +11,8 @@ const ASIDE := 1.9       # frase por um instante
 const SWIPE := 44.0
 const TAP := 10.0
 const TIRO_SIZE := Vector2(512.0, 432.0)
+const TIRO_TALL := 0.617  # altura dele no quadro: o bebê e o Dentinhos
+const TIRO_TALL_TEEN := 0.671
 const TIRO_BASE := 369.5  # das patas até o topo do quadro
 const NEWS_H := 212.0
 const NEWS_W := 300.0
@@ -839,8 +841,12 @@ func _make_tiro() -> void:
 	_animator.setup(_tiro)
 
 
+## Ele inteiro entre a trilha e a prateleira: se não couber, o desenho todo fica menor, com as patas no mesmo lugar.
 func _tiro_at() -> Vector2:
-	return Vector2(float(_layout.x0) + 180.0 - TIRO_SIZE.x / 2.0, float(_layout.tiro_feet) - TIRO_BASE)
+	var tall := TIRO_SIZE.y * (TIRO_TALL_TEEN if not DogArt.home_clips().is_empty() else TIRO_TALL)
+	var fit := minf(1.0, (float(_layout.tiro_feet) - (_layout.road as Rect2).end.y - 4.0) / tall)
+	_tiro.size = TIRO_SIZE * fit
+	return Vector2(float(_layout.x0) + 180.0 - TIRO_SIZE.x * fit / 2.0, float(_layout.tiro_feet) - TIRO_BASE * fit)
 
 
 func _show_tiro() -> void:

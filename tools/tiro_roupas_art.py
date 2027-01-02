@@ -4,7 +4,7 @@
 Entrada: tools/art/tiro/home/<fase>/fonte/roupas/acessorios.webp (16 peças, grade 4x4) e corpo.webp (ele vestido com cinco roupas e,
          na última célula, sem nada: a roupa é o que mudou), mais as folhas já geradas por `tiro_home_art.py`.
 Saída:   game/assets/sprites/dogs/tiro/<fase>/wear/<peça>.png, over_<folha>.png e game/data/dog_wear_<fase>.json (GERADOS).
-Uso:     python3 tools/tiro_roupas_art.py [--conferir pasta]   (depois de tiro_home_art.py); depois `--import`.
+Uso:     python3 tools/tiro_roupas_art.py [fase] [--conferir pasta]   (depois de tiro_home_art.py); depois `--import`.
 
 A peça só anda e gira com a parte do corpo dela: nunca estica. `over_*` diz o que passa por cima da roupa em cada quadro
 (queixo, focinho, língua, pata na boca). Medidas no quadro virtual da home (1016x857).
@@ -20,7 +20,7 @@ import tiro_home_art as home
 ROOT, PHASE, CANVAS = home.ROOT, home.PHASE, home.CANVAS
 SRC = ROOT / f"tools/art/tiro/home/{PHASE}/fonte/roupas"
 OUT = ROOT / f"game/assets/sprites/dogs/tiro/{PHASE}/wear"
-K = 575 / 520                                   # px do vídeo 480x640 -> quadro virtual
+K = home.TALL / 520                                   # px do vídeo 480x640 -> quadro virtual
 v = lambda x, y: (507 + (x - 239.5) * K, 734 + (y - 598) * K)
 HEAD, NECK, BODY = (507, 185), (507, 486), (507, 560)     # onde cada parte segura a peça, com ele parado
 # peça: (célula, parte, largura, x e y do meio dela no quadro, ponto da peça que fica ali: 0 = em cima, 1 = embaixo)
@@ -51,6 +51,8 @@ NO_SUIT = (13, 82)          # rolando, a roupa de corpo sai entre estes quadros 
 OVER = (300, 330, 720, 740)  # parte do quadro virtual que as máscaras cobrem
 OVER_K = .5
 
+home.adjust(globals(), "roupas")
+
 
 def grab():
     sheet = Image.open(SRC / "acessorios.webp").convert("RGBA")
@@ -80,7 +82,7 @@ def suits():
     where = np.zeros(bare.shape[:2], np.uint8)
     where[30:420, 60:720] = 255
     b = home.box(cells[5])
-    k = 575 / (b[3] - b[1])
+    k = home.TALL / (b[3] - b[1])
     for name, cell in SUITS.items():
         _, move = cv2.findTransformECC(gray(bare), gray(flat(cells[cell])), np.eye(2, 3, dtype=np.float32), cv2.MOTION_EUCLIDEAN,
                                        (3, 200, 1e-6), where, 5)
@@ -178,7 +180,7 @@ def rolling(i, rest):
     b = min(k for k in keys if k >= i)
     t = 0 if a == b else (i - a) / (b - a)
     row = [p + (q - p) * t for p, q in zip(ROLLING[a], ROLLING[b])]
-    k = 575 / rest[0] * home.lying(i)
+    k = home.TALL / rest[0] * home.lying(i)
     spot = lambda x, y: (home.CENTER_X + (x - rest[2]) * k, home.FOOT_Y + (y - rest[1]) * k)
     hx, hy = spot(row[0], row[1])
     nx, ny = spot(row[3], row[4])

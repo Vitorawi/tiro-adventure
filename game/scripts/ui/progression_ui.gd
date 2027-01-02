@@ -823,9 +823,9 @@ static func _growth_silhouette(goal: Dictionary, value: int, px: int) -> Control
 	var info := GameState.growth_info()
 	var phase: Dictionary = info.phases[index]
 	if value >= int(goal.get("target", 1)):
-		var photo := UiKit.icon(load(str(phase.art.portrait)), px)
+		var photo := UiKit.icon(load(DogArt.head(str(phase.id))), px)
 		photo.name = "GrowthGoalPhoto"
-		if str(phase.body) != "puppy":
+		if not DogLook.is_illustrated(photo.texture):
 			photo.material = DogLook.material()
 			(photo.material as ShaderMaterial).set_shader_parameter("coat", float(phase.coat))
 		return photo

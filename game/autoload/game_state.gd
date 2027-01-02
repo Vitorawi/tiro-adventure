@@ -8571,7 +8571,7 @@ func dog_look() -> Dictionary:
 			total += minf(1.0, float(growth.phase_moments.get(id, 0)) / maxf(1.0, growth.phase_need(id)))
 		coat = 0.3 + 0.4 * total / 3.0
 	return {"body": body, "dir_pet": art.home.clips, "dir_world": art.map.sprites,
-		"portrait": art.home.portrait, "idle_front": art.home.front, "coat": coat,
+		"portrait": DogArt.head(), "idle_front": DogArt.front(), "coat": coat,
 		"clip_fallback": art.home.clip_fallback, "sheen": silk_sheen()}
 
 

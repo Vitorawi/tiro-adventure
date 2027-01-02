@@ -75,7 +75,7 @@ static func face(npc: String) -> Texture2D:
 
 ## O Tiro de frente até o peito, na fase de agora: o alto da pose sentada, com a mesma folga em toda fase.
 static func tiro_bust() -> Texture2D:
-	var path := str(GameState.dog_look().idle_front)
+	var path := DogArt.front()
 	var key := "bust:" + path
 	if not _cache.has(key):
 		var whole := _load(path)

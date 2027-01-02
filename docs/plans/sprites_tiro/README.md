@@ -3,13 +3,27 @@
 Pedido do Vitor (01/01/2027): tudo do cachorro separado e fácil de trocar, porque um dia haverá outros cachorros (a pessoa manda a
 foto). Isso é futuro: aqui só a estrutura. Ele escolheu para os joguinhos o estilo "1. Bem perto da home".
 
+**Três textos, um para cada coisa:**
+- este README: como está organizado, as regras e onde o Tiro aparece;
+- [FASE_NOVA.md](FASE_NOVA.md): o passo a passo para desenhar e ligar uma fase nova;
+- [PROMPTS.md](PROMPTS.md): os pedidos ao Scenario que deram certo, com modelo e preço.
+
 ## Os três estilos
 
-| Estilo | Para quê | Onde mora (bebê) |
+| Estilo | Para quê | Onde mora (bebê; o Dentinhos é igual, em `dogs/tiro/dentinhos/`) |
 |---|---|---|
 | `home` | principal, detalhado: home, rostinho, retratos, leitor do Caderno | `assets/sprites/dogs/tiro/puppy/home/` |
 | `game` | joguinhos, cozinha, lagoa, cartões de brincar e truques, Caderno, Mochila | `assets/sprites/dogs/tiro/puppy/game/` (151 poses) |
 | `map` | o pequeno que anda nos mapas | `assets/sprites/dogs/tiro/puppy/map/` |
+
+### Qual desenho cada fase usa hoje
+
+| Fase | Home | Joguinhos, cozinha, pesca, truques | Mapa |
+|---|---|---|---|
+| Recém-chegado e Filhotinho | bebê | bebê | bebê |
+| Dentinhos | Dentinhos novo (e as roupas) | Dentinhos novo | jovem antigo |
+| Aventureiro | jovem antigo, em pixel | bebê | jovem antigo |
+| Mocinho e Adulto | adulto antigo, em pixel | bebê | antigos |
 
 ## Os arquivos que mandam
 
@@ -27,12 +41,12 @@ nem crie um desenho dele só para uma tela: use uma pose que já existe ou acres
 - **Trocar um desenho dos joguinhos:** troque a folha em `tools/art/tiro/jogo/fonte/`, rode `python3 tools/tiro_jogo_art.py` e o
   `--import`. Muda em todas as telas juntas.
 - **Pose nova:** ponha na folha, dê o nome em `tools/tiro_jogo_art.py` e use em `dog_scenes.json`.
-- **Outra fase com desenho próprio (Dentinhos em diante):** faça o conjunto com os mesmos nomes de pose, ligue em
-  `bodies.<corpo>.game` e mude `phases.<fase>.game`. Nenhum joguinho muda.
+- **Outra fase com desenho próprio:** [FASE_NOVA.md](FASE_NOVA.md). Nenhum joguinho muda.
+- **Rostinho numa tela:** `DogArt.head()` (só a cabeça) ou `DogArt.front()` (corpo inteiro, de frente), sempre da fase de agora.
 - **Outro cachorro:** uma entrada nova em `dogs`, com as mesmas chaves, e `active`.
 - `DogArt.problems()` (testes `dog_art_test` e `content_test`) acusa pose ou arquivo que falta.
 
-## Receita das folhas (desenhos refeitos em 02/01/2027)
+## Folhas do bebê (refeitas em 02/01/2027)
 
 Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência sempre". O desenho antigo nunca é referência de aparência.
 
@@ -73,7 +87,7 @@ Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência semp
 - O passeio de coleira (depois do Dentinhos) usa os desenhos antigos; só o endereço já está na ficha (`walk`).
 - As ilustrações de cena do Álbum, da história e das ajudas são pinturas inteiras com o Tiro dentro; não trocam pela ficha.
 
-## Animar de verdade (clipes, 02/01/2027)
+## Clipes e truques do bebê (02/01/2027)
 
 Poses desenhadas uma a uma não viram movimento: em laço o cachorro "samba". Distorcer a imagem também não vale (recusado).
 Para um movimento novo: vídeo curto no Scenario a partir do desenho sentado do conjunto (primeiro e último quadro iguais, câmera
@@ -141,7 +155,9 @@ em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créd
 | Onde aparece | De onde vem | Situação |
 |---|---|---|
 | Home, chegada, comer, banho, dormir | ficha `home` (clipes); peças da caixinha em `home.pictures.arrival_*` | certo |
-| Rostinho do alto, avatares, falas, balões | ficha `home` (cabeça) | certo |
+| Rostinho do alto, avatares, falas, balões | ficha `home` (cabeça, `DogArt.head()`) | certo |
+| Missões, pedidos da cozinha e da oficina, conversas, caderneta do crescimento, postal do passeio | `DogArt.head()` / `front()` | Dentinhos ligado em 02/01/2027 (mostravam o antigo em pixel) |
+| Provador da loja, treino da Nina, Copinhos | home da fase, com as roupas | certo |
 | Crescimento e cerimônia | ficha `home.growth` + poses do conjunto | certo |
 | Caderno: o Tiro que lê (8 poses) | ficha `home.reader` | refeito em 02/01/2027 (`tools/caderno_art.py`) |
 | Caderno: aba Tiro, disco Truques, "Serve" | ficha `home.pictures.face` | ligado em 02/01/2027 |

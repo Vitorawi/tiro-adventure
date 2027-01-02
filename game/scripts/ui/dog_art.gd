@@ -51,6 +51,18 @@ static func home_wear() -> Dictionary:
 	return _home_clips.get(path, {})
 
 
+## Ele inteiro, sentado de frente, e só o rosto, como é na home naquela fase (sem dizer qual, a de agora).
+static func front(id: String = "") -> String:
+	var at := stage(id)
+	return home(str(at.game), "growth") if at.has("clips") else home(str(at.home), "front")
+
+
+static func head(id: String = "") -> String:
+	var at := stage(id)
+	if not at.has("clips"): return home(str(at.home), "portrait")
+	return str((JSON.parse_string(FileAccess.get_file_as_string(str(at.clips))) as Dictionary).portrait) if id != "" and id != phase else str(home_clips().portrait)
+
+
 static func body(id: String) -> Dictionary:
 	return dog().bodies[id]
 
@@ -102,11 +114,7 @@ static func still(id: String) -> Texture2D:
 
 ## Esta imagem é do cachorro ilustrado (sem o material de pelagem do pixel)?
 static func is_illustrated(path: String) -> bool:
-	for entry: Dictionary in dog().bodies.values():
-		var sheets := str(entry.home.get("sheets", ""))
-		if sheets != "" and path.begins_with(sheets):
-			return true
-	return not home_clips().is_empty() and path.begins_with(str(home_clips().dir))
+	return path.begins_with("res://assets/sprites/dogs/")
 
 
 ## Dados dos desenhos das salas: "pet_data" (quadro a quadro) e "figure_data" (por peças).
