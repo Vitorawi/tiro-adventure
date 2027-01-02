@@ -2,7 +2,10 @@
 
 ## Estado atual
 
+- **02/01/2027, versão 0.1.9 preparada (branch `claude/project-thread-q81tfg`, NÃO enviada: espera o OK do Vitor):** junta o alto da cozinha, o Tiro do Caderno, os truques animados, o Dentinhos novo e a corrida em três pistas. Na fase Dentinhos a corrida ainda mostra o bebê (`"only": "puppy"` na cena `run` de `dog_scenes.json`; tirar quando as oito poses `run2_*` existirem). `growth_visual_test` falha só porque o Dentinhos ilustrado da home ainda não veste roupas nem usa o shader pixel.
+
 - **02/01/2027, treino e show de truques mais profissionais (branch `claude/project-thread-gpvzhp`, não publicado):** cada truque é um clipe desenhado, o Tiro pisa na plataforma, fundos limpos. Ver o último parágrafo do `CLAUDE.md`. Falta: o Vitor ver e juntar à próxima versão.
+- **02/01/2027, corrida do quintal em três pistas (branch `claude/project-thread-71pvwn`, não publicado):** pronta com aula, 10 níveis e encaixe no caminho. Ver `docs/plans/corrida/01_JOGO.md`. Falta: o Vitor ver, o iPhone de verdade e as outras fases do Tiro.
 
 **Comprar do Feirante na mesma cena da Encomenda (02/01/2027, só na branch `claude/project-thread-mp2xlb`, em cima da 0.1.7, esperando o Vitor ver).** Pedido dele: trocar de aba e mudar "só a interface da compra em si", com o mesmo personagem e o mesmo fundo. Na carroça existe UMA cena, a da `BoxBoard` (Feirante, fundo, nível, moedas, "?" e balão), em todas as abas; `BoxBoard.set_shop(true)` só esconde o que é da caixa (`_job`) e a `MarketStall` põe o balcão no lugar dela (`_shared`). Fala, comemoração e moedas da compra passam pela `BoxBoard` (`shop_say`, `cheer`, `land_coins`); o "?" em Comprar volta à Encomenda e explica. As bancas da vovó e da Vila não mudaram. `SAVE_VERSION` 47.
 

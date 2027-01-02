@@ -450,6 +450,9 @@ func pursue(goal: Dictionary, qid: String) -> bool:
 	if key in ["play_air", "play_run"]:
 		var arcade_kind := key.trim_prefix("play_")
 		action("quintal")
+		if arcade_kind == "run":
+			state.advance_clock(40.0)
+			return bool(load("res://tests/helpers/yard_run_bot.gd").call("play", state, "medium").get("done", false))
 		var arcade_round: Dictionary = state.start_yard_round(arcade_kind)
 		if arcade_round.has("error"):
 			stuck_log.append("quintal %s: %s" % [arcade_kind, str(arcade_round.error)])

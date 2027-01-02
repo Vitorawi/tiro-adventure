@@ -160,10 +160,9 @@ func _story() -> void:
 	await frames(4)
 	_quiet()
 	check(_progress().claimed_quests.has("farm_milk") and _main() == "farm_run", "o leite entregou sozinho; próximo: a Corrida (%s)" % _main())
-	check(state.call("yard_open", "run"), "o primeiro leite abriu a Corrida")
-	state.call("yard_arcade_rules", "run").min_seconds = 0.0  # partida curta só no teste
-	var run_round: Dictionary = state.call("start_yard_round", "run")
-	check(run_round.has("id") and state.call("yard_arcade_finish", int(run_round.get("id", -1)), 8).get("done", false), "uma partida da Corrida")
+	check(state.call("yard_open", "run"), "a Corrida está aberta")
+	var run_result: Dictionary = load("res://tests/helpers/yard_run_bot.gd").call("play", state)
+	check(run_result.get("done", false), "uma partida da Corrida: " + str(run_result.get("error", "")))
 	check(_progress().claimed_quests.has("farm_run") and _main() == "farm_milk_porridge", "jogou; próximo: o mingau (%s)" % _main())
 
 	# 5. Mingau com leite: o motor cozinha (a lição do Inventar já existia); dar ao Tiro.

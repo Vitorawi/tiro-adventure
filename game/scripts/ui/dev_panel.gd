@@ -336,6 +336,14 @@ static func _park(box: VBoxContainer) -> void:
 	_tool(rain_extra, "Novo desafio da Chuva", func() -> String:
 		GameState.dev_rain_new_challenge()
 		return str(GameState.rain_challenge().text))
+	_section(box, "Corrida do quintal", "Abre a partida no nível escolhido")
+	var race := _grid(box, 5)
+	for level in range(1, 11):
+		_tool(race, str(level), func() -> String:
+			GameState.dev_run_ready(level)
+			Events.sheet_close_requested.emit()
+			YardPlay.start("run")
+			return "Aberto")
 	_section(box, "Show de truques", "Abre o show no nível escolhido")
 	var show := _grid(box, 5)
 	for level in range(1, 11):

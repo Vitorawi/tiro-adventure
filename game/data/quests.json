@@ -4727,6 +4727,7 @@
         "type": "stat",
         "key": "play_run",
         "target": 1,
+        "fresh": true,
         "label": "Jogar a Corrida"
       }
     ],

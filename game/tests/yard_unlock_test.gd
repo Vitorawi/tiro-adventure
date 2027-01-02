@@ -1,5 +1,5 @@
 extends SceneTree
-## Brincadeiras do quintal ligadas a objetos: Bolinha e Chuva de petiscos abrem no capítulo 10; o Pega no ar! abre quando o
+## Brincadeiras do quintal ligadas a objetos: Bolinha e Chuva de petiscos abrem no capítulo 5; o Pega no ar! abre quando o
 ## graveto de mastigar é dado ao Tiro (passo do capítulo 15) e a Corrida com o primeiro leite (passo do capítulo 16).
 ## --headless --path game -s res://tests/yard_unlock_test.gd
 
@@ -44,7 +44,8 @@ func _claim_before(until: String) -> void:
 
 func _hint_text(menu: Node, card: String) -> String:
 	var button := menu.find_child(card, true, false)
-	return str(((button.find_child("Hint", true, false)) as Label).text) if button != null else "?"
+	var hint := button.find_child("Hint", true, false) as Label if button != null else null
+	return hint.text if hint != null else ""
 
 
 func _run() -> void:
@@ -54,20 +55,20 @@ func _run() -> void:
 	var rules: Dictionary = db.growth.week_play
 
 	# 1. Dados: só Bolinha e Chuva abrem por capítulo; Pega no ar! e Corrida abrem por objeto.
-	check(int(rules.days.ball) == 10 and int(rules.days.catch) == 10, "Bolinha e Chuva no capítulo 10")
+	check(int(rules.days.ball) == 5 and int(rules.days.catch) == 5, "Bolinha e Chuva no capítulo 5")
 	check(not rules.days.has("air") and not rules.days.has("run"), "Pega no ar! e Corrida não têm capítulo")
-	check(rules.opens.air.delivered == "stick_chew" and rules.opens.run.stat == "produce:milk", "regras de abertura nos dados")
+	check(rules.opens.air.delivered == "stick_chew" and rules.opens.run.stat == "path_gate", "regras de abertura nos dados")
 	check(rules.air.items.has("stick") and int(rules.air.items.stick) == 2, "o graveto é uma das coisas que a vovó joga (valor 2)")
 
-	# 2. Capítulo 9 fechado, capítulo 10 abre duas.
+	# 2. Capítulo 4 fechado, capítulo 5 abre duas.
 	_fresh()
-	state.call("dev_content_day", 9)
-	check(not state.call("yard_open", "ball") and not state.call("yard_open", "catch"), "quintal fechado no capítulo 9")
-	state.call("dev_content_day", 10)
-	check(state.call("yard_open", "ball") and state.call("yard_open", "catch"), "Bolinha e Chuva abrem no capítulo 10")
+	state.call("dev_content_day", 4)
+	check(not state.call("yard_open", "ball") and not state.call("yard_open", "catch"), "quintal fechado no capítulo 4")
+	state.call("dev_content_day", 5)
+	check(state.call("yard_open", "ball") and state.call("yard_open", "catch"), "Bolinha e Chuva abrem no capítulo 5")
 	check(not state.call("yard_open", "air") and not state.call("yard_open", "run"), "as outras duas continuam trancadas")
 	check(state.call("yard_error", "air") == "Dê o graveto ao Tiro", "motivo do Pega no ar!: " + str(state.call("yard_error", "air")))
-	check(state.call("yard_error", "run") == "Pegue o primeiro leite", "motivo da Corrida: " + str(state.call("yard_error", "run")))
+	check(state.call("yard_error", "run") == "Abra o primeiro portão", "motivo da Corrida: " + str(state.call("yard_error", "run")))
 	check(state.call("yard_error", "ball") == "", "Bolinha sem erro")
 	check(str(state.call("start_yard_round", "air").get("error", "")) == "Dê o graveto ao Tiro", "não começa a rodada trancada")
 
@@ -79,7 +80,7 @@ func _run() -> void:
 	menu.call("_build", host)
 	await process_frame
 	check(_hint_text(menu, "YardAir") == "Dê o graveto ao Tiro", "cartão do Pega no ar! com o motivo: " + _hint_text(menu, "YardAir"))
-	check(_hint_text(menu, "YardRun") == "Pegue o primeiro leite", "cartão da Corrida com o motivo: " + _hint_text(menu, "YardRun"))
+	check(_hint_text(menu, "YardRun") == "Abra o primeiro portão", "cartão da Corrida com o motivo: " + _hint_text(menu, "YardRun"))
 	check(_hint_text(menu, "YardBall") != "Continue a História" and _hint_text(menu, "YardCatch") != "Continue a História", "as abertas não mostram motivo")
 	var air_card := menu.find_child("YardAir", true, false) as Button
 	check(air_card != null and not air_card.disabled and str(air_card.get_meta("reason", "")) == "Dê o graveto ao Tiro", "o cartão trancado recebe o toque")
@@ -97,9 +98,9 @@ func _run() -> void:
 	check(round_air.has("id"), "começa o Pega no ar!")
 	state.call("cancel_yard_round", int(round_air.id))
 
-	# 5. O primeiro leite abre a Corrida.
-	_progress().stats["produce:milk"] = 1
-	check(state.call("yard_open", "run") and state.call("yard_error", "run") == "", "Corrida abriu com o primeiro leite")
+	# 5. O primeiro portão do caminho abre a Corrida.
+	state.call("_dev_path", "path_gate", 1)
+	check(state.call("yard_open", "run") and state.call("yard_error", "run") == "", "Corrida abriu com o primeiro portão")
 
 	# 6. O graveto voa no Pega no ar! com o ícone do item (pixel em escala inteira).
 	var yard: Control = load("res://scripts/ui/yard_play.gd").new()
@@ -141,11 +142,11 @@ func _run() -> void:
 	state.call("dev_content_day", 16)
 	_claim_before("farm_milk")
 	_progress().stats["harvest:wheat"] = 1
-	check(not state.call("yard_open", "run"), "Corrida fechada antes do leite")
+	_progress().stats["play_run"] = 5  # quem já jogou no caminho joga mais uma para a história
 	_progress().stats["produce:milk"] = 1
 	state.call("_changed")
-	check(state.call("yard_open", "run") and _progress().claimed_quests.has("farm_milk") and _progress().call("current_main_quest") == "farm_run", "leite -> farm_run: " + str(_progress().call("current_main_quest")))
-	_progress().stats["play_run"] = 1
+	check(_progress().claimed_quests.has("farm_milk") and _progress().call("current_main_quest") == "farm_run", "leite -> farm_run: " + str(_progress().call("current_main_quest")))
+	_progress().stats["play_run"] = 6
 	state.call("_changed")
 	check(_progress().claimed_quests.has("farm_run") and _progress().call("current_main_quest") == "farm_milk_porridge", "jogou -> próximo: o mingau (" + str(_progress().call("current_main_quest")) + ")")
 
@@ -183,7 +184,6 @@ func _run() -> void:
 	state.call("from_dict", state.call("to_dict"))
 	check(state.call("yard_record", "air") == 14 and int(_progress().call("stat", "play_air")) == 3, "recorde e contador do Pega no ar! preservados")
 	check(not state.call("yard_open", "air") and state.call("yard_error", "air") == "Dê o graveto ao Tiro", "cap. 12: trancado até o graveto")
-	check(not state.call("yard_open", "run"), "cap. 12: Corrida trancada")
 
 	print("yard_unlock_test: ", "OK" if failures == 0 else "%d falhas" % failures)
 	quit(1 if failures > 0 else 0)
