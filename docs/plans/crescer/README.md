@@ -39,6 +39,11 @@ imagem grande brigando com os ícones e, depois, a versão lisa demais. O que va
 ### Pular um dia com estrelas (01/01/2027)
 O balão das Patinhas tem dois caminhos: a comida e a faixa das estrelas (15 = 1 dia, provisório). As estrelas voam até as patinhas e a conta sobe ali mesmo. O total de estrelas nunca desce.
 
+### Cerimônia (02/01/2027)
+Do Crescer! até a lista nova: a sala da régua, ele corre até o batente, a marca, a luz, o crescimento em três estirões com giro, a
+marca nova e a fita dourada que mostra quanto subiu. A sala vira a foto viva da caixa "Cresceu!". Capricho só em Recém-chegado para
+Filhotinho; as outras fases esperam as poses (`Pup.dress` em `growth_ceremony.gd`).
+
 ## Dia e noite (`DayPage`)
 
 - A mesma varanda pintada de dia e de noite, dividida no meio. Em cada lado o sol ou a lua, as horas, a tigela e o estado em duas

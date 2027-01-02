@@ -174,7 +174,7 @@ func _run() -> void:
 		ceremony.call("show_card")
 		await create_timer(0.8).timeout
 		await _save("d_cerimonia_resumo")
-		if ceremony.find_child("CeremonySummary", true, false) == null and ceremony.find_child("CeremonyOpened", true, false) == null:
-			_fail("d_cerimonia_resumo: sem resumo")
+		if ceremony.find_child("CeremonyBox", true, false) == null:
+			_fail("d_cerimonia_resumo: sem a caixa")
 	print("growth_week_shots: %d falha(s)" % failures)
 	quit(0 if failures == 0 else 1)

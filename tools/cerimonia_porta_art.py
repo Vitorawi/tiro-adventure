@@ -9,11 +9,11 @@ FONTE = os.path.join(RAIZ, "tools", "art", "cerimonia_porta", "fonte")
 SAIDA = os.path.join(RAIZ, "game", "assets", "sprites", "ui", "ceremony")
 os.makedirs(SAIDA, exist_ok=True)
 
-# Fundo: cena opaca reduzida (~1,5x a tela), em WebP para não pesar no PCK.
+# Fundo: cena opaca no tamanho da fonte (a câmera chega perto dela), em WebP para não pesar no PCK.
 fundo = Image.open(os.path.join(FONTE, "fundo.png")).convert("RGB")
-w = 720
+w = 1088
 fundo = fundo.resize((w, round(fundo.height * w / fundo.width)), Image.LANCZOS)
-fundo.save(os.path.join(SAIDA, "door_bg.webp"), quality=90, method=6)
+fundo.save(os.path.join(SAIDA, "door_bg.webp"), quality=88, method=6)
 
 # Peças: caixas à mão (em volta de cada componente), depois aparado pelo alfa e reduzido.
 PECAS = {
@@ -39,6 +39,12 @@ for nome, (caixa, largura) in PECAS.items():
     recorte = recorte.crop(corte)
     altura = round(recorte.height * largura / recorte.width)
     recorte = recorte.resize((largura, altura), Image.LANCZOS)
+    if nome == "burst":
+        # O halo chega na borda do recorte: some antes dela, senão o quadrado aparece girando.
+        from PIL import ImageChops, ImageFilter
+        roda = Image.new("L", recorte.size, 0)
+        ImageDraw.Draw(roda).ellipse((16, 16, recorte.width - 16, recorte.height - 16), fill=255)
+        recorte.putalpha(ImageChops.multiply(recorte.getchannel("A"), roda.filter(ImageFilter.GaussianBlur(12))))
     recorte.save(os.path.join(SAIDA, nome + ".png"), optimize=True)
     if nome == "hand":
         # Ponta do lápis = pixel opaco mais à esquerda (fração do recorte).
@@ -51,16 +57,3 @@ for nome, (caixa, largura) in PECAS.items():
             if melhor: break
         print("ponta do lapis:", melhor, "de", recorte.size, "=", melhor[0] / recorte.width, melhor[1] / recorte.height)
     print(nome, recorte.size)
-
-# Placa de madeira das janelas v2: recorte da placa do topo de cv_frame (game/assets/sprites/ui/cook_v2/cv_frame.png).
-frame = Image.open(os.path.join(RAIZ, "game", "assets", "sprites", "ui", "cook_v2", "cv_frame.png")).convert("RGBA")
-placa = frame.crop((158, 0, 460, 96))
-# O creme do miolo que aparece nos cantos de baixo vira transparente (a madeira é bem mais escura).
-pixels = placa.load()
-for y in range(placa.height):
-    for x in range(placa.width):
-        r, g, b, a = pixels[x, y]
-        if a and min(r, g, b) >= 190 and r >= 235:
-            pixels[x, y] = (r, g, b, 0)
-placa.save(os.path.join(SAIDA, "plaque.png"), optimize=True)
-print("plaque", placa.size)

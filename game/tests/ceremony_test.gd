@@ -30,13 +30,13 @@ func remove_main() -> void:
 
 func wait_card() -> void:
 	for i in 140:
-		if main.find_child("BeforeAfter", true, false) != null: return
+		if main.find_child("CeremonyBox", true, false) != null: return
 		await create_timer(0.05).timeout
 	check(false, "cartão abriu antes de 7 s")
 
 func close_card() -> void:
 	var button := main.find_child("CloseCeremony", true, false) as Button
-	check(button != null, "botão único Que lindo!")
+	check(button != null, "botão Que lindo!")
 	if button: button.pressed.emit()
 	await frames()
 
@@ -74,10 +74,13 @@ func _run() -> void:
 		var ceremony: CanvasLayer = main.get("_growth_ceremony")
 		check(not ceremony.switching, "reduzido sem piscar")
 		check(ceremony.find_child("Confetti", true, false) == null, "reduzido sem confete")
-		check(ceremony.find_child("HeightMark", true, false) != null, "régua miniatura")
-		check(ceremony.find_child("BigIcon", true, false) == null, "antes/depois é o único herói, sem retrato repetido")
-		check(ceremony.find_child("Rays", true, false).get_parent() == ceremony.find_child("BeforeAfter", true, false).get_parent(), "raios atrás do par")
-		check((ceremony.find_child("HeightPhase", true, false) as Label).text == str(phases[index].name), "régua identifica a fase sem inventar altura")
+		var box := ceremony.find_child("CeremonyBox", true, false) as Control
+		var view := ceremony.find_child("CeremonyView", true, false) as Control
+		check(box.get_global_rect().encloses(view.get_global_rect()), "a sala virou a foto dentro da caixa")
+		check(ceremony.get("_mark_lines").size() == 2, "as duas marcas ficam na régua")
+		check((ceremony.find_child("CeremonyPhase", true, false) as Label).text == str(phases[index].name), "a caixa diz a fase nova")
+		check((ceremony.find_child("CeremonyAge", true, false) as Label).text == str(phases[index].age), "e a idade")
+		check(ceremony.find_child("Dim", true, false) == null, "não escurece o jogo")
 		check(not main.get("_celebration").visible, "Novo espera fechar a cerimônia")
 		await close_card()
 		check(state.get("growth").ceremonies[str(phases[index].id)].seen, "visto depois de fechar")
