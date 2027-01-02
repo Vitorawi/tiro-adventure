@@ -81,6 +81,7 @@ func start(url: String, changes: Dictionary = {}) -> void:
 	GameState.play_tap = _on_play
 	Events.state_changed.connect(_on_state_changed)
 	Events.game_loaded.connect(_on_game_loaded)
+	Events.save_deleting.connect(_on_save_deleting)
 	Events.grew.connect(func(phase: String) -> void: milestone("fase:" + phase, true))
 	var timer := Timer.new()
 	timer.name = "Beat"
@@ -103,6 +104,7 @@ func stop() -> void:
 	GameState.play_tap = Callable()
 	Events.state_changed.disconnect(_on_state_changed)
 	Events.game_loaded.disconnect(_on_game_loaded)
+	Events.save_deleting.disconnect(_on_save_deleting)
 	for link: Dictionary in Events.get_signal_connection_list("grew"):
 		if (link.callable as Callable).get_object() == self:
 			Events.disconnect("grew", link.callable)
@@ -158,6 +160,63 @@ func _on_game_loaded() -> void:
 	recorder.drop_play()
 	_close_session()
 	_open_session()
+
+
+## Excluiu um save: o jogo sai da lista da conta, mas a última cópia e o histórico ficam guardados na nuvem.
+func _on_save_deleting(slot: int, text: String) -> void:
+	var data: Variant = JSON.parse_string(text)
+	if not data is Dictionary or not data.get("state") is Dictionary:
+		return
+	var state: Dictionary = data.state
+	if str(state.get("game_id", "")).length() != 32:
+		state["game_id"] = new_id()  # save de antes da nuvem, nunca aberto depois dela
+		text = JSON.stringify(data)
+	var uid := str(state.game_id)
+	var progress := ProgressionState.new()
+	progress.from_dict(state.get("progression", {}))
+	_outbox.keep_gone({"uid": uid, "lugar": slot, "criado_em": int(progress.started_at * 1000.0), "sessao": new_id(),
+		"em": int(Time.get_unix_time_from_system() * 1000.0), "save": text, "rev": int(card.games.get(uid, {}).get("rev", 0)),
+		"versao_save": int(data.get("save_version", 0)), "salvo_em": int(float(data.get("saved_at", 0.0)) * 1000.0),
+		"resumo": {"capitulo": progress.chapter_index(), "fase": str(state.get("growth", {}).get("phase", "")), "moedas": int(state.get("coins", 0)),
+			"missao": progress.current_main_quest()}})
+	card.games.erase(uid)
+	_outbox.write_card(card)
+	_send_soon()
+
+
+## Excluído neste aparelho: some da lista na hora, mesmo antes de o servidor saber.
+func is_gone(uid: String) -> bool:
+	return on and _outbox.has_gone(uid)
+
+
+## As despedidas: depois de todo o histórico do jogo, a última cópia; só então ele sai da lista.
+func _send_gone() -> bool:
+	for game: Dictionary in _outbox.gone():
+		var uid := str(game.uid)
+		if uid == str(_session.jogo.uid) or _outbox.waiting("").any(func(s: Dictionary) -> bool: return str(s.jogo.uid) == uid):
+			continue
+		if not bool(game.get("guardado", false)):
+			var letter := {"jogo": {"uid": uid, "lugar": game.lugar, "canal": BuildInfo.channel(), "criado_em": game.criado_em},
+				"sessao": {"uid": game.sessao, "comecou_em": game.em, "ativo_s": 0, "fim": true, "plataforma": OS.get_name().to_lower(),
+					"versao": str(Database.version.get("version", "")), "dados": {}},
+				"passos": [[1, 0, "excluiu", "", "", int(game.resumo.moedas), 0, 0, 0]], "resumo": game.resumo,
+				"save": {"rev_base": int(game.rev), "versao_save": game.versao_save, "salvo_em": game.salvo_em}}
+			var answer := await _post_letter(letter, str(game.save))
+			if int(answer.get("status", 0)) in [400, 403, 410, 413]:
+				_outbox.forget_gone(uid)
+				continue
+			if int(answer.get("status", 0)) != 200:
+				return false
+			card.games.erase(uid)
+			_outbox.write_card(card)
+			game["guardado"] = true
+			game.erase("save")
+			_outbox.keep_gone(game)
+		var left := await call_server(HTTPClient.METHOD_DELETE, "/v1/jogos/" + uid)
+		if not int(left.status) in [200, 404]:
+			return false
+		_outbox.forget_gone(uid)
+	return true
 
 
 func _on_state_changed() -> void:
@@ -346,6 +405,8 @@ func _send_all() -> bool:
 			_outbox.forget(str(old.sessao.uid))
 		elif int(answer.get("status", 0)) != 200 or answer.has("pausa_s"):
 			return false
+	if not await _send_gone():
+		return false
 	if _stopped_games.has(_session.jogo.uid):
 		return true
 	recorder.close()
@@ -385,7 +446,7 @@ func _post_letter(letter: Dictionary, save_text: String) -> Dictionary:
 	letter["agora"] = int(Time.get_unix_time_from_system() * 1000.0)
 	var game := str(letter.jogo.uid)
 	var games: Dictionary = card.games
-	if save_text != "":
+	if save_text != "" and not letter.has("save"):
 		letter["save"] = {"rev_base": int(games.get(game, {}).get("rev", 0)), "versao_save": SaveManager.SAVE_VERSION,
 			"salvo_em": int(SaveManager.last_text_at * 1000.0)}
 	var body: PackedByteArray
@@ -408,7 +469,7 @@ func _post_letter(letter: Dictionary, save_text: String) -> Dictionary:
 			_lost_access()
 		410:
 			_stopped_games[game] = true
-	if answer.has("conflito"):
+	if answer.has("conflito") and game == str(_session.jogo.uid):
 		var asked := not conflict.is_empty()  # pergunta uma vez; quem fechou sem escolher acha a pergunta nas configurações
 		conflict = answer.conflito
 		if not asked:
@@ -545,6 +606,10 @@ func delete_account(password: String = "") -> String:
 		return _speech(answer)
 	card.merge({"token": "", "kind": "", "account": "", "games": {}}, true)
 	_outbox.write_card(card)
+	_outbox.wipe()
+	SaveManager.renew_game_ids()
+	recorder.drop_play()
+	_open_session()
 	account_changed.emit()
 	return ""
 

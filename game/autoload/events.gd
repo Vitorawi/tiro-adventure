@@ -15,6 +15,8 @@ signal treasure_opened(rewards: Dictionary)
 
 ## Emitido pelo SaveManager depois de gravar o save no disco.
 signal game_saved
+## Um save vai ser excluído: o texto dele, pela última vez (a nuvem guarda a cópia final).
+signal save_deleting(slot: int, text: String)
 ## Emitido pelo SaveManager depois de carregar (ou criar) o save.
 signal game_loaded
 ## Emitido pelo GameState quando qualquer dado do estado muda.

@@ -163,6 +163,7 @@ func load_game() -> void:
 
 ## Apaga o save do slot em uso e recomeça nele (ferramenta DEV).
 func delete_save() -> void:
+	_farewell(active_slot)
 	if FileAccess.file_exists(_save_path):
 		DirAccess.remove_absolute(_save_path)
 	GameState.reset()
@@ -216,6 +217,7 @@ func new_slot() -> int:
 ## Exclui um save. Se era o que estava em uso, passa para outro existente (ou recomeça do zero
 ## no mesmo número, quando era o único). O "padrão" nunca fica apontando para um save apagado.
 func delete_slot(slot: int) -> void:
+	_farewell(slot)
 	if FileAccess.file_exists(slot_path(slot)):
 		DirAccess.remove_absolute(slot_path(slot))
 	var remaining: Array[int] = []
@@ -234,6 +236,30 @@ func delete_slot(slot: int) -> void:
 	if slot == default_slot:
 		default_slot = active_slot
 	_save_settings()
+
+
+func _farewell(slot: int) -> void:
+	if not FileAccess.file_exists(slot_path(slot)):
+		return
+	if slot == active_slot and not save_game():
+		return
+	Events.save_deleting.emit(slot, last_text if slot == active_slot else FileAccess.get_file_as_string(slot_path(slot)))
+
+
+## Dá número novo a todos os jogos do aparelho: a conta foi apagada, e o que ficou aqui não pode trazer o histórico de volta.
+func renew_game_ids() -> void:
+	for slot in range(1, MAX_SLOTS + 1):
+		if slot == active_slot or not FileAccess.file_exists(slot_path(slot)):
+			continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(slot_path(slot)))
+		if data is Dictionary and data.get("state") is Dictionary:
+			data.state["game_id"] = GameState._new_game_id()
+			var file := FileAccess.open(slot_path(slot), FileAccess.WRITE)
+			if file != null:
+				file.store_string(JSON.stringify(data))
+				file.close()
+	GameState.game_id = GameState._new_game_id()
+	save_game()
 
 
 ## Recebe um jogo da nuvem e passa a jogar nele: no espaço onde ele já mora ou num livre. Nunca cobre outro jogo.

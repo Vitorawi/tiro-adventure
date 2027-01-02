@@ -454,7 +454,7 @@ func _link(caption: String, node_name: String, act: Callable) -> Button:
 
 
 func _games() -> Array:
-	return _info.get("jogos", [])
+	return (_info.get("jogos", []) as Array).filter(func(game: Dictionary) -> bool: return not _cloud.is_gone(str(game.uid)))
 
 
 func _game_cards() -> void:

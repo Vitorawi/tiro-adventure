@@ -24,3 +24,12 @@ Jogo: `cloud_test`, `account_box_test`, `saves_test`, `content_test`. Servidor e
 
 ## Falta
 1. Ver no iPhone de verdade: o endereço do servidor no ar não abre da máquina da nuvem, então o caminho inteiro até ele só foi testado na cópia local. 2. Domínio e plano pago para o e-mail de recuperar a senha. 3. Texto de privacidade (crianças), antes de abrir ao público. 4. Servidor prod. 5. Com muitos jogadores, mandar `passos` para o Basin/R2 e deixar só os resumos no D1. 6. Visitante que fica 180 dias sem abrir perde a entrada e o jogo dele passa a ser recusado (`jogo_de_outra_conta`): decidir antes do público. 7. O campo de escrever da versão Web não foi testado num navegador; testar antes de ligar o site.
+
+## Excluir um save e recuperar depois (02/01/2027)
+
+Pedido do Vitor: apagar e criar jogos à vontade, guardar todos no histórico e não ver os apagados na lista.
+
+- Ao excluir, `SaveManager` emite `Events.save_deleting` com o texto do save. `Cloud` guarda a despedida em `cloud/g_<jogo>.json`, manda o histórico que faltava, depois a última cópia com o passo `excluiu`, e por fim pede `DELETE /v1/jogos/<jogo>`, que só preenche `jogos.apagado_em`. Sem internet, a despedida espera no aparelho. Vale também para save que nunca tinha sido aberto com a nuvem.
+- Para devolver um jogo à pessoa: `UPDATE jogos SET apagado_em = NULL WHERE uid = ?` em `tiro-contas-dev`. Ele volta a aparecer em "Seus jogos".
+- "Apagar a conta" continua apagando tudo. Os jogos do aparelho ganham número novo, para o histórico apagado não voltar.
+- O passo a passo de sessões com mais de 90 dias sai na limpeza (`GUARDAR_DIAS`); a última cópia, as partidas, os marcos e os resumos ficam.
