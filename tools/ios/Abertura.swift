@@ -281,19 +281,21 @@ private final class AberturaDoTiro: UIView {
 		fim.toValue = 1
 		fim.duration = 0.18
 		poe(fim, em: recorte, "enche")
-		// A barra termina de encher antes de tudo sair.
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in despede() }
+		// A barra termina de encher antes de tudo sair. Marca a saída inteira já: os primeiros quadros do jogo são
+		// pesados e um relógio do app atrasaria.
+		despede(CACurrentMediaTime() + 0.2)
+		CATransaction.flush()
 	}
 
-	private func despede() {
+	private func despede(_ hora: CFTimeInterval) {
 		let (u, h, extra) = medida
-		let agora = layer.convertTime(CACurrentMediaTime(), from: nil)
 		let entra = CAMediaTimingFunction(name: .easeIn)
 		let desce = CABasicAnimation(keyPath: "transform.translation.y")
 		desce.toValue = 60 * u
 		let apaga = CABasicAnimation(keyPath: "opacity")
 		apaga.toValue = 0
 		for passo in [desce, apaga] {
+			passo.beginTime = base.layer.convertTime(hora, from: nil)
 			passo.duration = 0.32
 			passo.timingFunction = entra
 			poe(passo, em: base.layer, passo.keyPath!)
@@ -302,20 +304,22 @@ private final class AberturaDoTiro: UIView {
 		voa.values = [CATransform3DIdentity, CATransform3DScale(CATransform3DMakeTranslation(0, 14 * u, 0), 1.03, 1.03, 1), CATransform3DMakeTranslation(0, -210 * u, 0)]
 		voa.keyTimes = [0, 0.3, 1]
 		voa.timingFunction = entra
+		voa.beginTime = logo.layer.convertTime(hora, from: nil)
 		voa.duration = 0.52
 		poe(voa, em: logo.layer, "voa")
 		if quarto {
 			caixinha.layer.removeAnimation(forKey: "balanca")
 			let clareia = CABasicAnimation(keyPath: "opacity")
 			clareia.toValue = 0.79
+			clareia.beginTime = escuro.convertTime(hora, from: nil)
 			clareia.duration = 0.42
 			poe(clareia, em: escuro, "clareia")
 			let solta = CABasicAnimation(keyPath: "opacity")
 			solta.toValue = 0
-			solta.beginTime = agora + 0.52
+			solta.beginTime = layer.convertTime(hora, from: nil) + 0.52
 			solta.duration = 0.2
 			poe(solta, em: layer, "solta")
-			return some(em: 0.74)
+			return some(em: 0.94)
 		}
 		// A ilustração aproxima o rostinho até a cabeça do Tiro na home e se desfaz por cima do jogo.
 		backgroundColor = .clear
@@ -333,11 +337,11 @@ private final class AberturaDoTiro: UIView {
 		for passo in [chega, some] {
 			passo.keyTimes = [0, 0.72, 1]
 			passo.timingFunction = curva
-			passo.beginTime = cena.layer.convertTime(CACurrentMediaTime(), from: nil) + 0.26
+			passo.beginTime = cena.layer.convertTime(hora, from: nil) + 0.26
 			passo.duration = 0.9
 			poe(passo, em: cena.layer, passo.keyPath!)
 		}
-		self.some(em: 1.18)
+		self.some(em: 1.38)
 	}
 
 	private func some(em segundos: Double = 0) {
