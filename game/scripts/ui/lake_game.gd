@@ -147,7 +147,6 @@ func _build() -> void:
 		LakeArt.want(LakeMap.art())
 		map = LakeMap.new()
 		map.name = "LakeMap"
-		map.z_index = 50
 		map.hide()
 		add_child(map)
 		map.setup(self)
@@ -249,8 +248,9 @@ func _show_map(out: Dictionary) -> void:
 	hud.refresh()
 	if is_instance_valid(_skip):
 		_skip.position = Vector2(8.0, map._top() + 54.0)
+	_sync_tabs()
 	map.show()
-	map.sync_bar()
+	map.sync_corner()
 	map.enter(out)
 	guide.call("map_entered")
 
@@ -346,6 +346,7 @@ func _start(plan: Dictionary) -> void:
 	tutorial = bool(plan.tutorial)
 	run = LakeFishing.new_run(plan)
 	phase = "play"
+	_sync_tabs()
 	LakeArt.want_plan(plan, str(LakeFishing.data().bait_band[str(plan.bait)]))
 	scene.start(run)
 	hud.call("refresh")
@@ -536,6 +537,16 @@ func release_fish() -> void:
 
 # --- Dedo -----------------------------------------------------------------------------------------------------------
 
+## No mapa da lagoa a barra de abas do jogo continua valendo; na pescaria a tela é toda da lagoa.
+func _sync_tabs() -> void:
+	if _main != null and _main.has_method("set_tabs_hidden"):
+		_main.call("set_tabs_hidden", "lake", phase != "map")
+
+
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(point) and (phase != "map" or point.y < size.y - ScreenBar.tall(size.x))
+
+
 ## Ponto da tela em u da cena.
 func to_u(point: Vector2) -> Vector2:
 	return (point - global_position - _origin) / _k
@@ -585,7 +596,7 @@ func _on_map() -> bool:
 
 func _finger_down(id: int, point: Vector2) -> void:
 	if _on_map():
-		if is_instance_valid(_skip) and _skip.holds(point) or map.bar.get_global_rect().has_point(point):
+		if is_instance_valid(_skip) and _skip.holds(point) or not _has_point(point - global_position) or map.on_corner(to_u(point)):
 			return
 		map.finger_down(id, to_u(point))
 		return

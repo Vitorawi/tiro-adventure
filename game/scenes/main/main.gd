@@ -481,13 +481,21 @@ func set_tabs_hidden(key: String, on: bool) -> void:
 		_tab_blockers[key] = true
 	else:
 		_tab_blockers.erase(key)
-	var shown := _tab_blockers.is_empty()
 	_place_tab_bar()
-	_tab_art.visible = shown
+	_tab_art.visible = not tabs_hidden()
+
+
+## O almanaque abre por cima de uma tela que esconde as abas (a pescaria, o Caderninho) e as mostra de novo.
+var _tabs_over := false
+
+func set_tabs_over(on: bool) -> void:
+	_tabs_over = on
+	_place_tab_bar()
+	_tab_art.visible = not tabs_hidden()
 
 
 func tabs_hidden() -> bool:
-	return not _tab_blockers.is_empty()
+	return not _tab_blockers.is_empty() and not _tabs_over
 
 
 ## Linha 2 do HUD: esconde por uma chave (a roleta, a barra da horta... pedem por aqui) ou pelos bloqueios
@@ -648,7 +656,7 @@ func _place_tab_bar() -> void:
 	bar.offset_bottom = down
 	_tab_art.offset_top = whole - height
 	_tab_art.offset_bottom = whole
-	bar.modulate.a = 0.0 if not _tab_blockers.is_empty() else clampf(1.0 - _buttons_down / 100.0, 0.0, 1.0)
+	bar.modulate.a = 0.0 if tabs_hidden() else clampf(1.0 - _buttons_down / 100.0, 0.0, 1.0)
 
 
 ## A caixa de sementes toma o lugar da barra de abas: ela desce (0,3 s) e volta quando a caixa fecha.
@@ -677,6 +685,7 @@ func _apply_tab_slide(slide: float) -> void:
 
 ## Telas que se abrem por cima das abas: nenhuma fica no ar quando se troca de aba, nem debaixo do Álbum.
 func close_panels() -> void:
+	FishAlmanac.close()
 	RecipeBookPanel.close_current(true)
 	NotebookScreen.close_current(true)
 	FramePanel.close_current(true)

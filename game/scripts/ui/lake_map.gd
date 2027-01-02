@@ -38,8 +38,7 @@ var card := ""  ## peixe com o cartão aberto; "visit" = o raro
 var spots: Dictionary = {}  ## o que dá para tocar agora: nome -> Rect2 (u da tela)
 var world_end := 1450.0
 
-var bar: Control  ## a barra de baixo, a mesma de toda tela cheia
-var faces: Dictionary = {}  ## nome do botão -> ScreenTab
+var corner: Dictionary = {}  ## o que fica no alto, nome -> Button: LakeExit (a seta), LakeTabBook (Almanaque), LakeTabHelp (Ajuda)
 var _pen := LakePen.new()
 var _fish: Array[Dictionary] = []  ## {id, band, place, x, y, wide, tall, ph, sp, span, px, py, dir, face, pop, known, stars, rare (estrelas do raro), best_q, best_cm, open}
 var _gates: Array[Dictionary] = []  ## {id, name, y, end, need, rod, open (0..1), shake}
@@ -96,44 +95,41 @@ static func art() -> Array:
 	return list
 
 
-## Lagoa · Almanaque · Ajuda · Sair.
-func _build_bar() -> void:
-	if bar != null:
+## No alto: a seta de voltar e, na outra ponta, o Almanaque e a Ajuda. Embaixo fica a barra de abas do jogo.
+func _build_corner() -> void:
+	if not corner.is_empty():
 		return
-	bar = Control.new()
-	bar.name = "LakeBar"
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.size = Vector2(ScreenBar.WIDE, ScreenBar.TALL)
-	add_child(bar)
-	ScreenBar.art(bar)
-	for row: Array in [["LakeTabMap", "Lagoa", LakeArt.tex("rod_head_bamboo_rod"), "close"], ["LakeTabBook", "Almanaque", LakeArt.tex("book"), "book"],
-			["LakeTabHelp", "Ajuda", load("res://assets/sprites/ui/notebook/part_help.png"), "help"], ["LakeExit", "Sair", load(ScreenBar.OUT), "exit"]]:
+	corner.LakeExit = BackArrow.make(self, "LakeExit", func() -> void: press("exit"))
+	for row: Array in [["LakeTabBook", "Almanaque", LakeArt.tex("book"), "book"], ["LakeTabHelp", "Ajuda", load("res://assets/sprites/ui/notebook/part_help.png"), "help"]]:
 		var hit := str(row[3])
-		var button := AlbumCard.tap_button(func() -> void:
-			if hit == "exit" or game.map_free() and not scroll_only:
-				press(hit), str(row[0]), Vector2(84, 100))
-		bar.add_child(button)
-		faces[row[0]] = ScreenBar.tab(button, str(row[1]), row[2])
-	ScreenBar.place(faces.values())
-	(faces["LakeTabMap"] as ScreenTab).set_on(true, false)
+		corner[row[0]] = BackArrow.corner(self, str(row[0]), row[2], str(row[1]), func() -> void:
+			if game.map_free() and not scroll_only:
+				press(hit))
+
+
+## O dedo está num dos botões do alto.
+func on_corner(at: Vector2) -> bool:
+	return corner.values().any(func(button: Button) -> bool: return button.visible and Rect2(button.position, button.size).has_point(at))
 
 
 ## Página nova no almanaque: a flor no canto do botão.
-func sync_bar() -> void:
-	var face := faces["LakeTabBook"] as ScreenTab
-	var old := face.button.get_node_or_null("NewDot")
+func sync_corner() -> void:
+	var button := corner.LakeTabBook as Button
+	var old := button.get_node_or_null("NewDot")
 	var fresh := game.hud != null and game.hud._new
 	if fresh and old == null:
-		Marks.pin_novelty(face.button, face.corner(), 24.0, "NewDot")
+		Marks.pin_novelty(button, Vector2(54, 5), 24.0, "NewDot")
 	elif not fresh and old != null:
 		old.free()
 
 
 func layout(height_u: float) -> void:
-	_build_bar()
-	bar.position.y = height_u - ScreenBar.TALL
 	height = height_u
 	size = Vector2(360.0, height)
+	_build_corner()
+	(corner.LakeExit as Control).position = Vector2(2.0, _top() - 2.0)
+	(corner.LakeTabBook as Control).position = Vector2(283.0, _top() - 2.0)
+	(corner.LakeTabHelp as Control).position = Vector2(283.0, _top() + 70.0)
 	scroll = clampf(scroll, 0.0, _max_scroll())
 	queue_redraw()
 
@@ -359,7 +355,7 @@ func _next_gate() -> void:
 		_burst(Vector2(180.0, height * 0.3), 22, [LakePen.SUN, Color("fff6c8"), Color("ffc93c")], 130.0)
 		Haptics.big()
 		for i in 6:
-			_send("coin", Vector2(180.0, height * 0.3), Vector2(290.0, _top() + 22.0), 26.0, func() -> void:
+			_send("coin", Vector2(180.0, height * 0.3), Vector2(250.0, _top() + 22.0), 26.0, func() -> void:
 				_bump.coin = 0.0
 				_coins = GameState.coins, i * 0.08)])
 	steps.append([1.9, func() -> void:
@@ -1043,23 +1039,24 @@ func _draw_hand() -> void:
 
 func _draw_bar_top() -> void:
 	var y := _top()
-	_paper(10.0, y, 252.0, 44.0, 21.0)
+	(corner.LakeTabHelp as Control).visible = card == "" and not quiet
+	_paper(54.0, y, 172.0, 44.0, 21.0)
 	var jump := float(_bump.star)
-	_pen.piece("star_on", 30.0, y + 21.0, 34.0 * (1.0 + 0.35 * sin(PI * clampf(jump / 0.3, 0.0, 1.0))))
+	_pen.piece("star_on", 72.0, y + 21.0, 34.0 * (1.0 + 0.35 * sin(PI * clampf(jump / 0.3, 0.0, 1.0))))
 	var label := "%d/%d" % [_total if _gates.is_empty() else mini(_total, _need), _need]
-	_pen.text(label, 50.0, y + 22.0, 18.0, LakePen.INK, "left")
-	var from := 50.0 + LakePen.text_width(label, 18) + 8.0
-	var wide := 216.0 - from
+	_pen.text(label, 92.0, y + 22.0, 18.0, LakePen.INK, "left")
+	var from := 92.0 + LakePen.text_width(label, 18) + 8.0
+	var wide := 184.0 - from
 	_pen.box(from, y + 15.0, wide, 14.0, 7.0, Color("8d5a2b"))
 	if _bar > 0.02:
 		_pen.box(from, y + 15.0, maxf(14.0, wide * _bar), 14.0, 7.0, Color("ffb92e"))
 		_pen.box(from + 4.0, y + 17.0, maxf(6.0, wide * _bar - 8.0), 4.0, 2.0, Color(1, 1, 1, 0.45))
-	_pen.piece("chest_closed" if not _gates.is_empty() else "trophy", 238.0, y + 21.0, 31.0)
-	spots["bar"] = Rect2(10.0, y - 2.0, 252.0, 50.0)
-	_pen.box(270.0, y + 3.0, 80.0, 38.0, 19.0, Color(0.29, 0.14, 0.03, 0.84))
+	_pen.piece("chest_closed" if not _gates.is_empty() else "trophy", 204.0, y + 21.0, 31.0)
+	spots["bar"] = Rect2(54.0, y - 2.0, 172.0, 50.0)
+	_pen.box(229.0, y + 3.0, 63.0, 38.0, 19.0, Color(0.29, 0.14, 0.03, 0.84))
 	var coin := float(_bump.coin)
-	_pen.piece("coin", 290.0, y + 22.0, 25.0 * (1.0 + 0.3 * sin(PI * clampf(coin / 0.25, 0.0, 1.0))))
-	_pen.text(str(_coins), 306.0, y + 22.0, 16.0, LakePen.CREAM, "left", 0.0, LakePen.INK, 40.0)
+	_pen.piece("coin", 246.0, y + 22.0, 25.0 * (1.0 + 0.3 * sin(PI * clampf(coin / 0.25, 0.0, 1.0))))
+	_pen.text(str(_coins), 261.0, y + 22.0, 16.0, LakePen.CREAM, "left", 0.0, LakePen.INK, 28.0)
 
 
 func _draw_card() -> void:

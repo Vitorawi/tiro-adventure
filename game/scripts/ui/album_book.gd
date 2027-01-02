@@ -1,11 +1,11 @@
 class_name AlbumBook
 extends Control
-## O Álbum: um caderno em tela cheia, sem HUD nem abas (nó raiz `AlbumScreen`, abre por `AlbumScreen.open`).
+## O Álbum: um caderno por cima da tela, com o menu do jogo embaixo (nó raiz `AlbumScreen`, abre por `AlbumScreen.open`).
 ## A primeira folha é a capa com o índice; depois vêm as páginas abertas e, no fim, a próxima que ainda não abriu.
 ## A página vira seguindo o dedo. Embaixo, uma faixa diz uma coisa só: foto nova para revelar, caixinha da página
 ## cheia ou o que fazer pela foto que falta, com um botão. Foto nova e foto grande moram no `AlbumCard`.
 ##
-## Embaixo, a barra de toda tela cheia: Capa (volta de qualquer página), Anterior, Próxima e Sair.
+## No pé da folha, as setinhas de página, as bolinhas e a Capa. A seta do alto (ou qualquer aba) sai do Álbum.
 ##
 ## A aula (`lais_photo`) é a primeira foto: tocar nela, passar o dedo, espiar as quatro estrelas, melhorar e tentar a
 ## Sorte de presente (`AlbumCard._teach`) e vê-la colar na página. Até ela terminar nenhuma outra foto se revela (a trava
@@ -13,7 +13,6 @@ extends Control
 
 const STRIP_Z := 1
 const CLOSE_MS := 140.0
-const FOOT := 34.0  ## unidades do pé da folha que ficam atrás da barra
 const SAY := {
 	"pick": "Tirei fotos dele! Toque nesta.",
 	"rub": "Ela está escondida! Passe o dedo na foto.",
@@ -45,8 +44,6 @@ var _prev: Button
 var _next: Button
 var _start: Button
 var _dots := Control.new()
-var _bar := Control.new()  ## a barra de baixo de toda tela cheia (`ScreenBar`)
-var _tabs: Dictionary = {}  ## nó do botão -> `ScreenTab`
 var _close: Button
 var _hand := GuideHand.new()
 var _party := Control.new()  ## confete e moedas da caixinha, por cima dela
@@ -117,7 +114,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_child(card)
-	_build_bar()
+	_build_foot()
 	add_child(_strip_box)
 	add_child(_hand)
 	_party.name = "Party"
@@ -160,7 +157,6 @@ func _take_screen(on: bool) -> void:
 		get_viewport().snap_2d_transforms_to_pixel = _snap
 	if not is_instance_valid(_main) or not _main.has_method("set_hud_hidden"): return
 	_main.call("set_hud_hidden", "album", on)
-	_main.call("set_tabs_hidden", "album", on)
 	var screens := _main.get_node_or_null("Layout/Screens") as Control
 	if screens != null:
 		screens.visible = not on
@@ -198,22 +194,22 @@ func back() -> void:
 
 # --- Montagem -----------------------------------------------------------------------------------------
 
-## Capa, folha de trás, folha da frente e Sair.
-func _build_bar() -> void:
-	_bar.name = "AlbumBar"
-	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_bar)
-	ScreenBar.art(_bar)
-	_start = _tab("StartPage", "Capa", HomeUi.tex_plain("codex_icon_album"), _to_cover)
-	_prev = _tab("PrevPage", "Anterior", AlbumPage.art("leaf_back"), func() -> void: turn_to(cur - 1))
-	_next = _tab("NextPage", "Próxima", AlbumPage.art("leaf_next"), func() -> void: turn_to(cur + 1))
-	_close = _tab("CloseAlbum", "Sair", load(ScreenBar.OUT) as Texture2D, close)
+## O papel passa por trás do menu do jogo, mas o toque ali é dele.
+func _has_point(point: Vector2) -> bool:
+	return point.y < size.y - ScreenBar.tall(size.x)
 
 
-func _tab(node_name: String, title: String, icon: Texture2D, act: Callable) -> Button:
-	var button := AlbumCard.tap_button(act, node_name, Vector2(84, 100))
-	_bar.add_child(button)
-	_tabs[node_name] = ScreenBar.tab(button, title, icon)
+func _build_foot() -> void:
+	_prev = _arrow("PrevPage", -1)
+	_next = _arrow("NextPage", 1)
+	_start = AlbumCard.tap_button(_to_cover, "StartPage", Vector2(94, 46))
+	add_child(_start)
+	_close = BackArrow.make(self, "CloseAlbum", close)
+
+
+func _arrow(node_name: String, step: int) -> Button:
+	var button := AlbumCard.tap_button(func() -> void: turn_to(cur + step), node_name, Vector2.ONE * 48.0)
+	add_child(button)
 	return button
 
 
@@ -229,22 +225,39 @@ func at(x: float, y: float, w: float, h: float) -> Rect2:
 func _fit() -> void:
 	if size.x < 1.0: return
 	var bar := ScreenBar.tall(size.x)
-	# A folha vai até a barra: FOOT é o pedaço de baixo dela que a barra pode cobrir.
-	k = minf(size.x / 360.0, (size.y - bar) / (640.0 - FOOT))
+	k = minf(size.x / 360.0, (size.y - bar) / 640.0)
 	_left = (size.x - 360.0 * k) / 2.0
-	var high := (size.y - bar) / k + FOOT
+	var high := (size.y - bar) / k
 	_pages.position = Vector2(_left, 0)
 	_pages.size = Vector2(360.0 * k, high * k)
 	_strip_box.position = at(8, high - 122.0, 0, 0).position
 	_strip_box.size = Vector2(344.0 * k, 60)
 	strip.set_width(344.0 * k)
-	_bar.position = Vector2(0, size.y - bar)
-	_bar.size = Vector2(size.x, bar)
-	(_bar.get_node("Board") as Control).size = _bar.size
-	ScreenBar.place(_tabs.values(), size.x)
-	_dots.position = at(122, high - 69.0, 0, 0).position
+	for button: Button in [_prev, _next]:
+		var spot := at(108 if button == _prev else 268, high - 55.0, 48, 48)
+		button.position = spot.position
+		button.size = spot.size
+		button.pivot_offset = spot.size / 2.0
+		for child in button.get_children(): child.free()
+		var art := CookV2.contained(button, "arrow", spot.size / 2.0, 44.0 * k, "Art")
+		art.pivot_offset = art.size / 2.0
+		if button == _prev: art.scale.x = -1.0
+	_draw_start(at(8, high - 54.0, 96, 46))
+	_close.position = Vector2(_left, 0) + BackArrow.AT
+	_dots.position = at(154, high - 53.0, 0, 0).position
 	card.fit(Vector2(size.x, high * k), k, _left)
 	if not views.is_empty(): _draw_page()
+
+
+## "Capa": volta de qualquer página para o índice.
+func _draw_start(spot: Rect2) -> void:
+	_start.position = spot.position
+	_start.size = spot.size
+	_start.pivot_offset = spot.size / 2.0
+	for child in _start.get_children(): child.free()
+	AlbumPage.panel(_start, Rect2(0, 2 * k, spot.size.x, 42 * k), Color("fff6e4"), 21 * k, Color("6a3214"), 3 * k, "Pill")
+	SeedBox.pic(_start, HomeUi.tex_plain("codex_icon_album"), Rect2(Vector2(9, 9) * k, Vector2(28, 28) * k), "Icon")
+	HomeUi.text(_start, "Capa", Rect2(38 * k, 2 * k, 48 * k, 41 * k), roundi(16.0 * k), Color("5a2c12"), Color.WHITE, 0, "Caption")
 
 
 ## As folhas de agora: capa (com duas páginas ou mais), as abertas e a próxima fechada.
@@ -319,15 +332,10 @@ func _redraw_soon() -> void:
 func _sync_foot() -> void:
 	var quiet := lesson != "" or card.mode != "" or _box != null
 	var cover: bool = views[0] is String and views[0] == AlbumPage.COVER
-	_start.visible = cover
-	_prev.visible = views.size() > 1
-	_next.visible = views.size() > 1
-	ScreenBar.place(_tabs.values().filter(func(one: ScreenTab) -> bool: return one.button.visible), size.x)
-	(_tabs.StartPage as ScreenTab).set_on(cover and cur == 0, true)
-	_sleep(_start, quiet)
-	_sleep(_prev, quiet or cur == 0)
-	_sleep(_next, quiet or cur >= views.size() - 1)
-	_sleep(_close, lesson != "" or _box != null or card.lesson)
+	_start.visible = not quiet and cover and cur > 0
+	_prev.visible = not quiet and cur > 0
+	_next.visible = not quiet and cur < views.size() - 1
+	_close.visible = not quiet
 	_dots.visible = not quiet and views.size() > 1
 	for child in _dots.get_children():
 		_dots.remove_child(child)
@@ -345,12 +353,6 @@ func _sync_foot() -> void:
 		var wide := side * (1.5 if i == cur else 1.0)
 		AlbumPage.panel(_dots, Rect2((x + side / 2.0 - wide / 2.0) * k, (22.0 - wide / 2.0) * k, wide * k, wide * k), color, wide * k / 2.0, Color(), 0.0, "Dot_%d" % i)
 		x += gap
-
-
-## Botão que agora não leva a nada: fica pálido no lugar dele e não atende.
-func _sleep(button: Button, on: bool) -> void:
-	button.disabled = on
-	button.modulate.a = 0.4 if on else 1.0
 
 
 ## A página tem foto para revelar ou caixinha para abrir?

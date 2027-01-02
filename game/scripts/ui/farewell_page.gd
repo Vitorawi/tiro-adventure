@@ -41,10 +41,6 @@ func _has_point(point: Vector2) -> bool:
 	return point.y < _bottom
 
 
-func bar_tabs() -> Array:
-	return []
-
-
 func place(area: Vector2, bottom: float) -> void:
 	size = area
 	_bottom = bottom
@@ -133,6 +129,7 @@ func _build_scene() -> void:
 		var span := HomeText.width_of(words, 16) + 24.0
 		var tag := HomeUi.patch(seat, Rect2(-span / 2.0, 30.0, span, 25.0), Palette.HONEY if turn else Color("fff6e6"), 13)
 		HomeUi.text(tag, words, Rect2(0, 0, span, 25.0), 16, Palette.WOOD_INK, Palette.WOOD_INK, 0, "SeatName")
+	BackArrow.make(_scene, "CloseButton", func() -> void: FramePanel.close_current())
 	if line.is_empty() and _flying == "":
 		_build_photo(table)
 

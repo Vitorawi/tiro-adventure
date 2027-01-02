@@ -55,8 +55,6 @@ var _dots := Control.new()
 var _balloon := BagBalloon.new()
 var _book: Button
 var _leave: Button
-var _bar: Control  ## por cima do mapa, a barra de toda tela cheia (`ScreenBar`)
-var _bar_tabs: Array = []
 var _hopper := Timer.new()
 var _warmer := Timer.new()
 var _next_step: Control
@@ -260,23 +258,11 @@ func _float(host: Control) -> void:
 	Events.sheet_requested.connect(_on_sheet)
 	Events.sheet_close_requested.connect(_on_leave)
 	Events.world_requested.connect(_on_world)
-	_bar = Control.new()
-	_bar.name = "BagBar"
-	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_bar)
-	ScreenBar.art(_bar)
-	var bag := AlbumCard.tap_button(func() -> void:
-		_sink(true)
-		host.call("show_screen", &"bag"), "WholeBag", Vector2(84, 100))
-	_leave = AlbumCard.tap_button(func() -> void: _sink(false), "CloseButton", Vector2(84, 100))
-	for one: Array in [[bag, "Mochila", HomeUi.tex("tab_bag")], [_leave, "Sair", load(ScreenBar.OUT)]]:
-		_bar.add_child(one[0])
-		_bar_tabs.append(ScreenBar.tab(one[0], one[1], one[2] as Texture2D))
+	_leave = BackArrow.make(_stage, "CloseButton", func() -> void: _sink(false))
 	_place()
 	if host.has_method("set_row2_blocker"):
 		_blocked_main = host
 		host.call("set_row2_blocker", "bag_page", true)
-		host.call("set_tabs_hidden", "bag_page", true)
 	var bar := host.find_child("WorldBar", true, false) as CanvasItem
 	if bar != null and bar.visible:
 		_world_bar = bar
@@ -294,7 +280,6 @@ func _sink(immediate: bool) -> void:
 			(pair[0] as Signal).disconnect(pair[1])
 	if is_instance_valid(_blocked_main):
 		_blocked_main.call("set_row2_blocker", "bag_page", false)
-		_blocked_main.call("set_tabs_hidden", "bag_page", false)
 	_blocked_main = null
 	if is_instance_valid(_world_bar):
 		_world_bar.visible = true
@@ -1315,13 +1300,9 @@ func _place() -> void:
 	_dots.position = Vector2(0.0, _base - DOTS_UP)
 	_balloon.position = Vector2(10.0, _base - BALLOON_UP)
 	if _leave != null:
-		var tall := ScreenBar.tall(size.x)
-		_bar.position = Vector2(0.0, size.y - tall)
-		_bar.size = Vector2(size.x, tall)
-		(_bar.get_node("Board") as Control).size = _bar.size
-		ScreenBar.place(_bar_tabs, size.x)
+		_leave.position = BackArrow.AT
 	if _book == null and solo == "":
-		_book = CookV2.header_button(_stage, "BagRecipeBook", "book", BOOK_AT, PetNotebook.open.bind("recipes"))
+		_book = CookV2.header_button(_stage, "BagRecipeBook", "book", BOOK_AT + (Vector2(54.0, 0.0) if _leave != null else Vector2.ZERO), PetNotebook.open.bind("recipes"))
 		_book.visible = false
 	if _shown and size != _built_for:
 		_settle()

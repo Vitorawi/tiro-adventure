@@ -1,6 +1,6 @@
 class_name FishAlmanac
-extends CanvasLayer
-## Almanaque dos peixes (pesca v2): livro ilustrado em tela cheia, por cima da lagoa ou do jogo
+extends Control
+## Almanaque dos peixes (pesca v2): livro ilustrado por cima da lagoa ou do jogo, com o menu do jogo embaixo
 ## (docs/plans/pesca_v2/02_PEIXES.md). `open(host, peixe, on_close)`, `current()`, `close()`.
 ## Índice (marcadores Raso · Meio · Fundo · Lendas, grade de cartões) e página de cada peixe, que se vira
 ## arrastando de lado ou pelas setas. O que aparece depende do conhecimento (`GameState.fish_known`, 0–3).
@@ -19,7 +19,6 @@ const BAND_FLOAT := {"raso": "float_leaf", "meio": "float_wave", "fundo": "float
 const ROD_SHORT := {"bamboo_rod": "Bambu", "reel_rod": "Molinete", "angler_rod": "Pescador"}
 const BAIT_SHORT := {"bait_worm": "Minhoca", "bait_dough": "Massa", "bait_lure": "Artificial", "golden_worm": "Minhoca gorda"}
 const LEGEND_NICK := {"legend_barriguda": "tambaqui gigante", "legend_relampago": "tucunaré prateado", "legend_vovo": "pintado velhinho"}
-const SHIFT := 13.0  ## o conteúdo (27 a 305) anda isto para ficar no meio do papel
 ## Onde começa cada bloco da página do peixe na tela mais baixa (o guia aponta para eles).
 const Y_TITLE := 184.0
 const Y_TAKES := 247.0
@@ -44,8 +43,8 @@ var _casca: Node
 var _root: Control
 var _book: Control
 var _leaf: Control
-var _bar: Control      ## a barra de baixo de toda tela cheia (`ScreenBar`): os quatro fundos e Sair
-var _faces := {}       ## nó -> ScreenTab
+var _tabs: Control       ## os quatro fundos, marcadores na beirada da folha
+var _under: Array[CanvasItem] = []  ## telas de trás, escondidas enquanto o livro está aberto
 var _chrome: Control
 var _pop: Control
 var _shade: ColorRect
@@ -75,6 +74,11 @@ static func open(host: Node, fish_id := "", on_close := Callable()) -> FishAlman
 	almanac._casca = _find_casca(host)
 	_current = almanac
 	var parent: Node = host if host != null else (Engine.get_main_loop() as SceneTree).root
+	Events.sheet_close_requested.emit()
+	for screen: CanvasItem in [LakeGame.current, NotebookScreen.current()]:
+		if is_instance_valid(screen) and screen.visible:
+			screen.hide()
+			almanac._under.append(screen)
 	parent.add_child(almanac)
 	if fish_id != "" and not _entry(fish_id).is_empty():
 		almanac.show_page(fish_id)
@@ -160,13 +164,16 @@ static func any_new() -> bool:
 
 func _init() -> void:
 	name = "FishAlmanac"
-	layer = 25
+	z_index = 4  # abaixo da barra de abas, como as outras telas
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root = Control.new()
 	_root.name = "AlmanacRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.offset_bottom = -ScreenBar.tall(get_viewport_rect().size.x)  # dali para baixo o dedo é das abas
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_root.gui_input.connect(_on_input)
@@ -176,60 +183,36 @@ func _ready() -> void:
 	table.color = TABLE
 	table.set_anchors_preset(Control.PRESET_FULL_RECT)
 	table.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(table)
+	add_child(table)
+	move_child(table, 0)
 	_book = _node(_root, "Book", Rect2(0, 0, W, _height))
 	_build_paper()
-	_leaf = _node(_book, "Leaf", Rect2(18, 20, 322, _height - ScreenBar.tall(_root.get_viewport_rect().size.x) - 20.0))
+	_leaf = _node(_book, "Leaf", Rect2(18, 20, 320, _height - ScreenBar.tall(_root.get_viewport_rect().size.x) - 20.0))
 	_leaf.clip_contents = true
 	_shade = ColorRect.new()
 	_shade.color = Color(0.35, 0.2, 0.08, 0.22)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shade.visible = false
 	_leaf.add_child(_shade)
-	_chrome = _node(_book, "Chrome", Rect2(SHIFT, 0, W, _height))
-	_pop = _node(_book, "Pop", Rect2(SHIFT, 0, W, _height))
-	_build_bar()
+	_tabs = _node(_book, "Tabs", Rect2(0, 0, W, _height))
+	_chrome = _node(_book, "Chrome", Rect2(0, 0, W, _height))
+	_pop = _node(_book, "Pop", Rect2(0, 0, W, _height))
 	_root.resized.connect(_center)
 	_center()
 	Events.world_requested.connect(_on_world)
 	if _casca != null:
 		_casca.call("set_hud_hidden", "fish_almanac", true)
-		_casca.call("set_tabs_hidden", "fish_almanac", true)
+		_casca.call("set_tabs_over", true)
 
 
 func _center() -> void:
 	if _book != null:
 		_book.position = Vector2(floorf((_root.size.x - W) / 2.0), 0)
-	if _bar == null:
-		return
-	var tall := ScreenBar.tall(_root.size.x)
-	_bar.position = Vector2(0, _root.size.y - tall)
-	_bar.size = Vector2(_root.size.x, tall)
-	(_bar.get_node("Board") as Control).size = _bar.size
-	ScreenBar.place(_faces.values(), _root.size.x)
 
 
 ## Onde a página começa na tela (o guia soma isto às medidas dela).
 func page_at() -> Vector2:
-	return _book.position + Vector2(SHIFT, 0)
-
-
-## Raso, Meio, Fundo, Lendas e Sair.
-func _build_bar() -> void:
-	_bar = Control.new()
-	_bar.name = "AlmanacBar"
-	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(_bar)
-	ScreenBar.art(_bar)
-	for id: String in BANDS:
-		_add_tab("AlmanacTab_" + id, BAND_NAME[id], LakeArt.tex(BAND_ICON[id]), func() -> void: show_index(id))
-	_add_tab("AlmanacClose", "Sair", load(ScreenBar.OUT) as Texture2D, _shut)
-
-
-func _add_tab(node_name: String, title: String, icon: Texture2D, act: Callable) -> void:
-	var button := AlbumCard.tap_button(act, node_name, Vector2(70, 100))
-	_bar.add_child(button)
-	_faces[node_name] = ScreenBar.tab(button, title, icon)
+	return _book.position
 
 
 ## A página de papel: estica só o miolo liso (espiral, cantos e desenhos ficam como foram pintados).
@@ -255,7 +238,11 @@ func _shut() -> void:
 		Events.world_requested.disconnect(_on_world)
 	if _casca != null and is_instance_valid(_casca):
 		_casca.call("set_hud_hidden", "fish_almanac", false)
-		_casca.call("set_tabs_hidden", "fish_almanac", false)
+		_casca.call("set_tabs_over", false)
+	for node in _under:
+		if is_instance_valid(node):
+			node.show()
+	_under.clear()
 	if _current == self:
 		_current = null
 	visible = false
@@ -325,7 +312,7 @@ func _click(at: Vector2) -> void:
 	if _pop.get_child_count() > 0:
 		_clear_pop()
 		return
-	for holder: Control in [_chrome, _page]:
+	for holder: Control in [_chrome, _tabs, _page]:
 		var hit := _hit(holder, at)
 		if hit != null:
 			(hit.get_meta("on_tap") as Callable).call()
@@ -369,7 +356,7 @@ func _drag_to(amount: float) -> void:
 
 
 func _rest() -> Vector2:
-	return Vector2(SHIFT, 0) - _leaf.position
+	return -_leaf.position
 
 
 func _place(amount: float) -> void:
@@ -492,22 +479,29 @@ func _after_page() -> void:
 	_build_chrome()
 
 
-## Acende o fundo à vista e põe a novidade no canto de quem tem peixe novo.
+## Os quatro fundos, na beirada da folha: o da vez sai mais para fora, e a novidade fica no canto.
 func _sync_tabs() -> void:
-	for id: String in BANDS:
-		var face := _faces["AlmanacTab_" + id] as ScreenTab
-		face.set_on(id == band, true)
-		var old := face.button.get_node_or_null("NewDot")
-		if old != null:
-			face.button.remove_child(old)
-			old.queue_free()
+	_clear(_tabs)
+	for i in BANDS.size():
+		var id: String = BANDS[i]
+		var on := id == band
+		var holder := _node(_tabs, "AlmanacTab_" + id, Rect2(307.0 if on else 313.0, 96.0 + i * 68.0, 47, 62))
+		var art := _pic(holder, LakeArt.tex("tab_%d" % i), Rect2(0, 0, 47, 62), "", TextureRect.STRETCH_SCALE)
+		art.modulate = Color.WHITE if on else Color(0.86, 0.84, 0.82)
+		_pic(holder, LakeArt.tex(str(BAND_ICON[id])), Rect2(10, 6, 30, 30), "Icon")
+		var label := _label(holder, BAND_NAME[id], Rect2(-3, 38, 50, 18), 12, CREAM, 1, "Name", 12)
+		label.add_theme_color_override("font_outline_color", Color("3b2008"))
+		label.add_theme_constant_override("outline_size", 4)
 		if entries().any(func(entry: Dictionary) -> bool: return str(entry.band) == id and is_new(str(entry.id))):
-			_dot(face.button, face.corner())
+			_dot(holder, Vector2(12, 11))
+		holder.set_meta("selected", on)
+		holder.set_meta("on_tap", show_index.bind(id))
 
 
 func _build_chrome() -> void:
 	_clear(_chrome)
 	if page_id == "":
+		_round(_chrome, "AlmanacClose", "btn_back", Vector2(22, 20)).set_meta("on_tap", _shut)
 		return
 	_round(_chrome, "AlmanacBack", "btn_back", Vector2(22, 20)).set_meta("on_tap", func() -> void:
 		if _to_lake:
@@ -544,7 +538,7 @@ func _make_index(of_band: String) -> Control:
 	var page := _node(null, "AlmanacIndex_" + of_band, Rect2(0, 0, W, _height))
 	var anim: Array[Callable] = []
 	var extra := _height - BASE_H
-	_label(page, "Almanaque dos peixes", Rect2(28, 22, 276, 36), 24, INK, 1, "Title", 18)
+	_label(page, "Almanaque dos peixes", Rect2(70, 25, 232, 36), 22, INK, 1, "Title", 18)
 	_pic(page, LakeArt.tex("vignette_" + of_band), Rect2(22, 60 + extra * 0.15, 288, 180), "Vignette")
 	var list := entries().filter(func(entry: Dictionary) -> bool: return str(entry.band) == of_band)
 	_counter(page, of_band, list, 132.0 + extra * 0.15)

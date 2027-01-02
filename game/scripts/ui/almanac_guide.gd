@@ -45,10 +45,9 @@ func _begin() -> void:
 	var fish := _sample()
 	var beats: Array = [
 		_beat("Este é o meu livro dos peixes!", Rect2(), book.show_index.bind(str(FishAlmanac._entry(fish).band))),
-		_beat("Cada aba é um fundo da lagoa.", Rect2()),
+		_beat("Cada aba é um fundo da lagoa.", Rect2(303, 92, 57, 274)),
 		_beat("Sombra é peixe que falta achar.", Rect2(24, 248, 282, 276), Callable(), true),
 	]
-	_marks[1] = _tabs_rect
 	var gap := (book._height - FishAlmanac.BASE_H) / 5.0
 	beats.append(_beat("Esta é a isca e a vara de que ele gosta.", Rect2(26, FishAlmanac.Y_TAKES + gap, 282, 82), book.show_page.bind(fish)))
 	beats.append(_beat("Aqui, como ele briga na linha.", Rect2(26, FishAlmanac.Y_TRICKS + gap * 2.0, 282, 164)))
@@ -73,15 +72,6 @@ func _beat(text: String, mark: Rect2, enter := Callable(), tall := false) -> Dic
 	return beat
 
 
-## Os quatro fundos na barra de baixo.
-func _tabs_rect() -> Rect2:
-	var rect := Rect2()
-	for id: String in FishAlmanac.BANDS:
-		var one := (book._faces["AlmanacTab_" + id] as ScreenTab).button.get_global_rect()
-		rect = one if not rect.has_area() else rect.merge(one)
-	return rect.grow_individual(-2, -4, -2, -2)
-
-
 ## O peixe mais conhecido: a folha dele tem tudo para mostrar.
 func _sample() -> String:
 	var best := ""
@@ -96,7 +86,7 @@ func _sample() -> String:
 
 ## Ela fala embaixo: o peixe, o nome e as abas ficam à vista enquanto ela mostra.
 func _place() -> void:
-	talk.top = size.y - ScreenBar.tall(size.x) - 84.0
+	talk.top = size.y - 84.0
 	talk.hint_spot = Vector2(size.x - 200.0, talk.top - 36.0)
 	talk.place(size)
 

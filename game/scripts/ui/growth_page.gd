@@ -52,6 +52,7 @@ var _next: TextureRect  # o próximo: a lápis, com a cor subindo conforme os pe
 var _paint := ShaderMaterial.new()
 var _level := -1.0  # quanto da cor já subiu, de 0 a 1
 var _card := Control.new()
+var _header := Control.new()
 var _places := GrowthPlaces.new()
 var _balloon: Balloon
 var _was_ready := false
@@ -123,6 +124,9 @@ func _init() -> void:
 	_hero.add_child(_card)
 	add_child(_places)
 	_places.picked.connect(choose)
+	_header.name = "GrowthHeader"
+	_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_header)
 	talk = PageTalk.new()
 	add_child(talk)
 	Events.state_changed.connect(refresh)
@@ -172,12 +176,6 @@ func _has_point(point: Vector2) -> bool:
 	return point.y < _bottom
 
 
-## Os botões da barra de baixo, antes do Sair (`FramePanel`).
-func bar_tabs() -> Array:
-	return [["GrowthTab", "Crescer", "res://assets/sprites/ui/notebook/part_tiro.png", func() -> void: pass],
-		["GrowthHistoryButton", "Caderneta", "res://assets/sprites/ui/notebook/part_book.png", func() -> void: GrowthUi.history()]]
-
-
 func place(area: Vector2, bottom: float) -> void:
 	size = area
 	_bottom = bottom
@@ -185,6 +183,10 @@ func place(area: Vector2, bottom: float) -> void:
 	var k := maxf(area.x / MEADOW.get_width(), area.y / MEADOW.get_height())
 	_back.size = MEADOW.get_size() * k
 	_back.position = Vector2((area.x - _back.size.x) / 2.0, 0.0)
+	_header.size = area
+	if _header.get_child_count() == 0:
+		BackArrow.make(_header, "CloseButton", func() -> void: FramePanel.close_current())
+		BackArrow.corner(_header, "GrowthHistoryButton", load("res://assets/sprites/ui/notebook/part_book.png") as Texture2D, "Caderneta", func() -> void: GrowthUi.history())
 	_signature = ""
 	refresh()
 	if not _entered:
@@ -210,7 +212,7 @@ func refresh() -> void:
 	if _phase != str(info.phase):
 		_phase = str(info.phase)
 		_build_dogs()
-	FramePanel.sync_current()
+	_header.visible = lesson == ""
 	_build_places(gifts)
 	_mark_days()
 	_layout_hero()

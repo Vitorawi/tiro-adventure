@@ -57,7 +57,7 @@ static func problems(almanac: Node, screen: Vector2) -> Array[String]:
 				out.append("alvo fora da tela %s %s" % [control.name, rect])
 	if page == null:
 		return out
-	var bar: Rect2 = (almanac.find_child("AlmanacBar", true, false) as Control).get_global_rect()
+	var bar: Rect2 = Rect2(0.0, screen.y - ScreenBar.tall(screen.x), screen.x, 104.0)
 	if str(page.name).begins_with("AlmanacPage_"):
 		var order := ["Take_bait", "CallCard", "FightCard", "AlmanacRuler", "AlmanacNote"]
 		var previous: Control = null

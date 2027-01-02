@@ -293,7 +293,7 @@ func _pages() -> void:
 	check(await until(func() -> bool: return book().get("cur") == 2), "o índice leva à página")
 	await pause(0.1)
 	await tap_node("StartPage")
-	check(await until(func() -> bool: return book().get("cur") == 0) and bool(node("StartPage").get_meta("selected", false)), "Capa volta para a capa")
+	check(await until(func() -> bool: return book().get("cur") == 0) and not shown("StartPage"), "Capa volta para a capa")
 	await pause(0.1)
 	await tap(node("AlbumTab_farm").get_global_rect().get_center())
 	await until(func() -> bool: return book().get("cur") == 2)

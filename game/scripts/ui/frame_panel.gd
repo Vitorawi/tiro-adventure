@@ -32,8 +32,6 @@ var _content: Control
 var _buttons: Array[Control] = []
 var _banner: Control
 var _page: Control
-var _bar: Control  ## a barra de baixo de toda tela cheia (`ScreenBar`), no modo página
-var _tabs: Array = []
 
 
 ## Abre a tela (uma só por vez; fecha o fogão, o livro, o caderninho e qualquer folha). Devolve o painel, ou null sem a casca.
@@ -88,7 +86,6 @@ func close(immediate: bool = false) -> void:
 		_blocked_main.call("set_row2_blocker", "frame_panel", false)
 		if _page != null:
 			_blocked_main.call("set_hud_hidden", "frame_page", false)
-			_blocked_main.call("set_tabs_hidden", "frame_page", false)
 	if is_instance_valid(_world_bar) and _world_bar_was:
 		_world_bar.visible = true
 	_world_bar = null
@@ -151,7 +148,6 @@ func _build(host: Control) -> void:
 		host.call("set_row2_blocker", "frame_panel", true)
 		if _page != null:
 			host.call("set_hud_hidden", "frame_page", true)
-			host.call("set_tabs_hidden", "frame_page", true)
 	_world_bar = host.find_child("WorldBar", true, false) as CanvasItem
 	if _world_bar != null:
 		_world_bar_was = _world_bar.visible
@@ -176,9 +172,8 @@ func _apply_layout() -> void:
 			add_child(_page)
 		_page.position = Vector2.ZERO
 		_page.size = size
-		var tall := ScreenBar.tall(size.x)
-		_page.call("place", size, size.y - tall + 2.0)
-		_place_bar(tall)
+		var bottom := float(_host.call("notice_bottom", 0.0)) + 4.0 if _host.has_method("notice_bottom") else g.frame_bottom
+		_page.call("place", size, minf(bottom, g.frame_bottom))
 		return
 	if is_instance_valid(_layer):
 		remove_child(_layer)
@@ -258,44 +253,6 @@ func _place(button: Control, center: Vector2) -> void:
 	_buttons.append(button)
 
 
-## Os botões da página (`bar_tabs()`: nó, nome, ícone, ação) e, por último, Sair. O primeiro é a própria página.
-func _place_bar(tall: float) -> void:
-	if _bar == null:
-		_bar = Control.new()
-		_bar.name = "PageBar"
-		_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-		add_child(_bar)
-		ScreenBar.art(_bar)
-		var list: Array = _page.call("bar_tabs")
-		list.append(["CloseButton", "Sair", ScreenBar.OUT, close])
-		for one: Array in list:
-			var button := AlbumCard.tap_button(one[3], one[0], Vector2(84, 100))
-			_bar.add_child(button)
-			_tabs.append(ScreenBar.tab(button, one[1], load(one[2]) as Texture2D))
-	_bar.position = Vector2(0, size.y - tall)
-	_bar.size = Vector2(size.x, tall)
-	(_bar.get_node("Board") as Control).size = _bar.size
-	ScreenBar.place(_tabs, size.x)
-	if _tabs.size() > 1:
-		(_tabs[0] as ScreenTab).set_on(true)
-	sync_bar()
-
-
-static func sync_current() -> void:
-	var panel := current()
-	if panel != null:
-		panel.sync_bar()
-
-
-## Durante uma conversa da Laís a barra espera apagada: o toque ali não faz nada.
-func sync_bar() -> void:
-	if _bar == null:
-		return
-	var busy := str(_page.get("lesson")) != "" if "lesson" in _page else false
-	for face: ScreenTab in _tabs:
-		face.button.disabled = busy
-		face.button.modulate.a = 0.45 if busy else 1.0
-
-
+## O Control do corpo (o `LiveBox` ou a página inteira), para teste.
 func body() -> Control:
 	return _content if _page == null else _page
