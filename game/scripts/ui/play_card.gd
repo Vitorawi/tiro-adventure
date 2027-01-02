@@ -7,7 +7,7 @@ extends Button
 
 const FRAME := 6.0            # a moldura branca em volta da foto
 const MARK := 19.0            # raio do adesivo do gesto
-const QUIET := Color("8a6a4c")
+const QUIET := Color("7a5a3c")
 const GOLD := Color("ffc93c")
 const CROWD := ["bloblo", "lais"]
 
@@ -94,19 +94,22 @@ func _layer(paint: Callable) -> Control:
 func _write() -> void:
 	var left := _photo.end.x + 2.0 if _wide else 2.0
 	var wide := _full.x - left - (4.0 if _wide else 2.0)
-	var y := 14.0 if _wide else _photo.end.y + 3.0
+	var y := 15.0 if _wide else _photo.end.y + 3.0
 	var ink := SeedBox.INK if reason == "" else QUIET
 	var title := HomeUi.text(_words, str(data.name), Rect2(left, y, wide, 23), 17, ink, ink, 0, "CardName")
 	if _wide:
 		title.text = str(data.name).replace(" do ", " do\n")
+		title.add_theme_constant_override("line_spacing", -4)
 		title.size.y = 42.0
-		y += 20.0
+		y += 24.0
 	y += 24.0
 	if reason != "":
-		_hint = HomeUi.text(_words, reason, Rect2(left + 2.0, y, wide - 4.0, 36), 13, QUIET, QUIET, 0, "Hint")
+		_hint = HomeUi.text(_words, "", Rect2(left + 2.0, y, wide - 4.0, 36), 13, QUIET, QUIET, 0, "Hint")
 		_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		_hint.add_theme_constant_override("line_spacing", -3)
 		_hint.size = Vector2(wide - 4.0, 36)
+		_hint.text = reason
 		_hint.pivot_offset = _hint.size / 2.0
 	elif data.has("stars"):
 		_write_level(Rect2(left, y, wide, 20))
@@ -134,13 +137,13 @@ func _write_level(row: Rect2) -> void:
 	var fresh := level == 0
 	var plate := _tag("Nível %d" % level if level > 0 else "Novo!", Rect2(row.get_center().x - 32.0, row.position.y, 64, 20), fresh or top, "LevelPlate")
 	plate.reparent(group)
-	if not data.has("need") or fresh and int(data.have) == 0 or top:
+	if not data.has("need") or fresh and int(data.have) == 0:
 		return
 	var bar := HomeUi.patch(group, Rect2(row.position.x + 7.0, row.end.y + 5.0, row.size.x - 12.0, 18), Color("eadbbd"), 9)
 	var full := bar.size.x
-	var part := clampf(float(data.have) / maxf(1.0, float(data.need)), 0.0, 1.0)
+	var part := 1.0 if top else clampf(float(data.have) / maxf(1.0, float(data.need)), 0.0, 1.0)
 	HomeUi.patch(bar, Rect2(0, 0, maxf(20.0, full * part), 18), GOLD, 9)
-	HomeUi.text(bar, "%d de %d" % [int(data.have), int(data.need)], Rect2(14, 0, full - 16.0, 17), 12, SeedBox.INK, SeedBox.INK, 0, "LevelCount")
+	HomeUi.text(bar, "Completo!" if top else "%d de %d" % [int(data.have), int(data.need)], Rect2(14, 0, full - 16.0, 17), 12, SeedBox.INK, SeedBox.INK, 0, "LevelCount")
 	SeedBox.pic(bar, load("res://assets/sprites/ui/horta/star.png") as Texture2D, Rect2(-6, -3, 23, 23), "LevelStar")
 
 
@@ -219,12 +222,14 @@ func _tick() -> void:
 
 ## Onde a foto está agora: no cartão ou, crescendo, quase a tela.
 func _inner() -> Rect2:
-	return Rect2(_photo.position.lerp(Vector2.ZERO, _grown), _photo.size.lerp(size, _grown))
+	var p := minf(1.0, _grown * 2.5)   # a foto toma o lugar da moldura branca logo no começo
+	return Rect2(_photo.position.lerp(Vector2.ZERO, p), _photo.size.lerp(size, p))
 
 
 func _lay() -> void:
 	var inner := _inner()
 	_back.size = size
+	_back.modulate.a = 1.0 - minf(1.0, _grown * 2.5)
 	_back.queue_redraw()
 	for layer: Control in [_paint, _front]:
 		layer.position = inner.position

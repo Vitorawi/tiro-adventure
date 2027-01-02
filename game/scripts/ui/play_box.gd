@@ -7,11 +7,11 @@ extends Control
 
 const WIDTH := 352.0
 const CARDS_Y := 62.0             # onde os cartões começam
-const TRICK := Vector2(98.0, 166.0)
+const TRICK := Vector2(98.0, 172.0)
 const SHOW := Vector2(308.0, 102.0)
-const NINA := Vector2(149.0, 138.0)
-const GAP := 10.0
-const FOOT := 26.0
+const NINA := Vector2(149.0, 124.0)
+const CARDS_GAP := 10.0
+const CARDS_FOOT := 26.0
 const SLOP := 12.0
 const PULL := 60.0                # puxou isto para baixo: fecha
 const KEY := "play_box"
@@ -125,18 +125,18 @@ func _build(shell: Control) -> void:
 	_box.name = str(MENUS[kind].node)
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	var list := items(kind)
-	_box.size = Vector2(WIDTH, CARDS_Y + (TRICK.y + GAP + SHOW.y if kind == "stage" else ceilf(list.size() / 2.0) * (NINA.y + GAP) - GAP) + FOOT)
+	_box.size = Vector2(WIDTH, CARDS_Y + (TRICK.y + CARDS_GAP + SHOW.y if kind == "stage" else ceilf(list.size() / 2.0) * (NINA.y + CARDS_GAP) - CARDS_GAP) + CARDS_FOOT)
 	if kind == "nina":
 		_nina = Teacher.new()
 		add_child(_nina)
 	add_child(_box)
 	_place()
 	var art := PopBox.wood()
-	art.size = _box.size
 	_box.add_child(art)
+	art.size = _box.size
 	for i in list.size():
 		_add_card(list[i], i)
-	var label := HomeUi.text(_box, "", Rect2(98.0 if kind == "stage" else 44.0, 21, 0, 32), PopBox.TITLE_PX, SeedBox.INK, SeedBox.INK, 0, "BoxTitle")
+	var label := HomeUi.text(_box, "", Rect2(114.0 if kind == "stage" else 44.0, 21, 0, 32), PopBox.TITLE_PX, SeedBox.INK, SeedBox.INK, 0, "BoxTitle")
 	label.size.x = WIDTH - 44.0 - label.position.x
 	PopBox.fit_heading(label, str(MENUS[kind].title))
 	_make_close()
@@ -164,16 +164,16 @@ func _build(shell: Control) -> void:
 func _add_card(info: Dictionary, i: int) -> void:
 	var show := str(info.id) == "show"
 	var area := SHOW if show else (TRICK if kind == "stage" else NINA)
-	var left := (WIDTH - (SHOW.x if kind == "stage" else NINA.x * 2.0 + GAP)) / 2.0
+	var left := (WIDTH - (SHOW.x if kind == "stage" else NINA.x * 2.0 + CARDS_GAP)) / 2.0
 	var card := PlayCard.new()
 	_box.add_child(card)
-	card.setup(info, str(info.reason), i, area, 90.0 if show or kind == "stage" else 82.0, show)
+	card.setup(info, str(info.reason), i, area, 90.0 if show or kind == "stage" else 68.0, show)
 	if show:
-		card.position = Vector2(left, CARDS_Y + TRICK.y + GAP)
+		card.position = Vector2(left, CARDS_Y + TRICK.y + CARDS_GAP)
 	elif kind == "stage":
 		card.position = Vector2(left + i * (TRICK.x + 7.0), CARDS_Y)
 	else:
-		card.position = Vector2(left + (i % 2) * (NINA.x + GAP), CARDS_Y + (i / 2) * (NINA.y + GAP))
+		card.position = Vector2(left + (i % 2) * (NINA.x + CARDS_GAP), CARDS_Y + (i / 2) * (NINA.y + CARDS_GAP))
 	card.set_meta("home", card.position)
 	card.visible = false
 	card.button_down.connect(_squeeze.bind(card, true))
@@ -332,24 +332,24 @@ func _make_cookies() -> void:
 	button.set_meta("count", count)
 	for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(phase, StyleBoxEmpty.new())
-	button.position = Vector2(20, 12)
+	button.position = Vector2(22, 13)
 	button.size = Vector2(76, 50)
 	button.pivot_offset = button.size / 2.0
 	var pill := Panel.new()
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff6df") if count > 0 else Color("ffd9cf"), 18, Color("6e3b1a"), 3))
+	pill.add_theme_stylebox_override("panel", SeedBox._pill(Color("fffdf7") if count > 0 else Color("ffd9cf"), 17, Color("e3cfa6") if count > 0 else Palette.ALERT_INK, 2))
 	pill.position = Vector2(0, 8)
-	pill.size = Vector2(72, 36)
+	pill.size = Vector2(70, 34)
 	button.add_child(pill)
-	SeedBox.pic(pill, Database.item_icon("apple_biscuit"), Rect2(5, 3, 30, 30), "Picture")
+	SeedBox.pic(pill, Database.item_icon("apple_biscuit"), Rect2(4, 2, 30, 30), "Picture")
 	if count > 0:
-		HomeUi.text(pill, str(count), Rect2(34, 0, 34, 35), 18, SeedBox.INK)
+		HomeUi.text(pill, str(count), Rect2(34, 0, 32, 33), 18, SeedBox.INK)
 		button.pressed.connect(TaskHelp.open.bind("item", "apple_biscuit"))
 	else:
 		# Sem biscoito não há aula: o próprio contador leva a fazer.
-		HomeUi.text(pill, "Fazer", Rect2(33, 0, 46, 35), 15, Palette.ALERT_INK)
-		pill.size.x = 82.0
-		button.size.x = 86.0
+		HomeUi.text(pill, "Fazer", Rect2(35, 0, 50, 33), 15, Palette.ALERT_INK)
+		pill.size.x = 90.0
+		button.size.x = 94.0
 		button.pressed.connect(func() -> void:
 			close(true)
 			Places.go({"world": "house", "place": "recipe:week_oat_biscuit"}))
@@ -453,9 +453,21 @@ func _pick(card: PlayCard) -> void:
 	await get_tree().process_frame
 	_start(id)
 	_leave(true)
+	# A foto fica no lugar até a brincadeira terminar de carregar: sem ela aparecia um fundo liso.
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var limit := Time.get_ticks_msec() + 4000
+	await get_tree().process_frame
+	while is_inside_tree() and _loading() and Time.get_ticks_msec() < limit:
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	var fade := create_tween()
 	fade.tween_property(card, "modulate:a", 0.0, 0.2)
 	fade.tween_callback(queue_free)
+
+
+func _loading() -> bool:
+	return _host.find_child("TrickLoading", true, false) != null
 
 
 ## O que impede agora (dormindo, passeando, sem biscoito): o cartão está aberto, mas não dá neste momento.
@@ -595,7 +607,7 @@ func _input(event: InputEvent) -> void:
 
 ## A Nina atrás da caixa: acena, bate palma e chama com um balão.
 class Teacher extends Control:
-	const HIGH := 262.0
+	const HIGH := 244.0
 	const FOOT_X: Array[float] = [163.0 / 249.0, 152.0 / 257.0, 103.0 / 237.0, 117.0 / 260.0]   # o corpo no mesmo lugar
 	const LINES := ["Escolhe um que", "eu ensino!"]
 	var happy := false

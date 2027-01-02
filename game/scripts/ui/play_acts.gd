@@ -94,7 +94,7 @@ func draw(canvas: CanvasItem, id: String, t: float, base: Transform2D, disc: boo
 		"catch": _rain_act(t)
 		"run": _run_act(t)
 		"air": _air_act(t)
-		"show": _trick_act(TRICKS[int(t / CYCLE) % 3], t, 80.0, G - 8.0, false)
+		"show": _trick_act(TRICKS[int(t / CYCLE) % 3], t, 80.0, G, false)
 		_: _trick_act(id, t, 102.0, G, disc)
 	_c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
