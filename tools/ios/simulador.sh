@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 FOTOS="$PWD/build/ios-fotos"; mkdir -p "$FOTOS"
+# Simulado, o jogo leva minutos para abrir: só aqui a tela de carregamento espera o aviso sem desistir.
+sed -i '' 's/desistencia = 120.0/desistencia = 900.0/' build/ios/TiroAdventure/dummy.swift
+grep -q "desistencia = 900.0" build/ios/TiroAdventure/dummy.swift
 xcodebuild build -project build/ios/TiroAdventure.xcodeproj -scheme TiroAdventure -configuration Release \
 	-sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build/ios-sim \
 	ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO > "$FOTOS/montagem.log" 2>&1 || { grep -v "ld: warning" "$FOTOS/montagem.log" | tail -60; exit 1; }
@@ -14,7 +17,8 @@ grep -q "ESPERA = 230000" "$APP/fonte/fonte.js"
 ID="$(xcrun simctl list devices available -j | python3 -c "
 import json, sys
 ios = [d for nome, lista in json.load(sys.stdin)['devices'].items() if 'iOS' in nome for d in lista if 'iPhone' in d['name']]
-bons = [d for d in ios if 'Pro' in d['name']] or ios
+bons = [d for d in ios if d['name'].endswith('e')] or ios  # tela menor: desenha mais rápido
+print(bons[0]['name'], file=sys.stderr)
 print(bons[0]['udid'])")"
 xcrun simctl bootstatus "$ID" -b
 xcrun simctl install "$ID" "$APP"
@@ -28,8 +32,8 @@ filma() {
 	sleep 4
 	rm -f "$FOTOS/jogo-erros.log"
 	xcrun simctl launch --stdout="$FOTOS/jogo.log" --stderr="$FOTOS/jogo-erros.log" "$ID" com.vitorawi.tiroadventure
-	for i in $(seq 150); do grep -qs "Abertura: pronta\|Abertura: sem aviso" "$FOTOS/jogo-erros.log" && break; sleep 1; done
-	sleep 6; kill -INT $CAMERA; wait $CAMERA || true
+	for i in $(seq 300); do grep -qs "Abertura: saiu" "$FOTOS/jogo-erros.log" && break; sleep 1; done
+	sleep 4; kill -INT $CAMERA; wait $CAMERA || true
 	grep "Abertura:" "$FOTOS/jogo-erros.log" || true
 	avconvert --preset Preset960x540 --replace --source "$FOTOS/abertura$1.mp4" --output "$FOTOS/abertura$1-p.mp4" >/dev/null || cp "$FOTOS/abertura$1.mp4" "$FOTOS/abertura$1-p.mp4"
 	ls -la "$FOTOS"/abertura$1*

@@ -285,6 +285,7 @@ private final class AberturaDoTiro: UIView {
 		// pesados e um relógio do app atrasaria.
 		despede(CACurrentMediaTime() + 0.2)
 		CATransaction.flush()
+		NSLog("Abertura: saída marcada")
 	}
 
 	private func despede(_ hora: CFTimeInterval) {
@@ -348,6 +349,7 @@ private final class AberturaDoTiro: UIView {
 		DispatchQueue.main.asyncAfter(deadline: .now() + segundos) { [self] in
 			removeFromSuperview()
 			Self.atual = nil
+			NSLog("Abertura: saiu")
 		}
 	}
 }
