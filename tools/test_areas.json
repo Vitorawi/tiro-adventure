@@ -19,6 +19,7 @@
   ],
   "suite": [
     "cloud_test",
+    "account_box_test",
     "dog_art_test",
     "market_stall_test",
     "seed_box_test",
@@ -1101,6 +1102,8 @@
     },
     "saves": {
       "paths": [
+        "game/scripts/ui/account_box.gd",
+        "game/scripts/ui/account_field.gd",
         "game/scripts/state/prize_queue.gd",
         "game/autoload/save_manager.gd",
         "game/scripts/util/build_info.gd",
@@ -1117,6 +1120,7 @@
         "game/tests/partial_collect_test.gd"
       ],
       "tests": [
+        "account_box_test",
         "quest_prizes_test",
         "recipe_book_test",
         "pwa_updater_test",

@@ -394,8 +394,10 @@ func _post_letter(letter: Dictionary, save_text: String) -> Dictionary:
 		410:
 			_stopped_games[game] = true
 	if answer.has("conflito"):
+		var asked := not conflict.is_empty()  # pergunta uma vez; quem fechou sem escolher acha a pergunta nas configurações
 		conflict = answer.conflito
-		save_conflict.emit(conflict)
+		if not asked:
+			save_conflict.emit(conflict)
 	elif int(answer.status) == 200 and save_text != "":
 		games[game] = {"rev": int(answer.get("rev", 0))}
 		_outbox.write_card(card)
@@ -491,7 +493,7 @@ func has_account() -> bool:
 ## Devolvem "" se deu certo, ou a frase pronta para mostrar.
 func create_account(email: String, password: String, player_name: String = "") -> String:
 	if str(card.token) == "" and not await _be_guest():
-		return "Sem internet agora."
+		return "Este jogo já tem conta. Toque em Entrar." if str(card.get("kind", "")) == "jogador" else "Sem internet agora."
 	var answer := await call_server(HTTPClient.METHOD_POST, "/v1/conta/criar", {"email": email, "senha": password, "nome": player_name})
 	if int(answer.status) != 200:
 		return _speech(answer)
@@ -532,9 +534,14 @@ func delete_account(password: String = "") -> String:
 	return ""
 
 
+## Quem é a conta e os jogos dela: {status, conta: {uid, tipo, nome, email, criada_em}, jogos: [...]}.
+func account() -> Dictionary:
+	return await call_server(HTTPClient.METHOD_GET, "/v1/conta")
+
+
 ## Os jogos da conta, do mais recente ao mais antigo: [{uid, criado_em, visto_em, rev, resumo}].
 func games() -> Array:
-	var answer := await call_server(HTTPClient.METHOD_GET, "/v1/conta")
+	var answer := await account()
 	return answer.get("jogos", []) if int(answer.status) == 200 else []
 
 

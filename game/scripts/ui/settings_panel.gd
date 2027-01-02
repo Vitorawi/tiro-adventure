@@ -5,7 +5,7 @@ extends RefCounted
 ## Cada save mostra capítulo e moedas; dá para jogar nele, torná-lo o padrão (o que o jogo abre ao iniciar),
 ## excluí-lo (com confirmação) ou começar um save novo (o único botão verde da folha).
 ## Trocar de save recarrega a cena principal: tudo é reconstruído a partir do estado carregado.
-## Nós: `Preferences`, `<chave>Row`, `<chave>Toggle`, `SaveList`, `Save_<n>`, `Playing_<n>`, `Play_<n>`, `Default_<n>`,
+## Nós: `Preferences`, `OpenAccount`, `<chave>Row`, `<chave>Toggle`, `SaveList`, `Save_<n>`, `Playing_<n>`, `Play_<n>`, `Default_<n>`,
 ## `DefaultState_<n>`, `Delete_<n>`, `NewSave`, `VersionLabel`.
 
 
@@ -22,6 +22,8 @@ static func panel() -> Control:
 		_toggle_row(prefs, "Vibrar", "Vibrate", SaveManager.vibrate_enabled, SaveManager.set_vibrate, true)
 		_toggle_row(prefs, "Menos animação", "ReducedMotion", SaveManager.reduced_motion, SaveManager.set_reduced_motion, true)
 		_toggle_row(prefs, "Texto maior", "LargeText", SaveManager.large_text, SaveManager.set_large_text, true)
+		if Cloud.on:
+			_account_row(box)
 		box.add_child(_heading("Saves"))
 		var saves := UiKit.vbox(8)
 		saves.name = "SaveList"
@@ -42,6 +44,20 @@ static func panel() -> Control:
 	live.set_meta("sheet_wood", true)
 	live.set_meta("sheet_fit_content", true)
 	return live
+
+
+## A conta só aparece com a nuvem ligada: antes disso a pessoa nem sabe que ela existe.
+static func _account_row(box: VBoxContainer) -> void:
+	box.add_child(_heading("Conta"))
+	var card := StepCardUi.inner_card(box, "AccountRow", Vector4i(14, 8, 10, 8))
+	var row := UiKit.hbox(8)
+	card.add_child(row)
+	var label := StepCardUi.wood("Minha conta" if Cloud.has_account() else "Guardar meu jogo", 18)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	row.add_child(FrameCard.button("Abrir" if Cloud.has_account() else "Entrar", "yellow", 92.0, "OpenAccount",
+		func() -> void: AccountBox.open()))
 
 
 ## Título de seção: texto marrom na fonte da madeira, alinhado à esquerda.

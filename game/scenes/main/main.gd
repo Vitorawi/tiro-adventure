@@ -78,6 +78,7 @@ func _ready() -> void:
 		_check_growth_ceremonies()
 		_grew_asleep_notice())
 	Events.state_changed.connect(_check_growth_ceremonies)
+	Cloud.save_conflict.connect(func(_info: Dictionary) -> void: _queue_modal(AccountBox.ask_conflict))
 	# Voltou sozinho (ou com o jogo fechado): quem chama é o balão dele, "Ver"; o cartão só abre no toque.
 	Events.walk_collected.connect(func(_result: Dictionary) -> void: _walk_returned())
 	Events.walk_result_requested.connect(func() -> void:
@@ -371,7 +372,8 @@ func _arriving() -> bool:
 
 ## Algum cartão grande (introdução, comemoração, boas-vindas, volta do passeio, cerimônia) está na tela.
 func _card_open() -> bool:
-	return _arriving() or _celebration.visible or _welcome.visible or _walk_result.visible or _growth_ceremony.visible or PackGate.current() != null
+	return _arriving() or _celebration.visible or _welcome.visible or _walk_result.visible or _growth_ceremony.visible or PackGate.current() != null \
+		or AccountBox.current() != null
 
 
 ## Há um cartão aberto ou esperando para abrir, ou um prêmio acabou de chegar na faixa. As lições esperam por isso:
@@ -698,6 +700,7 @@ func close_panels() -> void:
 	WalkBox.close_current(true)
 	MarketStall.close_current(true)
 	AlbumScreen.close()
+	AccountBox.close_current(true)
 
 
 func show_screen(id: StringName) -> void:
