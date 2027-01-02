@@ -80,11 +80,12 @@ func _run() -> void:
 	check(clip() == "belly_exit", "solta e ele levanta")
 	finish()
 	check(clip() == "idle_breathe", "volta a respirar")
-	# cuidados sem desenho próprio têm quem entre no lugar, e ele volta ao descanso
+	# os cuidados têm desenho próprio, e ele volta ao descanso
 	for action: StringName in [&"feed", &"bathe", &"play"]:
 		dog.call("react", action)
-		check(clip() in ["close_eyes", "head_tilt"], "%s tem reação" % action)
-		finish()
+		check(clip() in ["eat_enter", "bath", "play_ball"], "%s tem desenho: %s" % [action, clip()])
+		for i: int in 3:
+			if clip() != "idle_breathe": finish()
 		check(clip() == "idle_breathe" and not bool(dog.call("caring")) or clip() == "idle_breathe", "%s termina" % action)
 	# sono
 	dog.call("set_sleeping", true)

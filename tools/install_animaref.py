@@ -16,6 +16,7 @@ clips = {'idle_breathe': (SOURCE, 'Animate-the-baby-pup-2'),
          'eat_loop': (ROOT / 'Animaref/baby_eat', 'Animate-the-baby-pup-2'),
          'eat_exit': (ROOT / 'Animaref/baby_eat', 'Animate-the-baby-pup-3'),
          'bath': (ROOT / 'Animaref/baby_bath', 'sprite-max-px-frames-36-rows-6-cols-6'),
+         # A bolinha do bebê agora vem de tools/tiro_bolinha_bebe.py (02/01/2027); rodar este script inteiro traria a antiga de volta.
          'play_ball': (ROOT / 'Animaref/baby_ball', 'sprite-max-px-frames-36-rows-6-cols-6'),
          'sleep_enter': (ROOT / 'Animaref/baby_sleep', 'Animate-the-baby-pup-2'),
          'sleep_loop': (ROOT / 'Animaref/baby_sleep', 'Animate-the-baby-pup-1'),

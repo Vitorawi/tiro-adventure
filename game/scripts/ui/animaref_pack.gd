@@ -9,7 +9,7 @@ const PACK := {
 	&"eat_loop": {"crop": Rect2(-3, 147, 270, 275), "cell": Vector2(216, 220), "scale": Vector2(0.800000, 0.800000)},
 	&"eat_exit": {"crop": Rect2(11, 58, 255, 355), "cell": Vector2(204, 284), "scale": Vector2(0.800000, 0.800000)},
 	&"bath": {"crop": Rect2(1, -2, 428, 676), "cell": Vector2(321, 507), "scale": Vector2(0.750000, 0.750000)},
-	&"play_ball": {"crop": Rect2(-2, -2, 900, 496), "cell": Vector2(675, 372), "scale": Vector2(0.750000, 0.750000)},
+	&"play_ball": {"crop": Rect2(0, 0, 1016, 587), "cell": Vector2(675, 390), "scale": Vector2(0.664370, 0.664370)},
 	&"sleep_enter": {"crop": Rect2(29, 9, 380, 436), "cell": Vector2(285, 327), "scale": Vector2(0.750000, 0.750000)},
 	&"sleep_loop": {"crop": Rect2(33, 170, 372, 268), "cell": Vector2(279, 201), "scale": Vector2(0.750000, 0.750000)},
 	&"sleep_exit": {"crop": Rect2(-1, 15, 428, 424), "cell": Vector2(321, 318), "scale": Vector2(0.750000, 0.750000)},

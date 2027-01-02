@@ -45,13 +45,15 @@ func _run() -> void:
 		equipped.body = ""
 		equipped[str(collections[id].slot)] = id
 		var layer: TextureRect = dog.get("_clothes")[str(collections[id].slot)]
-		for clip: String in ["idle_breathe", "head_tilt", "sad", "lick_paw", "pet_head", "sleep_loop"]:
+		for clip: String in ["idle_breathe", "head_tilt", "sad", "lick_paw", "pet_head", "eat_loop", "play_ball"]:
 			dog.call("_play", StringName(clip), 1)
 			check(layer.visible and str(layer.texture.resource_path).contains("/wear/" + id), id + " aparece em " + clip)
 			check(is_equal_approx(layer.scale.x, layer.scale.y), id + " não estica")
 			check(Rect2(Vector2.ZERO, target.size).grow(6).has_point(layer.position + layer.pivot_offset), id + " no lugar")
 		dog.call("_play", &"belly_loop", 1)
 		check(layer.visible == (wear.items[id].part != "body"), id + " de barriga para cima")
+		dog.call("_play", &"sleep_loop", 1)
+		check(layer.visible == (wear.items[id].part == "head"), id + " dormindo")
 	check(count == 23, "23 roupas")
 	# a peça acompanha a cabeça
 	equipped.head = "explorer_hat"

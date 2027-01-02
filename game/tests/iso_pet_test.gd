@@ -458,14 +458,14 @@ func _check_rooms() -> void:
 		check(head.y < dog.position.y - body.y * 0.6, id + ": ponto da cabeça baixo")
 		# Cresceu: troca para o desenho da fase (boneco de peças na Casa e no Sítio, sprite na Vila) sem sair do lugar.
 		var place := dog.position
-		state.growth.phase = "teething"
+		state.growth.phase = "explorer"
 		state.call("_changed")
 		await process_frame
 		figure = dog.get("_figure")
 		if drawn:
-			check(figure != null and figure.get_script() != pet_script, id + ": Dentinhos ainda com os quadros do bebê")
+			check(figure != null and figure.get_script() != pet_script, id + ": Aventureiro ainda com os quadros do bebê")
 		else:
-			check(figure == null and dog.get("_sprite") != null, id + ": Dentinhos sem o sprite")
+			check(figure == null and dog.get("_sprite") != null, id + ": Aventureiro sem o sprite")
 		check(dog.position.distance_to(place) < 8.0, id + ": mudou de lugar ao crescer")
 		state.growth.phase = "puppy"
 		state.call("_changed")

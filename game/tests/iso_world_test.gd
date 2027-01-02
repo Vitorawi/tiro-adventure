@@ -4,7 +4,7 @@ extends SceneTree
 ## Rodar: powershell -ExecutionPolicy Bypass -File tools\run_godot_test.ps1 iso_world_test
 
 const STEP := 1.0 / 60.0
-const PHASES := {"newborn": ["puppy", 58.0], "puppy": ["puppy", 64.0], "teething": ["young", 70.0],
+const PHASES := {"newborn": ["puppy", 58.0], "puppy": ["puppy", 64.0], "teething": ["puppy", 70.0],
 	"explorer": ["young", 75.0], "young": ["mocinho", 80.0], "adult": ["adult", 84.0]}
 const STANCE := 0.58
 
@@ -190,7 +190,7 @@ func _slip(view: Control, dog: Node2D, way: Vector2, raw: bool) -> float:
 func _check_feet(view: Control) -> void:
 	var dog: Node2D = view.get("_dog")
 	# Só os corpos feitos de peças têm pata para conferir; o filhote quadro a quadro fica no iso_pet_test.
-	for phase: String in ["teething", "adult"]:
+	for phase: String in ["explorer", "adult"]:
 		state.call("dev_set_phase", phase)
 		for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var slip := _slip(view, dog, way, false)
@@ -481,7 +481,7 @@ func _check_head(view: Control) -> void:
 	figure.set("auto_advance", false)
 	dog.set_process(false)
 	# Os corpos feitos de peças (o filhote quadro a quadro tem a conferência da cabeça no iso_pet_test).
-	for phase: String in ["teething", "adult"]:
+	for phase: String in ["explorer", "adult"]:
 		state.call("dev_set_phase", phase)
 		figure = dog.get("_figure")
 		figure.set("auto_advance", false)

@@ -36,7 +36,7 @@ func _run() -> void:
 	for i: int in 36:
 		var frame: AtlasTexture = frames[i]
 		assert(frame.atlas.get_width() <= 4096 and frame.atlas.get_height() <= 4096)
-		assert(frame.region.size.x <= 896 and frame.region.size.y <= 504, "folha cortada/reduzida cabe na célula original")
+		assert(frame.region.size.x <= 1016 and frame.region.size.y <= 587, "folha cortada/reduzida cabe na célula original")
 		assert(frame.region.end.x <= frame.atlas.get_width() and frame.region.end.y <= frame.atlas.get_height())
 		assert(absf(frame.get_size().aspect() - idle.get_size().aspect()) < 0.003)
 		assert(animator.get("_clip") == &"play_ball" and animator.get("_frame") == i)
@@ -49,7 +49,7 @@ func _run() -> void:
 		var seconds: float = animator.call("_frame_seconds")
 		total += seconds
 		animator.call("_process", seconds + 0.0000001)
-	assert(is_equal_approx(total, 4.428))
+	assert(is_equal_approx(total, 3.24))
 	assert(animator.get("_clip") == &"idle_breathe" and target.texture == idle)
 	await _shot("99_idle")
 	animator.call("react", &"play")
@@ -86,8 +86,9 @@ func _check_endpoint(idle: AtlasTexture, ball: AtlasTexture) -> void:
 	var b := Rect2((ball.margin.position + ball_bounds.position) / ball.get_size(), ball_bounds.size / ball.get_size())
 	# Uniform scaling preserves proportions; generated endpoint shapes differ
 	# slightly. Bounds stay within roughly 2–3 px on the 360 px home viewport.
-	assert(absf(a.size.x-b.size.x) < 0.0045 and absf(a.size.y-b.size.y) < 0.0045)
-	assert(a.get_center().distance_to(b.get_center()) < 0.001)
+	# As pontinhas de pelo mudam um pouco; as patas ficam no mesmo chão.
+	assert(absf(a.size.x-b.size.x) < 0.012 and absf(a.size.y-b.size.y) < 0.02)
+	assert(absf(a.get_center().x - b.get_center().x) < 0.004 and absf(a.end.y - b.end.y) < 0.004)
 
 func _preview() -> void:
 	while true:

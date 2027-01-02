@@ -21,7 +21,7 @@ foto). Isso é futuro: aqui só a estrutura. Ele escolheu para os joguinhos o es
 | Fase | Home | Joguinhos, cozinha, pesca, truques | Mapa |
 |---|---|---|---|
 | Recém-chegado e Filhotinho | bebê | bebê | bebê |
-| Dentinhos | Dentinhos novo (e as roupas) | Dentinhos novo | jovem antigo |
+| Dentinhos | Dentinhos novo (e as roupas) | Dentinhos novo | bebê (mesma cara; um pouco maior) |
 | Aventureiro | jovem antigo, em pixel | bebê | jovem antigo |
 | Mocinho e Adulto | adulto antigo, em pixel | bebê | antigos |
 
@@ -79,13 +79,14 @@ Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência semp
 
 `DogArt.trick_icon("sit")` é a figura usada em pedidos, prêmios, Caderno e crescer (cena `icon` do `dog_scenes.json`). Nas tabelas:
 `"@trick:sit"` (`quest_art.json`) e `"trick:sit"` (`codex.json`). Os `ui/trick/menu_<truque>.png` não existem mais. Só o aviso
-"Truque novo: Rola!" é um arquivo (`missions/open_rola.png`), feito da mesma pose por `tools/missoes_art.py`.
+"Truque novo: Rola!" é um arquivo (`missions/open_rola.png`), feito da mesma pose por `tools/tiro_soltas_art.py`.
 
 ## O que ainda falta
 
 - De Aventureiro em diante os joguinhos ainda mostram o bebê (`game: "puppy"`); o Dentinhos já tem o dele (abaixo).
 - O passeio de coleira do Dentinhos é dele (`dentinhos/walk/`, `dog_walk_dentinhos.json`, 02/01/2027): corrida e andar são quadros de vídeo; o de Aventureiro em diante ainda é o antigo.
 - As ilustrações de cena do Álbum, da história e das ajudas são pinturas inteiras com o Tiro dentro; não trocam pela ficha.
+- 27 fotos do Álbum ainda com a orelha em pé ou o traço antigo (lista no [ALMANAQUE.md](ALMANAQUE.md)). **Não mexer:** decisão do Vitor em 02/01/2027.
 
 ## Clipes e truques do bebê (02/01/2027)
 
@@ -100,7 +101,7 @@ quadro (`pontos.json`). `"assenta": true` no `clipes.json` desce o desenho intei
 ## Home do Dentinhos (02/01/2027)
 
 O Dentinhos tem animações próprias na home, feitas no Scenario: respirar, cabeça de lado, olhinhos fechados, tristinho, lamber a pata,
-carinho na cabeça e barriga para cima (deitar, ficar e levantar). Aprovadas pelo Vitor em vídeo.
+carinho na cabeça e barriga para cima (deitar, ficar e levantar), aprovadas pelo Vitor em vídeo; e comer, banho, brincar com a bolinha e dormir deitado.
 
 - **Ligação:** `dogs.json -> phases.teething.clips` aponta para `data/dog_home_dentinhos.json`; `DogArt.home_clips()` devolve a ficha da fase de
   agora e o `PetAnimator` a usa no lugar do Animaref. O rostinho do alto (`portrait`) sai da mesma ficha. Fase sem `clips` segue como era.
@@ -110,7 +111,8 @@ carinho na cabeça e barriga para cima (deitar, ficar e levantar). Aprovadas pel
   16 créditos. Diga o que NÃO se mexe (patas, corpo, câmera). Nunca escreva "carinho", "petting" ou "hand": o modelo desenha a mão.
   Para deitar, imagem alargada (`asset_tqBy3rgy9kJED3wCeCDXp7tP`, 4:3), 8 s, 32 créditos; a 16:9 mudou as orelhas dele.
 - **Roupa num movimento complexo:** `model_bytedance-seedance-2-6-flash` sobre o vídeo pronto (34 créditos; entrada com 408 mil pixels ou mais).
-- **Falta:** comer, banho, bolinha e dormir deitado. Enquanto isso entram `reactions` (olhinhos fechados e cabeça de lado) e ele dorme sentado.
+- **Objetos no vídeo** (pote, espuma, bolinha): vêm desenhados no próprio vídeo e passam na frente da roupa. Dormindo, a roupa de corpo some, como na barriga.
+- **Bolinha do bebê:** a antiga virava outro cachorro no meio. Refeita por `tools/tiro_bolinha_bebe.py` (16 créditos).
 - Teste `dentinhos_home_test`; fotos e filme `tests/dentinhos_home_shots.gd` (`-- --frames`).
 
 ## Roupas na home do Dentinhos (02/01/2027)
@@ -124,7 +126,7 @@ cabeça, ao pescoço ou ao peito; em cada quadro ela só anda e gira junto, nunc
 - **Peça nova:** de cabeça ou pescoço, desenho de frente, nivelado, sem cachorro, na folha `acessorios.webp`. De corpo, peça ele vestido ao lado dele
   sem nada no mesmo desenho (`corpo.webp`): a roupa é recortada pela diferença. Referência `asset_GNbcvsYg4bnzk7j1gKtC5eix`.
 - **Limite:** de barriga para cima a roupa de corpo some enquanto ele rola (foi desenhada para ele sentado); chapéu, óculos e lenço continuam.
-- Os ícones das roupas na Mochila e na loja ainda são os antigos em pixel.
+- Os ícones das roupas na Mochila e na loja saem dos mesmos desenhos (`tools/tiro_soltas_art.py`).
 - Teste `dentinhos_wear_test` (`-- --shots`: prancha com as 23); `dentinhos_home_shots.gd -- --wear=red_scarf,explorer_hat`.
 
 ## Dentinhos nos joguinhos (02/01/2027)
@@ -146,9 +148,12 @@ em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créd
 - **Figuras soltas** (rostinho, carinhas do paladar, leitor, tela do crescer colorida e a lápis): `tools/art/tiro/figuras/dentinhos/` +
   `python3 tools/tiro_figuras_art.py dentinhos` → `dogs/tiro/dentinhos/ui/`.
 - **Ver numa fase:** `SHOT_PHASE=teething` nas capturas da cozinha, lagoa, Bolinha, Chuva e menus de truque; `trick_hat_sheet.gd -- --phase=teething`.
-- **Falta:** o pequeno do mapa (de propósito, por enquanto).
+- **No mapa** ele usa o pequeno do bebê, com altura 70: o jovem antigo tinha a orelha em pé e parecia outro cachorro.
 
 ## Mapa completo: todo lugar com o Tiro até Dentinhos (02/01/2027)
+
+**Comece pelo [ALMANAQUE.md](ALMANAQUE.md):** 45 lugares, com a foto do bebê e a do Dentinhos lado a lado. Para refazer depois de mexer em desenho:
+`tests/dog_almanac_shots.gd` nas duas fases (sem `--headless`) e `python3 tools/tiro_almanaque.py <pasta>`. A tabela abaixo diz de onde cada desenho vem.
 
 "Ficha" = muda sozinho com a fase ou com outro cachorro, porque o caminho vem de `data/dogs.json` pelo `DogArt`. Lugar novo entra nesta tabela.
 
@@ -167,9 +172,9 @@ em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créd
 | Tirinho do Mapa, da trilha das Missões e do caminho do quintal | ficha `map` (`DogArt.mini`) | refeito em 02/01/2027: eram dois jogos de desenhos, agora é um só, tirado do atlas do mapa |
 | Casa, Sítio e Praça | ficha `map` (atlas `tiro_bebe_quadros.png`) | certo |
 
-**Pinturas inteiras (não trocam pela ficha; outro cachorro pede pintura nova):** fotos do Álbum; cenas do Caderno `scene_amigos`, `scene_passeios`, `scene_tesouros`; cartões `ui/yard/menu_*`; `ui/missions/open_rola.png`; abertura do jogo (`web/loading/`) e ícone do app. Ainda com o traço antigo no Álbum: `p_ball_king`, `s_golden_fish`, `f_dig`, `a_legend_barriguda`, `a_legend_relampago`, `a_legend_vovo`.
+**Pinturas inteiras (não trocam pela ficha; outro cachorro pede pintura nova):** fotos do Álbum; cenas do Caderno `scene_amigos`, `scene_passeios`, `scene_tesouros`; cartões `ui/yard/menu_*`; `ui/missions/open_rola.png`; abertura do jogo (`web/loading/`, a de Dentinhos em diante refeita em 02/01/2027) e ícone do app.
 
-**Depois de Dentinhos, ainda com o desenho antigo:** passeio de coleira de Aventureiro em diante (`ui/leash/`), a fonte de perto (`web/fonte/tiro.webp`), rostinhos e corpos das fases seguintes.
+**Depois de Dentinhos, ainda com o desenho antigo:** passeio de coleira de Aventureiro em diante (`ui/leash/`), rostinhos e corpos das fases seguintes.
 
 O leitor do Caderno: as oito poses são encaixadas pelas patas (`PATAS` em `tools/caderno_art.py`), e as roupas se ajustam em `NotebookReader.WEAR`.
 
