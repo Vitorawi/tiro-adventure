@@ -250,7 +250,7 @@ func _story() -> void:
 	_quiet()
 	check(_stat("week_delivered:stick_chew") >= 1 or _progress().claimed_quests.has("build_chew"), "o Tiro ganhou o graveto")
 	check(_progress().claimed_quests.has("build_chew") and _main() == "week_hide", "o graveto entregou sozinho; próximo: o Pega no ar! (%s)" % _main())
-	check(state.call("yard_open", "air") and not state.call("yard_open", "run"), "o graveto dado abre o Pega no ar!, não a Corrida")
+	check(state.call("yard_open", "air"), "o graveto dado abre o Pega no ar!")  # a Corrida já abriu no primeiro portão
 	state.call("yard_arcade_rules", "air").min_seconds = 0.0  # partida curta só no teste
 	var air_round: Dictionary = state.call("start_yard_round", "air")
 	check(air_round.has("id") and state.call("yard_arcade_finish", int(air_round.get("id", -1)), 8).get("done", false), "uma partida do Pega no ar!")

@@ -400,9 +400,9 @@ def paw_button(cell: Image.Image) -> None:
 
 FIELDS = {
     "field_aula": {"source": "fundo_aula.png", "band": 250, "lines": {
-        "mat_center": (576, 1247), "mat_top": (576, 1148), "mat_bottom": (576, 1345),
+        "mat_center": (576, 1162), "mat_top": (576, 1090), "mat_bottom": (576, 1234),
         "fence_base": (576, 925), "hedge_top": (576, 2400)}},
-    "field_show": {"source": "fundo_show.png", "band": 170, "lines": {
+    "field_show": {"source": "fundo_show.png", "band": 170, "soft": (560, 2120), "lines": {
         "mat_center": (577, 1248), "mat_top": (577, 1212), "mat_bottom": (577, 1286),
         "stage_front": (576, 1340), "steps_bottom": (576, 1428), "fence_base": (576, 815)}},
 }
@@ -415,6 +415,12 @@ def fields() -> dict:
     for name, spec in FIELDS.items():
         img = Image.open(SRC / spec["source"]).convert("RGB")
         w, h = img.size
+        if "soft" in spec:   # o que esta longe (e a moita da frente) sai de foco: quem aparece e o palco
+            far, near = spec["soft"]
+            mask = Image.new("L", (1, h))
+            mask.putdata([int(255 * max(min(1.0, max(0.0, (far - y) / 160.0)), min(1.0, max(0.0, (y - near) / 200.0))))
+                          for y in range(h)])
+            img = Image.composite(img.filter(ImageFilter.GaussianBlur(7)), img, mask.resize((w, h)))
         img.save(OUT / f"{name}.webp", quality=90, method=6)
         # continuação para cima (telas mais altas): a faixa do topo espelhada, sumindo na cor do céu
         ext_h, band = 640, spec["band"]
@@ -541,7 +547,19 @@ def write_meta(ppu: float, field: dict) -> None:
     META.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
+def only_fields() -> None:
+    """`--fundos`: refaz só os fundos e as medidas deles. O Tiro hoje mora em `dogs/` (tiro_jogo_art.py), e a rodada
+    inteira recriaria aqui os desenhos antigos dele."""
+    lines = META.read_text(encoding="utf-8").split("\n")
+    at = next(i for i, line in enumerate(lines) if line.startswith('  "fields": '))
+    lines[at] = '  "fields": ' + json.dumps(fields()) + ','
+    META.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+
 def main() -> None:
+    if "--fundos" in sys.argv:
+        only_fields()
+        return
     OUT.mkdir(parents=True, exist_ok=True)
     ppu = tiro()
     audience()

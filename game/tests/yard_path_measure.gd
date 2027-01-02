@@ -18,9 +18,13 @@ func _initialize() -> void:
 		elif arg.begins_with("--out="):
 			out = arg.substr(6)
 	var index := stage - 1
-	var motor: Script = load("res://scripts/state/yard_ball.gd" if index % 2 == 0 else "res://scripts/state/yard_rain.gd")
-	var bot: Script = load("res://tests/helpers/yard_ball_bot.gd" if index % 2 == 0 else "res://tests/helpers/yard_rain_bot.gd")
-	var level := index / 2 + 1
+	var growth: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/growth.json"))
+	var way: Array = growth.week_play.path.stages[index]
+	var kind := str(way[0])
+	var level := int(way[1])
+	var file: String = {"ball": "yard_ball", "catch": "yard_rain", "run": "yard_run"}[kind]
+	var motor: Script = load("res://scripts/state/%s.gd" % file)
+	var bot: Script = load("res://tests/helpers/%s_bot.gd" % file)
 	var result := {"stage": stage, "people": {}}
 	for profile: Array in PEOPLE:
 		var scores: Array[int] = []
@@ -28,7 +32,7 @@ func _initialize() -> void:
 		var stars := [0, 0, 0, 0]
 		for i in games:
 			var plan: Dictionary = motor.call("plan", level, 1000 + i * 977, {})
-			var run: Object = bot.call("run_match", plan, profile[1 + index % 2], i * 100 + stage)
+			var run: Object = bot.call("run_match", plan, profile[1 if kind == "ball" else 2], i * 100 + stage)
 			scores.append(int(run.call("value")))
 			stars[int(motor.call("paws_of", run))] += 1
 			seconds += float(run.get("time"))

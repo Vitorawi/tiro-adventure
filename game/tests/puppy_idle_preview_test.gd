@@ -59,7 +59,7 @@ func _run() -> void:
 	for i: int in 4: await process_frame
 	assert(settings.find_child("PuppyIllustratedToggle", true, false) == null)
 	settings.queue_free()
-	state.call("dev_set_phase", "teething")
+	state.call("dev_set_phase", "explorer")
 	animator.call("_play", &"idle_breathe", 1)
 	assert(target.texture.resource_path.contains("tiro_pet_young/") and target.material is ShaderMaterial)
 	print("PUPPY IDLE TEST: PASS; immutable idle, all clips/actions, no pixel fallback, obsolete preference ignored, other bodies preserved")

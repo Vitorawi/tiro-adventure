@@ -258,13 +258,13 @@ func _show_grow() -> void:
 	style.shadow_offset = Vector2(0, 5)
 	var now := GrowthPage.body_of(str(info.phase))
 	var next := GrowthPage.body_of(str(info.next.id))
-	var small := SeedBox.pic(_card, load(GrowthPage.DIR + "dog_%s.png" % now) as Texture2D, Rect2(24, 52, 84, 88), "NowDog")
+	var small := SeedBox.pic(_card, load(DogArt.home(now, "growth")) as Texture2D, Rect2(24, 52, 84, 88), "NowDog")
 	small.pivot_offset = Vector2(42, 86)
-	var big := SeedBox.pic(_card, load(GrowthPage.DIR + "dog_%s.png" % next) as Texture2D, Rect2(130, 18, 112, 122), "NextDog")
+	var big := SeedBox.pic(_card, load(DogArt.home(next, "growth")) as Texture2D, Rect2(130, 18, 112, 122), "NextDog")
 	big.pivot_offset = Vector2(56, 120)
 	var paint := ShaderMaterial.new()
 	paint.shader = GrowthPage.SKETCH
-	paint.set_shader_parameter("pencil", load(GrowthPage.DIR + "dog_%s_pencil.png" % next))
+	paint.set_shader_parameter("pencil", load(DogArt.home(next, "growth_pencil")))
 	paint.set_shader_parameter("level", 0.0)
 	big.material = paint
 	var have := mini(int(wish.have), int(wish.need))

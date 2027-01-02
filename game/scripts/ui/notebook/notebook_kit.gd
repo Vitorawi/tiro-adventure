@@ -19,7 +19,10 @@ const GO := "res://assets/sprites/ui/album/book/boost_go.png"
 static var _soft: Dictionary = {}
 
 
+## "dog:<nome>" = o cachorro (`DogArt.picture`), que troca com a fase dele.
 static func art(file: String) -> Texture2D:
+	if file.begins_with("dog:"):
+		return KitchenFx.art(DogArt.picture(file.trim_prefix("dog:")))
 	return KitchenFx.art(DIR + file)
 
 

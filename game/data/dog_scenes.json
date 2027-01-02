@@ -1,10 +1,18 @@
 {
-  "_leia": "Como cada joguinho usa as poses do cachorro. k = tamanho dele na cena (px da cena para um cachorro de tamanho 1). poses = nome usado na cena -> pose do conjunto comum (ou [pose, quantos] quando o nome tem %d). pivot head = o ponto de apoio fica embaixo da cabeca. Vale para qualquer cachorro. So o DogArt le este arquivo. Ver docs/plans/sprites_tiro/README.md.",
+  "_leia": "Como cada joguinho usa as poses do cachorro. k = tamanho dele na cena (px da cena para um cachorro de tamanho 1). poses = nome usado na cena -> pose do conjunto comum (ou [pose, quantos] quando o nome tem %d). only = a cena usa sempre o conjunto desta fase, porque as outras ainda nao tem as poses (tire quando tiverem). pivot head = o ponto de apoio fica embaixo da cabeca. Vale para qualquer cachorro. So o DogArt le este arquivo. Ver docs/plans/sprites_tiro/README.md.",
   "run": {
-    "k": 0.215,
+    "only": "puppy",
+    "k": 0.225,
     "poses": {
       "back_%d": ["back_%d", 8],
-      "air": "back_3",
+      "stand": "run2_stand",
+      "up": "run2_up",
+      "air": "run2_air",
+      "fall": "run2_fall",
+      "duck_%d": ["run2_duck_%d", 2],
+      "turn": "run2_turn",
+      "trip": "run2_trip",
+      "hop_%d": ["hop_%d", 15],
       "dizzy": "dizzy"
     }
   },
@@ -134,22 +142,10 @@
   "trick": {
     "k": 0.936,
     "poses": {
-      "sit_0_blink": "sit_0_blink", "sit_%d": ["sit_%d", 8],
-      "paw_%d": ["paw_%d", 6],
-      "paw_6": "paw_2",
-      "paw_7": "paw_7",
-      "roll_%d": ["roll_%d", 8],
-      "spin_%d": ["spin_%d", 8],
-      "jump_%d": ["jump_%d", 8],
-      "talk_%d": ["talk_%d", 8],
-      "down_%d": ["down_%d", 8],
-      "look_up": "look_up",
-      "stay_%d": ["stay_%d", 2],
-      "stay_toss": "stay_toss",
-      "puzzled": "puzzled",
-      "chew": "chew",
-      "bow": "bow",
-      "clumsy": "clumsy"
+      "wag_%d": ["wag_%d", 14], "look_%d": ["look_%d", 13], "bliss_%d": ["bliss_%d", 14],
+      "sitdown_%d": ["sitdown_%d", 13], "give_%d": ["give_%d", 16], "lie_%d": ["lie_%d", 16],
+      "belly_%d": ["belly_%d", 13], "turn_%d": ["turn_%d", 25], "bark_%d": ["bark_%d", 16],
+      "hop_%d": ["hop_%d", 15]
     }
   }
 }

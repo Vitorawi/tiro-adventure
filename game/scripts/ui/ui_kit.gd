@@ -980,7 +980,7 @@ static func toggle(on: bool, on_change: Callable) -> Button:
 ## "grimace" (vermelha triste) e "heart" (favorita, nó `FavoriteHeart`). Se existir a arte `home/taste_<reação>.png`, usa-a
 ## (filtro suave); senão desenha o vetor. Única fonte da carinha: cartões de comida e caderninho usam esta função.
 static func taste_face(reaction: String, px: float) -> Control:
-	var path := HomeUi.DIR + "taste_%s.png" % ("favorite" if reaction == "heart" else reaction)
+	var path := HomeUi.DIR + "taste_favorite.png" if reaction == "heart" else DogArt.taste(reaction)
 	var face: Control
 	if ResourceLoader.exists(path):
 		var picture := TextureRect.new()

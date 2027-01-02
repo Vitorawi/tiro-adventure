@@ -801,7 +801,7 @@ func _special_target(id: String, behind: bool) -> Rect2:
 			return Rect2()  # bandeja ou cartão aberto: a lição espera fechar (nunca fica por cima nem aponta o alvo errado)
 		if is_instance_valid(npc_room) and npc_room.is_visible_in_tree():
 			return npc_room.week_tutorial_rect("npc:" + npc_id)
-	if id in ["ball", "catch"]:
+	if id in ["ball", "catch", "run"]:
 		var yard := YardPlay.current
 		if is_instance_valid(yard) and yard.kind == id and yard.result.is_empty():
 			return yard.tutorial_rect()

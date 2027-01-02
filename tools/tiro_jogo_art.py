@@ -97,6 +97,7 @@ def clips(images: dict) -> None:
     """Movimentos do Tiro filmados no Scenario (fonte/clipes): cada quadro e um desenho inteiro dele, vira `<clipe>_<n>`.
     O clipe todo usa a mesma caixa e o mesmo `foot`: as patas caem sempre no mesmo lugar, sem acerto nenhum em codigo."""
     folder = ART / "fonte" / "clipes"
+    points = json.loads((folder / "pontos.json").read_text())   # chapeu, bandana e boca (tiro_clipe_pontos.py)
     for clip, info in json.loads((folder / "clipes.json").read_text()).items():
         sheet = Image.open(folder / f"{clip}.webp").convert("RGBA")
         x0, y0, x1, y1 = info["caixa"]
@@ -107,8 +108,32 @@ def clips(images: dict) -> None:
             canvas = Image.new("RGBA", (size[0] + 2 * M, size[1] + 2 * M))
             canvas.paste(part.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"), (M, M))
             canvas.save(OUT / f"{info['name']}_{i}.png", optimize=True)
-            images[f"{info['name']}_{i}"] = {"size": list(canvas.size), "u": 1.0,
-                                             "foot": [round(M + (CLIP_X - x0) * CLIP_K), round(M + (CLIP_FLOOR - y0) * CLIP_K)]}
+            at = lambda p: [round(M + (p[0] - x0) * CLIP_K), round(M + (p[1] - y0) * CLIP_K)]
+            row = points[clip][i]
+            hat, neck = dict(zip("xy", at(row["hat"]))), dict(zip("xy", at(row["neck"])))
+            hat.update(angle=row["hat"][2], scale=row["hat"][3], hide=False)
+            neck.update(angle=row["neck"][2], squash=row["neck"][3:5], **({"back": True} if row.get("back") else {}))
+            images[f"{info['name']}_{i}"] = {"size": list(canvas.size), "u": 1.0, "foot": at((CLIP_X, CLIP_FLOOR)),
+                                             "mouth": at(row["mouth"]), "hat": hat, "neck": neck}
+            if info.get("assenta"):   # deitado de lado o video deixa um vao: o desenho inteiro desce ate encostar
+                solid = [y for y, n in enumerate((np.array(canvas)[..., 3] > 128).sum(axis=1)) if n > 6][-1]
+                foot = images[f"{info['name']}_{i}"]["foot"]
+                foot[1] = min(foot[1], solid + 2)
+
+
+# Corrida de costas (folha run_back2): poses que o desenho antigo nunca teve. `foot` = chão embaixo do meio do corpo.
+RUN2 = ["run2_stand", "run2_up", "run2_air", "run2_fall", "run2_duck_0", "run2_duck_1", "run2_turn", "run2_trip"]
+RUN2_K = 0.62
+
+
+def run_back(images: dict) -> None:
+    for i, part in grab("run_back2", list(range(8))).items():
+        part = part.crop(part.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox())
+        size = (round(part.width * RUN2_K), round(part.height * RUN2_K))
+        canvas = Image.new("RGBA", (size[0] + 2 * M, size[1] + 2 * M))
+        canvas.paste(part.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"), (M, M))
+        canvas.save(OUT / f"{RUN2[i]}.png", optimize=True)
+        images[RUN2[i]] = {"size": list(canvas.size), "u": 0.66, "foot": [canvas.width // 2, M + size[1]]}
 
 
 def main() -> None:
@@ -186,6 +211,7 @@ def main() -> None:
     for pose, extra in json.loads((ART / "pontos_extra.json").read_text()).items():
         images.setdefault(pose, {}).update(extra)
     clips(images)
+    run_back(images)
     lines = ",\n    ".join(f'"{k}": {json.dumps(v)}' for k, v in images.items())
     DATA.write_text('{\n  "_": "Gerado por tools/tiro_jogo_art.py. Pontos em px de cada pose: foot = chao entre as patas (chef: linha da bancada), tail = raiz do rabo, lip = borda de cima dos dentes.",\n'
                     f'  "dir": "res://assets/sprites/dogs/tiro/puppy/game/",\n  "images": {{\n    {lines}\n  }}\n}}\n')

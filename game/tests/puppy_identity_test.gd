@@ -69,7 +69,7 @@ func _run() -> void:
 	state.call("dev_set_phase", "puppy")
 	await _frames()
 	assert((main.find_child("HudHead", true, false) as TextureRect).texture.resource_path == look.portrait)
-	state.call("dev_set_phase", "teething")
+	state.call("dev_set_phase", "explorer")
 	await _frames()
 	assert(not str(state.call("dog_look").portrait).contains("animaref"))
 	assert((main.find_child("HudHead", true, false) as TextureRect).material is ShaderMaterial)

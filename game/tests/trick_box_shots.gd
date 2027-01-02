@@ -43,7 +43,7 @@ func _run() -> void:
 	root.get_node("Events").state_changed.disconnect(Callable(root.get_node("SaveManager"), "_schedule_save"))
 	state.call("reset")
 	state.get("progress").seen["intro"] = true
-	state.get("growth").phase = "puppy"
+	state.get("growth").phase = (OS.get_environment("SHOT_PHASE") if OS.has_environment("SHOT_PHASE") else "puppy")
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.7).timeout

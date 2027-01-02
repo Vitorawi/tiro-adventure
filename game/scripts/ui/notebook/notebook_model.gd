@@ -190,7 +190,7 @@ static func _own(file: String, other: Callable) -> Texture2D:
 
 static func face(npc: String) -> Texture2D:
 	if npc == "tiro":
-		return load(DIR + "part_tiro.png")
+		return load(DogArt.picture("face"))
 	return _own("face_" + npc, func() -> Texture2D: return BagModel.face(npc))
 
 

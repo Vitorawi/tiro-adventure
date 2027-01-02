@@ -57,7 +57,7 @@ func _run() -> void:
 	assert(animator.get("_clip") == &"sleep_enter" and animator.get("_chain").is_empty())
 	animator.call("set_sleeping", false)
 	animator.call("react", &"play")
-	state.call("dev_set_phase", "teething")
+	state.call("dev_set_phase", "explorer")
 	assert(animator.get("_clip") == &"idle_breathe")
 	animator.call("react", &"play")
 	assert(animator.get("_clip") == &"happy_jump")

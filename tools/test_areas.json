@@ -69,7 +69,7 @@
     "praca_trail_test",
     "praca_workshop_test",
     "praca_milk_test",
-    "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "yard_path_test", "path_guide_test", "trick_play_test", "trick_rules_test", "trick_menu_test", "trick_game_test",
+    "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_run_test", "yard_run_ui_test", "yard_ball_ui_test", "yard_path_test", "path_guide_test", "trick_play_test", "trick_rules_test", "trick_menu_test", "trick_game_test",
     "praca_explorer_test",
     "praca_prototype_test",
     "fishing_test",
@@ -90,6 +90,7 @@
     "puppy_identity_test",
     "puppy_belly_test",
     "puppy_reactions_test",
+    "dentinhos_home_test",
     "puppy_sleep_test",
     "puppy_ball_test",
     "puppy_bath_test",
@@ -464,6 +465,8 @@
         "game/tests/puppy_identity_test.gd",
         "game/tests/puppy_belly_test.gd",
         "game/tests/puppy_reactions_test.gd",
+        "game/tests/dentinhos_home_test.gd",
+        "game/data/dog_home_dentinhos.json",
         "game/tests/puppy_sleep_test.gd",
         "game/tests/puppy_ball_test.gd",
         "game/tests/puppy_bath_test.gd",
@@ -498,6 +501,7 @@
         "cart_test",
         "puppy_identity_test",
         "play_week_test",
+        "dentinhos_home_test",
         "puppy_belly_test",
         "puppy_reactions_test",
         "puppy_sleep_test",
@@ -614,7 +618,7 @@
         "week_story_test",
         "week_routine_test",
         "week_tutorial_test",
-        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "yard_path_test", "path_guide_test"
+        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_run_test", "yard_run_ui_test", "yard_ball_ui_test", "yard_path_test", "path_guide_test"
       ]
     },
     "walks": {
@@ -791,7 +795,7 @@
         "farm_market_label_test",
         "farm_walk_test",
         "partial_collect_test",
-        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "yard_path_test", "path_guide_test"
+        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_run_test", "yard_run_ui_test", "yard_ball_ui_test", "yard_path_test", "path_guide_test"
       ]
     },
     "park": {

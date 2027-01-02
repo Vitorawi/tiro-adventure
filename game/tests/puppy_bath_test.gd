@@ -56,7 +56,7 @@ func _run() -> void:
 	assert(target.texture == idle)
 	await _shot("99_idle")
 	animator.call("react", &"bathe")
-	state.call("dev_set_phase", "teething")
+	state.call("dev_set_phase", "explorer")
 	assert(animator.get("_clip") == &"idle_breathe")
 	animator.call("react", &"bathe")
 	assert(animator.get("_clip") == &"shake_off")

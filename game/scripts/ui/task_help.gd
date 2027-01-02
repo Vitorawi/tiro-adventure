@@ -784,10 +784,10 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 					var guide := {
 						"path_stars": "No quintal, ganhe até 3 estrelas em cada fase. Dá para jogar de novo e melhorar.",
 						"play_stars": "Vale no quintal e na lagoa: cada fase e cada peixe dão até 3. Dá para tentar de novo e melhorar.",
-						"play_run": "Deslize para trocar de faixa.",
+						"play_run": "Deslize para os lados para trocar de pista, para cima para pular e para baixo para abaixar.",
 					}
 					if counter == "play_run" and not GameState.yard_open("run"):
-						result = _base(str(row.label), "A Corrida abre com o primeiro leite da vaca. Nela, deslize para trocar de faixa.", {"world": "farm", "place": "cow_barn"}, "Ir")
+						result = _base(str(row.label), "A Corrida abre no quintal, depois do primeiro portão do caminho.", {"world": "farm", "place": "week_yard"}, "Ir")
 					else:
 						result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "play:run" if counter == "play_run" else "week_yard" if GameState.yard_open("ball") else "fishing"}, "Ir")
 				elif counter.begins_with("together:"):

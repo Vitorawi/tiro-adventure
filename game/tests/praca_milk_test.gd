@@ -244,8 +244,8 @@ func _chapter() -> void:
 	state.call("collect", "cow_barn")
 	check(_stat("produce:milk") >= 1 and int(_inv().call("count", "milk")) >= 2, "leite recolhido")
 	check(_progress().claimed_quests.has("farm_milk"), "recebe o trigo e leite: " + str(state.call("quest_error", "farm_milk")))
-	check(_progress().call("current_main_quest") == "farm_run" and state.call("yard_open", "run"), "o leite abriu a Corrida: " + str(_progress().call("current_main_quest")))
-	_progress().stats["play_run"] = 1  # a partida real é coberta em yard_unlock_test e play_week_test
+	check(_progress().call("current_main_quest") == "farm_run" and state.call("yard_open", "run"), "depois do leite, a Corrida: " + str(_progress().call("current_main_quest")))
+	_progress().stats["play_run"] = _stat("play_run") + 1  # a partida real é coberta em yard_unlock_test e play_week_test
 	state.call("_changed")
 	check(_progress().claimed_quests.has("farm_run"), "a Corrida entregou sozinha")
 	_inv().call("add", "oat", 2)

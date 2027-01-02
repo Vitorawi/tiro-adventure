@@ -5,8 +5,8 @@ extends Control
 const POSES: Array[String] = ["look", "blink", "read", "happy", "wow", "think", "laugh", "point"]
 const RATIO := 273.0 / 330.0
 ## Onde cada roupa fica, na largura dele: [meio x, meio y, tamanho, giro].
-const WEAR := {"head": [0.50, 0.135, 0.40, -6.0], "neck": [0.44, 0.665, 0.27, 0.0], "body": [0.45, 0.68, 0.29, 0.0]}
-const WEAR_OF := {"star_glasses": [0.505, 0.385, 0.40, 0.0], "flower_clip": [0.505, 0.385, 0.38, 0.0], "yellow_bow": [0.30, 0.235, 0.27, -20.0],
+const WEAR := {"head": [0.50, 0.135, 0.40, -6.0], "neck": [0.49, 0.64, 0.27, 0.0], "body": [0.49, 0.67, 0.29, 0.0]}
+const WEAR_OF := {"star_glasses": [0.50, 0.405, 0.40, 0.0], "flower_clip": [0.50, 0.405, 0.38, 0.0], "yellow_bow": [0.30, 0.235, 0.27, -20.0],
 	"plaid_bow": [0.30, 0.235, 0.27, -20.0], "topknot_bow": [0.5, 0.12, 0.26, 0.0]}
 
 var resting := "look"  # a pose em que ele fica quando não está reagindo

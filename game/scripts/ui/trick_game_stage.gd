@@ -8,22 +8,21 @@ const DISC := preload("res://scripts/ui/trick_disc.gd")
 const PLAY := "res://assets/sprites/ui/trick/play/"
 const HAND := "res://assets/sprites/ui/cook_together/hand.png"
 const BOWL := "res://assets/sprites/ui/home/bowl_empty.png"
+## A tigela fica em cima da plataforma, ao lado dele (embaixo, a bolha a tampava).
+const MEAL_X := 284.0
 const CREAM := Color("fff3d6")
 const EDGE := Color("8a5a2c")
 const GOLD := Color("ffc92e")
-const SEQUENCE := {"sit": "sit", "lie_down": "down", "paw": "paw", "roll": "roll", "spin": "spin", "talk": "talk", "jump": "jump"}
-const FRAME := 1.0 / 13.0
-const HOLD := 0.14
-const CHEW := 0.3
-const ANTIC := 0.06
-## Levantada extra (u) por quadro do Pula!: a arte já traz parte do voo.
-const JUMP_LIFT: Array[float] = [0.0, 0.0, 26.0, 36.0, 40.0, 30.0, 0.0, 0.0]
-## Altura da vovó e da Laís na plateia (u).
-## No show o Tiro é um filhote perto de gente: menor no palco, com a plateia na frente, maior e mais perto da câmera.
+## Altura do pulo (u), quadro a quadro: só nos desenhos em que as patas já saíram do chão.
+## Onde o truque para um instante para dar tempo de ver: [quadro, segundos].
+const HOLDS := {"lie": [7, 0.25], "give": [7, 0.12], "belly": [7, 0.1]}
+const JUMP_PEAK := 42.0
+const AIR_FROM := 5
+const AIR_TO := 11
 const SHOW_UNIT := 0.6
-const CROWD_HEIGHT := 250.0
+const CROWD_HEIGHT := 212.0
 ## Pés na grama, na frente dos canteiros de flores (que terminam perto de 498).
-const CROWD_FEET := 508.0
+const CROWD_FEET := 500.0
 ## Meio do tapete redondo do palco: as patas da frente ficam no centro dele.
 const SHOW_FEET := 423.0
 const CLAPS_PER_SECOND := 3.0
@@ -33,9 +32,9 @@ const JUMP_HEIGHT := 27.0
 const JUMP_TUCK := 15.0
 ## Palmas entre um pulo e outro.
 const JUMP_REST := 0.6
-const CROWD_X := 34.0
-const COACH_X := 42.0
-const COACH_HEIGHT := 236.0
+const CROWD_X := 43.0
+const COACH_X := 43.0
+const COACH_HEIGHT := 178.0
 
 ## Camadas do mundo, na ordem de desenho (nós, não z_index: a lição, o aviso e a folha continuam por cima do jogo).
 const Z_BG := -20
@@ -79,6 +78,8 @@ var _prev_x: Dictionary = {}
 var _field_y := 0.0
 var _disc_layer: Node2D
 var _shadow: Sprite2D
+var _contact: Sprite2D
+var _shadow_wide := 1.0
 var _meal_item: Texture2D
 var _cats: Array[Dictionary] = []   # {node, bone, t, from, dir, caught}
 var _rub_left := 0.0
@@ -91,6 +92,9 @@ var _lift := 0.0
 var _excited := false
 var _stay_id := -1
 var _last_pose := ""
+var _idle_clip := "wag"
+var _idle_at := 0.0
+var _idle_loops := 0
 var _trick_busy := false
 
 # Plateia e visitas
@@ -194,7 +198,7 @@ func setup(run_ref: TrickPlay.Run, extra_u: float, hat: String, meal_item: Textu
 		_build_show()
 	elif mode == "lesson":
 		# A Laís treina com ele: bate palma a cada acerto e pula no Perfeito.
-		_add_person("lais", Vector2(360.0 - COACH_X, feet_y - 14.0), COACH_HEIGHT)
+		_add_person("lais", Vector2(360.0 - COACH_X, feet_y - 38.0), COACH_HEIGHT)
 	_build_tiro(hat)
 	_disc_layer = Node2D.new()
 	_disc_layer.name = "Discs"
@@ -207,10 +211,10 @@ func setup(run_ref: TrickPlay.Run, extra_u: float, hat: String, meal_item: Textu
 		hen.scale = Vector2.ONE * 74.0 / hen.texture.get_width()
 		hen.visible = false
 	if mode == "single" and meal_item != null:
-		var bowl := _sprite(_tex(BOWL), Vector2(180.0, feet_y + 40.0), Z_PROP, "Bowl")
-		bowl.scale = Vector2.ONE * 104.0 / bowl.texture.get_width()
-		var food := _sprite(meal_item, Vector2(180.0, feet_y + 29.0), Z_PROP, "Food")
-		food.scale = Vector2.ONE * 42.0 / maxf(meal_item.get_width(), meal_item.get_height())
+		var bowl := _sprite(_tex(BOWL), Vector2(MEAL_X, feet_y + 2.0), Z_PROP, "Bowl")
+		bowl.scale = Vector2.ONE * 66.0 / bowl.texture.get_width()
+		var food := _sprite(meal_item, Vector2(MEAL_X, feet_y - 7.0), Z_PROP, "Food")
+		food.scale = Vector2.ONE * 32.0 / maxf(meal_item.get_width(), meal_item.get_height())
 	_build_badge()
 	hand = _sprite(_tex(HAND), Vector2.ZERO, Z_HAND, "Hand")
 	hand.centered = false
@@ -329,8 +333,10 @@ func _crowd_pose(entry: Dictionary, frame: int) -> void:
 
 func _build_tiro(hat: String) -> void:
 	_shadow = _sprite(DISC.soft(), Vector2(180.0, feet_y + (1.0 if show_mode else 0.0)), Z_SHADOW)
-	_shadow.modulate = Color(0.2, 0.06, 0.02, 0.5) if show_mode else Color(0.12, 0.2, 0.02, 0.5)
-	tiro = TiroFigure.new("sit_0", hat, unit)
+	_shadow.modulate = Color(0.24, 0.1, 0.03, 0.6)
+	_contact = _sprite(DISC.soft(), Vector2(180.0, feet_y - 3.0 * unit), Z_SHADOW)
+	_contact.modulate = Color(0.16, 0.05, 0.02, 0.9)
+	tiro = TiroFigure.new(TiroFigure.REST, hat, unit)
 	tiro.name = "Tiro"
 	tiro.position = Vector2(180.0, feet_y)
 	_put(tiro, Z_TIRO)
@@ -447,8 +453,8 @@ func _color_of(trick: String) -> Color:
 
 # --- Tiro -----------------------------------------------------------------------------------------------------------
 
-func _push(pose: String, seconds: float, lift: float = 0.0, lift_to: float = -1.0, tag: String = "") -> void:
-	_queue.append({"p": pose, "d": seconds, "l": lift, "lt": lift if lift_to < 0.0 else lift_to, "tag": tag})
+func _push(pose: String, seconds: float, lift: float = 0.0, lift_to: float = -1.0) -> void:
+	_queue.append({"p": pose, "d": seconds, "l": lift, "lt": lift if lift_to < 0.0 else lift_to})
 
 
 func _clear_queue() -> void:
@@ -456,71 +462,90 @@ func _clear_queue() -> void:
 	_step_t = 0.0
 
 
-## Um truque novo corta o anterior com um pulinho de passagem.
-func _interrupt() -> bool:
-	var busy := _trick_busy and not _queue.is_empty()
+## Põe um clipe na fila. `from`/`to` escolhem um pedaço; `speed` acelera; `lift` = altura do pulo no meio (só `hop`).
+func _clip(id: String, from: int = 0, to: int = -1, speed: float = 1.0, lift: float = 0.0) -> void:
+	var frames := TiroFigure.clip(id)
+	var each := 1.0 / (float(TiroFigure.CLIPS[id][1]) * speed)
+	var last := frames.size() - 1 if to < 0 else mini(to, frames.size() - 1)
+	for i in range(from, last + 1):
+		_push(frames[i], each, lift * _arc(i), lift * _arc(i + 1))
+
+
+## O caminho de volta: o mesmo clipe de trás para a frente.
+func _clip_back(id: String, from: int, speed: float = 1.0) -> void:
+	var frames := TiroFigure.clip(id)
+	for i in range(from, -1, -1):
+		_push(frames[i], 1.0 / (float(TiroFigure.CLIPS[id][1]) * speed))
+
+
+func _arc(i: int) -> float:
+	return sin(clampf(float(i - AIR_FROM) / float(AIR_TO - AIR_FROM), 0.0, 1.0) * PI)
+
+
+## Termina rapidinho o que estava fazendo, pelos próprios quadros, até sentar. Nunca troca de desenho no salto.
+func _settle() -> void:
+	var lift := _lift
 	_clear_queue()
-	if busy and not reduced:
-		_push(_last_pose if _last_pose != "" else "sit_0", 0.07, 0.0, 14.0)
-		_push("sit_0", 0.05, 14.0, 0.0)
-	return busy
+	var cut := _last_pose.rfind("_")
+	if cut < 0 or reduced:
+		return
+	var id := _last_pose.left(cut)
+	var at := int(_last_pose.substr(cut + 1))
+	if not TiroFigure.CLIPS.has(id) or at == 0 and id != "sitdown":
+		return
+	var end := int(TiroFigure.CLIPS[id][0]) - 1
+	var goal := end if id == "sitdown" or at * 2 > end else 0
+	var steps := mini(3, absi(goal - at))
+	for i in steps:
+		var f := float(i + 1) / steps
+		_push("%s_%d" % [id, roundi(lerpf(at, goal, f))], 0.032, lift * (1.0 - float(i) / steps), lift * (1.0 - f))
 
 
 ## Duração até o fim dos quadros (para o biscoito chegar na hora de mastigar).
 func trick_frames_time(trick: String) -> float:
-	var count := 6 if trick == "lie_down" else 8
-	return ANTIC + count * FRAME + (2.0 * FRAME if trick == "lie_down" else 0.0)
+	var id := str(TiroFigure.TRICKS.get(trick, "sitdown"))
+	return TiroFigure.clip(id).size() / float(TiroFigure.CLIPS[id][1]) + float(HOLDS.get(id, [0, 0.0])[1])
 
 
-func play_trick(trick: String, chew: bool, limit: int = 8) -> void:
-	_interrupt()
+func play_trick(trick: String, chew: bool) -> void:
+	_settle()
 	_trick_busy = true
 	_stay_id = -1
-	var name := str(SEQUENCE.get(trick, "sit"))
-	var last := mini(limit, 6 if trick == "lie_down" else 8)
-	_push("sit_0", ANTIC)
-	for i in last:
-		var lift := 0.0
-		var lift_to := 0.0
-		if trick == "jump":
-			lift = JUMP_LIFT[i]
-			lift_to = JUMP_LIFT[mini(i + 1, 7)]
-		elif trick == "sit":
-			lift = 9.0 * sin(clampf((i - 1) / 4.0, 0.0, 1.0) * PI)
-			lift_to = 9.0 * sin(clampf(i / 4.0, 0.0, 1.0) * PI)
-		_push("%s_%d" % [name, i], FRAME, lift, lift_to)
-	if limit < 8:
-		return
-	var rest := "%s_%d" % [name, last - 1]
-	if trick == "sit":
-		rest = "sit_6"
-	elif trick == "talk":
-		rest = "talk_6"
-	_push(rest, 0.1)
-	_push(rest, HOLD if chew else 0.35, 0.0, -1.0, "hold")
-	if trick == "lie_down":
-		for i in [6, 7]:
-			_push("down_%d" % i, FRAME)
+	var id := str(TiroFigure.TRICKS.get(trick, "sitdown"))
+	if HOLDS.has(id):
+		var top := int(HOLDS[id][0])
+		_clip(id, 0, top)
+		_push("%s_%d" % [id, top], float(HOLDS[id][1]))
+		_clip(id, top + 1)
+	else:
+		_clip(id, 0, -1, 1.0, JUMP_PEAK if id == "hop" else 0.0)
 	if chew:
-		for i in 2:
-			_push("chew", CHEW * 0.25)
-			_push("chew", CHEW * 0.25)
-	_push("sit_0", 0.1)
+		_clip("bliss", 0, -1, 1.3)
 
 
 func play_attempt(trick: String, quality: String) -> void:
-	_interrupt()
-	_trick_busy = true
 	match quality:
 		"clumsy":
-			_push("sit_0", ANTIC)
-			_push("%s_2" % SEQUENCE.get(trick, "sit"), FRAME * 2.0)
-			_push("clumsy", 0.12)
-			_push("clumsy", 0.75)
-			_push("puzzled", 0.5)
+			# Tenta, cai de lado e levanta sem entender nada.
+			_settle()
+			_trick_busy = true
+			_stay_id = -1
+			_clip("belly", 0, 7, 1.4)
+			_push("belly_7", 0.45)
+			_clip("belly", 8, -1, 1.2)
+			_clip("look", 0, -1, 1.3)
 		"almost":
-			play_trick(trick, false, 5)
-			_push("puzzled", 0.55)
+			# Vai até a metade e volta.
+			_settle()
+			_trick_busy = true
+			_stay_id = -1
+			var id := str(TiroFigure.TRICKS.get(trick, "sitdown"))
+			if id == "sitdown" or id == "turn":
+				_clip(id)
+			else:
+				_clip(id, 0, 4)
+				_clip_back(id, 3)
+			_clip("look", 0, -1, 1.2)
 		_:
 			play_trick(trick, true)
 
@@ -528,27 +553,26 @@ func play_attempt(trick: String, quality: String) -> void:
 func puzzled() -> void:
 	if _trick_busy and not _queue.is_empty():
 		return
-	_clear_queue()
-	_push("puzzled", 0.12)
-	_push("puzzled", 0.65)
+	_settle()
+	_clip("look")
 
 
+## O agradecimento do fim: um pulinho e a reverência, deitando com as patas na frente.
 func bow() -> void:
-	_clear_queue()
+	_settle()
 	_trick_busy = true
-	_push("sit_0", 0.12)
-	_push("sit_4", 0.16, 0.0, 24.0)
-	_push("sit_4", 0.16, 24.0, 0.0)
-	_push("bow", 0.12)
-	_push("bow", 2.4)
+	_clip("hop", 0, -1, 1.2, 24.0)
+	_clip("lie", 0, 7)
+	_push("lie_7", 1.5)
+	_clip("lie", 8)
 
 
-## Cada figura do treino tem a sua graça: [quadro, pulo, palavra].
+## Cada figura do treino tem a sua graça: [clipe, altura do pulo, palavra].
 const FIGURES := {
-	"heart": ["look_up", 0.0, "Te amo!"], "star": ["bow", 0.0, "Tcharam!"], "bolt": ["clumsy", 0.0, "Brrr!"],
-	"zigzag": ["clumsy", 0.0, "Brrr!"], "mountain": ["sit_4", 46.0, "Upa!"], "loop": ["sit_4", 62.0, "Iupi!"],
-	"fish": ["chew", 0.0, "Nham!"], "triangle": ["stay_toss", 8.0, "Pizza!"], "eight": ["puzzled", 0.0, "Uau!"],
-	"wave": ["look_up", 10.0, "Lá lá!"], "smile": ["chew", 14.0, "Hihi!"]}
+	"heart": ["bliss", 0.0, "Te amo!"], "star": ["give", 0.0, "Tcharam!"], "bolt": ["belly", 0.0, "Brrr!"],
+	"zigzag": ["belly", 0.0, "Brrr!"], "mountain": ["hop", 46.0, "Upa!"], "loop": ["turn", 0.0, "Iupi!"],
+	"fish": ["bliss", 0.0, "Nham!"], "triangle": ["look", 0.0, "Pizza!"], "eight": ["turn", 0.0, "Uau!"],
+	"wave": ["bark", 0.0, "Lá lá!"], "smile": ["hop", 20.0, "Hihi!"]}
 
 
 ## Faz a graça da figura. `false` = não é figura (o Tiro faz o truque).
@@ -556,18 +580,10 @@ func play_figure(gesture: String, trick: String) -> bool:
 	if show_mode or not FIGURES.has(gesture) or gesture == str(TrickPlay.trick_def(trick).gesture):
 		return false
 	var act: Array = FIGURES[gesture]
-	var pose := str(act[0])
-	var height := 0.0 if reduced else float(act[1])
-	_interrupt()
+	_settle()
 	_trick_busy = true
 	_stay_id = -1
-	_push("sit_0", ANTIC)
-	if height > 0.0:
-		_push(pose, 0.15, 0.0, height)
-		_push(pose, 0.13, height, 0.0)
-	_push(pose, 0.1)
-	_push(pose, 0.55)
-	_push("sit_0", 0.1)
+	_clip(str(act[0]), 0, -1, 1.1, float(act[1]))
 	match gesture:
 		"heart":
 			_hearts(tiro.position + Vector2(0, -196), 10)
@@ -582,14 +598,11 @@ func play_figure(gesture: String, trick: String) -> bool:
 
 
 func _stay_toss(good: bool) -> void:
-	_clear_queue()
+	_settle()
 	_stay_id = -1
 	_trick_busy = true
-	_push("stay_1", 0.08)
-	_push("stay_toss", 0.3, 0.0, 6.0)
-	for i in (3 if good else 4):
-		_push("chew", 0.09)
-		_push("chew", 0.09)
+	_clip("hop", 0, -1, 1.5, 10.0)
+	_clip("bliss", 0, -1, 1.0 if good else 1.3)
 
 
 func _air(pose: String) -> float:
@@ -599,9 +612,45 @@ func _air(pose: String) -> float:
 	return maxf(0.0, float(info.foot[1]) - float(info.size[1])) / float(_art.px_per_unit) * unit * float(info.get("k", 1.0))
 
 
+## Sem truque na fila ele nunca fica congelado: abana o rabo e, de vez em quando, olha em volta.
+## Só o rabo, a cabeça ou os olhos mudam de desenho; as patas ficam no mesmo lugar.
+func _idle(delta: float) -> String:
+	if reduced:
+		return TiroFigure.REST
+	var want := "wag"
+	var stay := _stay_disc()
+	if not stay.is_empty():
+		pass
+	elif _rub_left > 0.0:
+		want = "bliss"   # de olhinho fechado, curtindo a escova
+	elif butterfly.visible and _butterfly_away <= 0.0:
+		want = "look"
+	elif _idle_loops >= 4:
+		want = "look"
+	var count := int(TiroFigure.CLIPS[_idle_clip][0])
+	var speed := float(TiroFigure.CLIPS[_idle_clip][1])
+	if _idle_clip == "wag":
+		# O rabo acelera na espera do "Fica!" e quando a sequência está boa.
+		if not stay.is_empty():
+			speed *= 1.0 + float(stay.hold)
+		elif _excited:
+			speed *= 1.6
+		if want != "wag":
+			speed *= 2.5
+	_idle_at += delta * speed
+	if _idle_clip != "wag" and want == _idle_clip and _idle_loops < 4:
+		_idle_at = minf(_idle_at, count / 2.0)   # segura no meio enquanto durar
+	if _idle_at >= count:
+		_idle_at = 0.0
+		_idle_loops = _idle_loops + 1 if _idle_clip == "wag" and want == "wag" else 0
+		_idle_clip = want if _idle_clip == "wag" else "wag"
+		if _idle_clip == "look" and not (butterfly.visible and _butterfly_away <= 0.0):
+			_idle_loops = 4   # só uma olhadinha: não segura
+	return "%s_%d" % [_idle_clip, int(_idle_at)]
+
+
 func _step_tiro(delta: float) -> void:
-	var pose := "sit_0"
-	var x := 0.0
+	var pose := TiroFigure.REST
 	_lift = 0.0
 	_step_t += delta
 	while not _queue.is_empty() and _step_t >= float(_queue[0].d):
@@ -610,40 +659,34 @@ func _step_tiro(delta: float) -> void:
 	if _queue.is_empty():
 		_step_t = 0.0
 		_trick_busy = false
-		var disc := _stay_disc()
-		if _rub_left > 0.0 and disc.is_empty():
-			# De olhinho fechado, curtindo a escova.
-			pose = "chew"
-		elif not disc.is_empty():
-			var hold := float(disc.hold)
-			var rate := 2.5 + 9.0 * hold
-			pose = "stay_1" if fposmod(time * rate, 1.0) > 0.5 else "stay_0"
-			if not reduced:
-				x = sin(time * 46.0) * 3.2 * hold
-		else:
-			if butterfly.visible and _butterfly_away <= 0.0:
-				pose = "look_up"
-			elif not reduced:
-				# Parado é um desenho só, com as patas pregadas: ele pisca e, empolgado, dá pulinhos.
-				if fmod(time, 3.1) < 0.12:
-					pose = "sit_0_blink"
-				if _excited:
-					_lift = maxf(0.0, sin(time * 9.0)) * 7.0
+		pose = _idle(delta)
 	else:
+		_idle_clip = "wag"
+		_idle_at = 0.0
+		_idle_loops = 0
 		var step: Dictionary = _queue[0]
-		var t := clampf(_step_t / float(step.d), 0.0, 1.0)
 		pose = str(step.p)
-		_lift = lerpf(float(step.l), float(step.lt), t)
+		_lift = 0.0 if reduced else lerpf(float(step.l), float(step.lt), clampf(_step_t / float(step.d), 0.0, 1.0))
 	# Na tela baixa o pulo sobe menos, para a cabeça não entrar no placar.
-	tiro.position = Vector2(180.0 + x, feet_y - _lift * unit * clampf(1.0 + extra / 300.0, 0.4, 1.0))
+	tiro.position = Vector2(180.0, feet_y - _lift * unit * clampf(1.0 + extra / 300.0, 0.4, 1.0))
 	if pose != _last_pose:
 		_last_pose = pose
 		tiro.pose = pose
 		tiro.refresh()
-	var up := _air(pose) + _lift * unit
-	var width := 150.0 * unit * (1.0 - clampf(up / 140.0, 0.0, 0.45))
-	_shadow.scale = Vector2(width / 64.0, width * 0.24 / 64.0)
-	_shadow.modulate.a = (0.85 if show_mode else 0.55) * (1.0 - clampf(up / 120.0, 0.0, 0.6))
+	_step_shadow(delta)
+
+
+## Duas sombras: a larga e macia, e a curtinha e escura onde as patas encostam. No pulo a de baixo some e a outra encolhe.
+func _step_shadow(delta: float) -> void:
+	var up := _air(_last_pose) + _lift * unit
+	var wide := float({"belly": 1.28, "lie": 1.12, "turn": 1.12}.get(_last_pose.get_slice("_", 0), 1.0))
+	_shadow_wide = move_toward(_shadow_wide, wide, delta * 2.2)
+	var width := 168.0 * unit * _shadow_wide * (1.0 - clampf(up / 130.0, 0.0, 0.4))
+	_shadow.scale = Vector2(width, width * 0.25) / 64.0
+	_shadow.modulate.a = 0.62 * (1.0 - clampf(up / 120.0, 0.0, 0.5))
+	width = 118.0 * unit * _shadow_wide * (1.0 - clampf(up / 60.0, 0.0, 0.5))
+	_contact.scale = Vector2(width, width * 0.17) / 64.0
+	_contact.modulate.a = 0.95 * (1.0 - clampf(up / 26.0, 0.0, 1.0))
 
 
 ## Quanto o Tiro está acima do chão (u), para testes e capturas.
@@ -704,41 +747,34 @@ func _step_biscuits(delta: float) -> void:
 
 ## Mastiga depois de `delay` segundos (o biscoito do gatinho chegando).
 func _chew_after(delay: float) -> void:
-	_interrupt()
+	_settle()
 	_trick_busy = true
-	_push("look_up", delay)
-	for i in 3:
-		_push("chew", CHEW * 0.25)
-		_push("chew", CHEW * 0.25)
+	var half := 6
+	_clip("look", 0, half, 1.6)
+	_push("look_%d" % half, maxf(0.02, delay - 0.45))
+	_clip("look", half + 1, -1, 2.0)
+	_clip("bliss", 0, -1, 1.2)
 
 
 ## Bate a pata (um toque na mão).
 func _pat() -> void:
-	_clear_queue()
+	_settle()
 	_trick_busy = true
-	_push("paw_3", 0.05)
-	_push("paw_4", 0.09)
-	_push("paw_5", 0.1)
+	_clip("give", 0, -1, 1.6)
 
 
 func _bark() -> void:
-	_clear_queue()
+	_settle()
 	_trick_busy = true
-	for i in 2:
-		_push("talk_3", 0.1)
-		_push("talk_4", 0.1)
+	_clip("bark", 0, -1, 1.2)
 	popup("Au!", tiro.position + Vector2(76, -150) * maxf(unit, 0.8), Color("ffd0c8"))
 
 
 ## Pulinho curto: sai do chão e pousa.
 func _hop_up() -> void:
-	_clear_queue()
+	_settle()
 	_trick_busy = true
-	var height := 0.0 if reduced else 20.0
-	_push("sit_0", 0.04)
-	_push("sit_4", 0.1, 0.0, height)
-	_push("sit_4", 0.1, height, 0.0)
-	_push("sit_0", 0.06)
+	_clip("hop", 0, -1, 1.5, 20.0)
 
 
 func _puff(pos: Vector2, size_u: float = 84.0) -> void:
@@ -1032,8 +1068,9 @@ func on_event(event: Dictionary) -> void:
 			_hop_up()
 		"rub":
 			_rub_left = 0.3
-			_trick_busy = false
-			_clear_queue()
+			if _trick_busy:
+				_settle()
+				_trick_busy = false
 			if view != null and run.stroke.size() > 0:
 				var finger := run.stroke[run.stroke.size() - 1]
 				view.finger = at(finger.x, finger.y) - view.position
@@ -1082,7 +1119,7 @@ func on_event(event: Dictionary) -> void:
 			play_trick(str(event.trick), false)
 		"stay_start":
 			_stay_id = int(event.disc)
-			_clear_queue()
+			_settle()
 			_trick_busy = false
 		"stay_done":
 			_stay_toss(true)

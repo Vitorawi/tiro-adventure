@@ -105,7 +105,7 @@ func _run() -> void:
 	state.call("dev_unlock_everything")
 	state.call("dev_week_goto", 3)
 	state.call("_mark_all_seen")
-	state.call("dev_set_phase", "puppy")
+	state.call("dev_set_phase", (OS.get_environment("SHOT_PHASE") if OS.has_environment("SHOT_PHASE") else "puppy"))
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for i in 8:

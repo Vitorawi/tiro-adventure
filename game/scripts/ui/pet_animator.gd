@@ -22,6 +22,7 @@ const PUPPY_ALIASES := {&"sniff": &"head_tilt", &"stretch": &"head_tilt", &"bark
 	&"pet_paw": &"pet_head", &"roll_over": &"belly_enter", &"belly_rub": &"belly_loop",
 	&"belly_kick": &"belly_loop", &"sleep": IDLE, &"eat": IDLE}
 var _animaref_frames: Dictionary = {}
+var _set: Dictionary = {}   # animações ilustradas desta fase (`DogArt.home_clips`); vazio = as do filhote
 var _animaref_used: Array[StringName] = []
 const ANIMAREF_KEEP := 3
 ## Folhas que devem tocar logo (`warm`): entram uma por vez, com o Tiro parado e sem dedo na tela.
@@ -153,7 +154,11 @@ func _on_grew(_phase: String) -> void:
 
 func _refresh_look() -> void:
 	var look := GameState.dog_look()
-	if _look.get("body", "") != look.body:
+	var clips := DogArt.home_clips()
+	if _look.get("body", "") != look.body or _set != clips:
+		_set = clips
+		_animaref_frames.clear()
+		_animaref_used.clear()
 		if _clip in CARE_SEQUENCE:
 			_clip = SLEEP if _sleeping and (_clip in SLEEP_SEQUENCE or _clip in BELLY_SEQUENCE) else IDLE
 			_belly_up = false
@@ -162,7 +167,7 @@ func _refresh_look() -> void:
 		_frames.clear()
 		_clothes_cache.clear()
 		for clip: StringName in FPS:
-			_load_clip(clip)
+			if not _animaref_enabled() or _look.body == "puppy": _load_clip(clip)
 		_frame = 0
 	else:
 		_look = look
@@ -264,8 +269,7 @@ func _care_seconds(action: StringName) -> float:
 func _seconds_from(clip: StringName, frame: int) -> float:
 	if _animaref_enabled():
 		var total := 0.0
-		var list: Array = ANIMAREF.CLIPS.get(clip, [])
-		for i in range(frame, list.size()): total += float(list[i])
+		for i in range(frame, _beats(clip)): total += _beat(clip, i)
 		return total
 	return maxi((_frames.get(clip, []) as Array).size() - frame, 0) / float(FPS.get(clip, 6.0))
 
@@ -332,7 +336,7 @@ func react(action: StringName) -> void:
 	if _animaref_enabled() and action in [&"feed", &"bathe", &"play"]:
 		_chain.clear()
 		_next = &""
-		_play(IDLE, 1)
+		_play(StringName(_set.get("reactions", {}).get(str(action), str(IDLE))), 1)
 		return
 	var info: Array = REACTIONS[action]
 	_play(info[0], info[1])
@@ -403,7 +407,7 @@ func stroke(zone: StringName, seconds: float) -> void:
 		love()
 		return
 	var clip: StringName = {&"head": &"pet_head", &"belly": &"wag_excited", &"paw": &"pet_paw"}.get(zone, IDLE)
-	if _clip == clip:
+	if _clip == _stand_in(clip):
 		_loops_left = maxi(_loops_left, 1)  # continua enquanto houver carinho
 	else:
 		_play(clip, 1)
@@ -425,8 +429,8 @@ func _play(clip: StringName, loops: int, reverse := false) -> void:
 			clip = &"belly_exit"
 			reverse = false
 		else:
-			clip = PUPPY_ALIASES.get(clip, clip)
-		if not ANIMAREF.CLIPS.has(clip) or not _reaction_available(clip): clip = IDLE
+			clip = _stand_in(clip)
+		if not _has_clip(clip) or not _reaction_available(clip): clip = IDLE
 	_clip = clip
 	if clip not in CARE_CLIPS and _chain.is_empty(): _care = &""
 	_frame = 0
@@ -602,7 +606,7 @@ func _show() -> void:
 	var index := mini(_frame, list.size() - 1)
 	_target.texture = list[list.size() - 1 - index if _reverse else index]
 	_fit_portrait(list)
-	if external and _clip == IDLE and str(GameState.progress.equipped.head) == "yellow_bow":
+	if external and _set.is_empty() and _clip == IDLE and str(GameState.progress.equipped.head) == "yellow_bow":
 		var canvas: Vector2 = _target.texture.get_size()
 		var fit := canvas * minf(_target.size.x / canvas.x, _target.size.y / canvas.y)
 		_puppy_bow.size = Vector2.ONE * 24.0 * fit.y / 284.0
@@ -613,7 +617,7 @@ func _show() -> void:
 		var layer: TextureRect = _clothes[slot]
 		var id := str(try_on.get(slot, GameState.progress.equipped.get(slot, "")))
 		var path := str(Database.collections.get(id, {}).get("overlay", ""))
-		layer.visible = _look.body != "puppy" and path != "" and str(_clip) in Database.collections.get(id, {}).get("show_in", _anchors.get("show_in", []))
+		layer.visible = not external and _look.body != "puppy" and path != "" and str(_clip) in Database.collections.get(id, {}).get("show_in", _anchors.get("show_in", []))
 		if slot == "head" and GameState.tiro_party(): layer.visible = false
 		if not layer.visible:
 			continue
@@ -661,11 +665,51 @@ func _fidget_delay() -> float:
 
 
 func _uses_animaref() -> bool:
-	return _animaref_enabled() and ANIMAREF.CLIPS.has(_clip)
+	return _animaref_enabled() and _has_clip(_clip)
 
 
 func _animaref_enabled() -> bool:
-	return allow_animaref and allow_illustrated_puppy and _look.get("body", "") == "puppy"
+	return allow_animaref and allow_illustrated_puppy and (_look.get("body", "") == "puppy" or not _set.is_empty())
+
+
+## As animações ilustradas vêm da ficha da fase (`_set`) ou, no filhote, do Animaref.
+func _has_clip(clip: StringName) -> bool:
+	return ANIMAREF.CLIPS.has(clip) if _set.is_empty() else _set.clips.has(str(clip))
+
+
+func _beats(clip: StringName) -> int:
+	return (ANIMAREF.CLIPS.get(clip, []) as Array).size() if _set.is_empty() else (_set.clips.get(str(clip), {}).get("order", []) as Array).size()
+
+
+func _beat(clip: StringName, frame: int) -> float:
+	return float(ANIMAREF.CLIPS[clip][frame]) if _set.is_empty() else float(_set.clips[str(clip)].seconds)
+
+
+## O clipe que toca no lugar deste quando a fase não tem o desenho dele.
+func _stand_in(clip: StringName) -> StringName:
+	if not _animaref_enabled(): return clip
+	return StringName(_set.get("aliases", {}).get(str(clip), str(PUPPY_ALIASES.get(clip, clip))))
+
+
+func _sheet_path(clip: StringName) -> String:
+	return str(_set.dir) + str(_set.clips[str(clip)].sheet) + ".png"
+
+
+func _sheet_frames(clip: StringName) -> Array[Texture2D]:
+	if _set.is_empty(): return ANIMAREF.frames(clip)
+	var result: Array[Texture2D] = []
+	if not _animaref_has(clip): return result
+	var info: Dictionary = _set.clips[str(clip)]
+	var sheet: Texture2D = load(_sheet_path(clip))
+	var cell := Vector2(info.cell[0], info.cell[1])
+	for i: int in info.order:
+		var frame := AtlasTexture.new()
+		frame.atlas = sheet
+		frame.region = Rect2(Vector2(i % int(info.columns), i / int(info.columns)) * cell, cell)
+		frame.margin = Rect2(Vector2(info.at[0], info.at[1]), Vector2(info.canvas[0], info.canvas[1]) - cell)
+		frame.filter_clip = true
+		result.append(frame)
+	return result
 
 
 func _clip_frames() -> Array:
@@ -674,7 +718,7 @@ func _clip_frames() -> Array:
 		if not frames.is_empty(): return frames
 		frames = _animaref_load(IDLE)
 		if not frames.is_empty(): return frames
-		return [DogLook.pose_texture("puppy")]
+		return [DogLook.pose_texture(str(_look.body))]
 	return _frames.get(_clip, _frames.get(IDLE, []))
 
 
@@ -683,7 +727,7 @@ func _clip_frames() -> Array:
 ## e os ANIMAREF_KEEP usados mais recentemente (cobre a refeição de 3 partes).
 func _animaref_load(clip: StringName) -> Array:
 	if not _animaref_frames.has(clip):
-		_animaref_frames[clip] = ANIMAREF.frames(clip)
+		_animaref_frames[clip] = _sheet_frames(clip)
 	_animaref_used.erase(clip)
 	_animaref_used.append(clip)
 	var keep: Array[StringName] = [IDLE, _clip, clip]
@@ -704,7 +748,7 @@ func warm(clips: Array) -> void:
 	if not _animaref_enabled():
 		return
 	for clip: StringName in clips:
-		if ANIMAREF.CLIPS.has(clip) and not _animaref_frames.has(clip):
+		if _has_clip(clip) and not _animaref_frames.has(clip):
 			_warm.append(clip)
 	_warm_in = WARM_WAIT
 
@@ -731,13 +775,13 @@ func drop_hidden_clips() -> void:
 ## Existe e é válido, sem carregar a folha (checagens de disponibilidade).
 func _animaref_has(clip: StringName) -> bool:
 	if _animaref_frames.has(clip): return not _animaref_frames[clip].is_empty()
-	return ANIMAREF.exists(clip)
+	return ANIMAREF.exists(clip) if _set.is_empty() else _has_clip(clip) and ResourceLoader.exists(_sheet_path(clip))
 
 
 func _frame_seconds() -> float:
 	if _animaref_enabled():
-		var clip: StringName = _clip if ANIMAREF.CLIPS.has(_clip) and _animaref_has(_clip) else IDLE
-		return float(ANIMAREF.CLIPS[clip][mini(_frame, ANIMAREF.CLIPS[clip].size() - 1)])
+		var clip: StringName = _clip if _animaref_has(_clip) else IDLE
+		return _beat(clip, mini(_frame, _beats(clip) - 1))
 	return 1.0 / float(FPS.get(_clip, 6.0))
 
 

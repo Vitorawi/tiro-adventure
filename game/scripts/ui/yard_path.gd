@@ -59,7 +59,8 @@ const GRASS := Color("aeb03a")
 const INK := Color("6e3b1a")
 const WOOD := Color("8a4a1e")     # contorno de madeira do papel e das etiquetas
 const PAPER := Color("fff3d6")
-const NAMES := {"ball": "Bolinha", "catch": "Chuva de petiscos"}
+const NAMES := {"ball": "Bolinha", "catch": "Chuva de petiscos", "run": "Corrida"}
+const MARKS := {"ball": "ball", "catch": "treats", "run": "run"}
 
 ## O que a pessoa foi jogar: na volta, as estrelas novas saltam e o Tiro anda até a fase que abriu.
 static var _went := {}
@@ -447,7 +448,7 @@ func _make_stage(stage: Dictionary) -> Button:
 	var goal := YardGoal.of(str(stage.kind), int(stage.level))
 	var icon: Control
 	if goal.is_empty():
-		icon = SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(24, 7, 40, 40), "Icon")
+		icon = SeedBox.pic(button, _art(str(MARKS[stage.kind])), Rect2(24, 7, 40, 40), "Icon")
 	else:
 		icon = YardGoal.icon(str(stage.kind), goal, 40.0)
 		icon.name = "Icon"
@@ -770,7 +771,7 @@ func _play(index: int) -> void:
 	var from := _stages[index].global_position - global_position + Vector2(6, 6)
 	cover.position = from
 	cover.size = Vector2(68, 68)
-	var mark := SeedBox.pic(cover, _art("ball" if kind_id == "ball" else "treats"), Rect2(12, 12, 44, 44), "Mark")
+	var mark := SeedBox.pic(cover, _art(str(MARKS[kind_id])), Rect2(12, 12, 44, 44), "Mark")
 	mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
 	mark.pivot_offset = Vector2(22, 22)
 	cover.z_index = 9

@@ -543,7 +543,7 @@ func _place_mood() -> void:
 ## Topo da nuvem no mundo (sem a subida do quarto).
 func _cloud_top() -> float:
 	var above := ASK_ABOVE_HEAD
-	if GameState.growth.phase not in ["newborn", "puppy"]:
+	if GameState.growth.phase not in ["newborn", "puppy"] and DogArt.home_clips().is_empty():
 		above += 62.0  # o Tiro em pixel tem as orelhas mais altas que o filhote ilustrado
 	return head_rect().position.y - _world.global_position.y - above
 

@@ -67,7 +67,9 @@ func _run() -> void:
 		var hud_head := hud.find_child("HudHead", true, false) as TextureRect
 		check(hud_head.texture == load("res://scripts/ui/home_ui.gd").call("head_texture"), "HUD atualizado")
 		check(ResourceLoader.exists(look.idle_front), "frontal existe")
+		var own: Dictionary = load("res://scripts/ui/dog_art.gd").call("home_clips")   # animações ilustradas só desta fase (dentinhos_home_test)
 		for clip: StringName in animator_script.get("FPS"):
+			if not own.is_empty(): break
 			check(not animator._frames[clip].is_empty(), "clipe " + str(clip))
 			for texture: Texture2D in animator._frames[clip]:
 				check(texture.resource_path.ends_with("reference.png") if look.body == "puppy" else texture.resource_path.begins_with(look.dir_pet), "quadro do corpo certo")

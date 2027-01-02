@@ -47,7 +47,7 @@ func _run() -> void:
 	state.set("test_time", T0)
 	state.get("progress").seen["intro"] = true
 	state.call("finish_fishing_tutorial")
-	state.get("growth").phase = "puppy"
+	state.get("growth").phase = (OS.get_environment("SHOT_PHASE") if OS.has_environment("SHOT_PHASE") else "puppy")
 	state.call("dev_content_day", 15)
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
@@ -73,6 +73,8 @@ func _run() -> void:
 		await _variety_shots()
 	if only.has("filme"):
 		await _film()
+	if only.has("filme_show"):
+		await _film(true)
 	if gif:
 		await _gif()
 	if not costs.is_empty():
@@ -180,7 +182,7 @@ func force(specs: Array) -> Array:
 			disc.gold = true
 		discs.append(disc)
 		made.append(disc)
-		stage.call("on_event", {"type": "spawn", "disc": disc.id})
+		stage.call("on_event", {"type": "spawn", "disc": disc.id, "kind": str(disc.get("kind", "trick"))})
 	return made
 
 
@@ -510,15 +512,19 @@ func _gif() -> void:
 
 
 ## `--only=filme`: o primeiro treino de todos inteiro, 30 quadros por segundo, com o dedo desenhado.
-func _film() -> void:
+## O treino inteiro, ou os primeiros 10 s do show de nível 2 (`filme_show`).
+func _film(show: bool = false) -> void:
 	var folder := out.path_join("filme")
 	DirAccess.make_dir_recursive_absolute(folder)
-	await _open_lesson("sit")
-	_lesson_plan("sit", {"fresh": true, "first_ever": true})
+	if show:
+		await _open_show(2)
+	else:
+		await _open_lesson("sit")
+		_lesson_plan("sit", {"fresh": true, "first_ever": true})
 	_bot("medio")
 	var n := 0
 	var tail := 0
-	while n < 1600 and tail < 75:
+	while n < (300 if show else 1600) and tail < 75:
 		adv(1.0 / 30.0)
 		await process_frame
 		await RenderingServer.frame_post_draw

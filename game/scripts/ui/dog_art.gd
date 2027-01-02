@@ -14,6 +14,7 @@ const SCENES := "res://data/dog_scenes.json"
 static var phase := "newborn"   # a fase de agora; quem escreve é o GrowthState
 static var _data: Dictionary = {}
 static var _scenes: Dictionary = {}
+static var _home_clips: Dictionary = {}
 static var _sets: Dictionary = {}   # corpo -> conjunto de poses dos joguinhos
 
 
@@ -34,6 +35,14 @@ static func stage(id: String = "") -> Dictionary:
 	return table.get(id if id != "" else phase, table.adult)
 
 
+## Animações ilustradas da home na fase de agora, geradas por `tools/tiro_home_art.py` (vazio = a fase não tem as suas).
+static func home_clips() -> Dictionary:
+	var path := str(stage().get("clips", ""))
+	if path != "" and not _home_clips.has(path):
+		_home_clips[path] = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return _home_clips.get(path, {})
+
+
 static func body(id: String) -> Dictionary:
 	return dog().bodies[id]
 
@@ -51,6 +60,21 @@ static func home(id: String, key: String) -> String:
 static func reader() -> Texture2D:
 	var path := home(str(stage().home), "reader")
 	return load(path if path != "" else home(str(stage().game), "reader"))
+
+
+## Desenho solto dele na interface ("face" no Caderno, "taste_liked"...); "" se não for do cachorro. Corpo sem o seu usa o do filhote.
+static func picture(name: String) -> String:
+	for id: String in [stage().home, stage().game]:
+		var path := str((body(id).home.get("pictures", {}) as Dictionary).get(name, ""))
+		if path != "":
+			return path
+	return ""
+
+
+## A carinha dele para uma comida ("liked", "odd", "grimace"); "favorite" é o coração, igual para todo cachorro.
+static func taste(reaction: String) -> String:
+	var path := picture("taste_" + reaction)
+	return path if path != "" else "res://assets/sprites/ui/home/taste_%s.png" % reaction
 
 
 ## Passear junto: `name` é "tiro_run_0", "tiro_proud"... ("" se não existe). `run` = passeio de plataforma, `other` = o resto.
@@ -74,7 +98,7 @@ static func is_illustrated(path: String) -> bool:
 		var sheets := str(entry.home.get("sheets", ""))
 		if sheets != "" and path.begins_with(sheets):
 			return true
-	return false
+	return not home_clips().is_empty() and path.begins_with(str(home_clips().dir))
 
 
 ## Dados dos desenhos das salas: "pet_data" (quadro a quadro) e "figure_data" (por peças).
@@ -101,8 +125,15 @@ static func game_body() -> String:
 	return str(stage().game)
 
 
-static func _poses_data() -> Dictionary:
-	var id := game_body()
+## Esta fase tem os clipes dela (abanar, pulinho, sentar...)? As outras ainda pegam emprestado o conjunto do filhote.
+static func has_own_game(phase_id: String) -> bool:
+	var row := stage(phase_id)
+	return str(row.game) == str(row.home) or str(row.get("clips", "")) != ""
+
+
+## `of_phase` nas funções de pose: outra fase que não a de agora (a cerimônia mostra a velha e a nova).
+static func _poses_data(of_phase: String = "") -> Dictionary:
+	var id := str(stage(of_phase).game)
 	if not _sets.has(id):
 		_sets[id] = JSON.parse_string(FileAccess.get_file_as_string(str(body(id).game)))
 	return _sets[id]
@@ -114,26 +145,26 @@ static func scenes() -> Dictionary:
 	return _scenes
 
 
-static func pose_info(pose_id: String) -> Dictionary:
-	return _poses_data().images.get(pose_id, {})
+static func pose_info(pose_id: String, of_phase: String = "") -> Dictionary:
+	return _poses_data(of_phase).images.get(pose_id, {})
 
 
-static func pose_path(pose_id: String) -> String:
-	return str(_poses_data().dir) + pose_id + ".png"
+static func pose_path(pose_id: String, of_phase: String = "") -> String:
+	return str(_poses_data(of_phase).dir) + str(pose_info(pose_id, of_phase).get("file", pose_id)) + ".png"   # `file`: usa o desenho de outra pose
 
 
-static func pose(pose_id: String) -> Texture2D:
-	return load(pose_path(pose_id)) as Texture2D
+static func pose(pose_id: String, of_phase: String = "") -> Texture2D:
+	return load(pose_path(pose_id, of_phase)) as Texture2D
 
 
-static func pose_point(pose_id: String, key: String) -> Vector2:
-	var at: Array = pose_info(pose_id).get(key, [0, 0])
+static func pose_point(pose_id: String, key: String, of_phase: String = "") -> Vector2:
+	var at: Array = pose_info(pose_id, of_phase).get(key, [0, 0])
 	return Vector2(float(at[0]), float(at[1]))
 
 
 ## Quanto ampliar a pose para o cachorro sair com `size` px de altura sentado (o tamanho 1 tem `UNIT_PX`).
-static func pose_scale(pose_id: String, size: float) -> float:
-	return size / UNIT_PX / float(pose_info(pose_id).get("u", 1.0))
+static func pose_scale(pose_id: String, size: float, of_phase: String = "") -> float:
+	return size / UNIT_PX / float(pose_info(pose_id, of_phase).get("u", 1.0))
 
 
 ## Os nomes que a cena usa -> pose do conjunto.
@@ -159,9 +190,10 @@ static func trick_icon(id: String) -> Texture2D:
 static func dress(scene: String, images: Dictionary) -> void:
 	var rule: Dictionary = scenes()[scene]
 	var names := cast(scene)
+	var who := str(rule.get("only", ""))   # cena que só uma fase tem desenhada: todas usam o conjunto dela, sem misturar
 	for name: String in names:
-		var entry := pose_info(names[name]).duplicate(true)
-		entry["file"] = pose_path(names[name])
+		var entry := pose_info(names[name], who).duplicate(true)
+		entry["file"] = pose_path(names[name], who)
 		entry["k"] = float(rule.k) / float(entry.u)
 		if str(rule.get("pivot", "")) == "head" and entry.has("head"):
 			entry["body"] = entry.foot
@@ -184,11 +216,12 @@ static func problems() -> Array[String]:
 		for scene: String in scenes():
 			if scene.begins_with("_"):
 				continue
+			var who := str(scenes()[scene].get("only", ""))
 			for pose_id: String in cast(scene).values():
-				if pose_info(pose_id).is_empty():
+				if pose_info(pose_id, who).is_empty():
 					out.append("%s, %s: falta a pose %s" % [id, scene, pose_id])
-				elif not ResourceLoader.exists(pose_path(pose_id)):
-					out.append("%s, %s: falta o desenho %s" % [id, scene, pose_path(pose_id)])
+				elif not ResourceLoader.exists(pose_path(pose_id, who)):
+					out.append("%s, %s: falta o desenho %s" % [id, scene, pose_path(pose_id, who)])
 	phase = now
 	return out
 

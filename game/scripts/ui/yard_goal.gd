@@ -1,7 +1,7 @@
 class_name YardGoal
 extends RefCounted
 ## O objetivo de cada fase do quintal, desenhado igual em todo lugar: na partida, no fim e no caminho.
-## A conta (o que vale e quanto falta) é do YardBall e do YardRain; aqui só se mostra.
+## A conta (o que vale e quanto falta) é do motor de cada jogo (YardBall, YardRain, YardRun); aqui só se mostra.
 
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 const PATH := "res://assets/sprites/ui/path/"
@@ -14,18 +14,25 @@ static func star(lit: bool) -> Texture2D:
 	return load(PATH + ("star.png" if lit else "star_empty.png")) as Texture2D
 
 
-## Número da fase no caminho: Bolinha nas ímpares, Chuva nas pares.
+## Número da fase no caminho do quintal (a ordem mora no growth.json).
 static func phase(game: String, level: int) -> int:
-	return level * 2 - (1 if game == "ball" else 0)
+	return GameState.yard_stage_index(game, level) + 1
 
 
 static func of(game: String, level: int) -> Dictionary:
-	return YardBall.goal(level) if game == "ball" else YardRain.goal(level)
+	match game:
+		"ball": return YardBall.goal(level)
+		"run": return YardRun.goal(level)
+	return YardRain.goal(level)
 
 
 ## O desenho do objetivo, já no tamanho pedido.
 static func icon(game: String, goal: Dictionary, px: float) -> Control:
 	var id := str(goal.get("icon", ""))
+	if game == "run":
+		var file := YardBallUi.picture(load("res://assets/sprites/%s.png" % id) as Texture2D, px, "GoalIcon")
+		file.size = Vector2(px, px)
+		return file
 	if game != "ball":
 		var drawn := YardRainUi.ChallengeIcon.new({"jar": "pot"}.get(id, id), px)
 		drawn.size = Vector2(px, px)

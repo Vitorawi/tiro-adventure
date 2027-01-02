@@ -262,9 +262,10 @@ func _build_dogs() -> void:
 	_next.material = _paint
 
 
-## Qual dos três desenhos é o Tiro desta fase.
+## Qual dos desenhos é o Tiro desta fase.
 static func body_of(phase: String) -> String:
 	if phase in ["newborn", "puppy"]: return "puppy"
+	if phase == "teething": return "dentinhos"
 	return "adult" if phase in ["young", "adult"] else "young"
 
 
