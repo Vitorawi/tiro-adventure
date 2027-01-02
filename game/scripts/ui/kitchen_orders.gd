@@ -173,6 +173,8 @@ static func _goal(quest_id: String, who: String, goal: Dictionary, index: int) -
 					return _novel(id, who, need, value)
 				"week_soup":
 					return _order(id, who, "Sopinha", need, value, {"type": "sopinha"}, {"type": "sopinha"})
+				"week_mingau":
+					return _order(id, who, "Mingau", need, value, {"type": "mingau"}, {"type": "mingau"})
 				"week_oat_biscuit":
 					return _order(id, who, "Biscoito de aveia", need, value, {"type": "biscoito", "with": "aveia"}, {"type": "biscoito", "ingredient": "aveia", "focus": "recipe:week_oat_biscuit"})
 				"friend_gift":

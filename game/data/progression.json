@@ -2852,7 +2852,7 @@
     {
       "name": "Sempre aprendendo",
       "opens": {"text": "Xampu de filhote!", "icon": "res://assets/sprites/ui/missions/shampoo.png"},
-      "description": "Veja o Livro de receitas, chegue ao trampolim e ensine o Dá a pata.",
+      "description": "Veja o Livro de receitas, faça um prato caprichado, chegue ao trampolim e ensine o Dá a pata.",
       "target": "",
       "rewards": {}
     },

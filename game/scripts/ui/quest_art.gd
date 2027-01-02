@@ -26,6 +26,8 @@ static func is_generic(data: Dictionary) -> bool:
 static func _goal(data: Dictionary) -> Array:
 	if str(data.get("art", "")) != "":   # o próprio objetivo diz o desenho dele
 		return [_named(str(data.art)), false]
+	if data.has("req"):  # pedido do crescer posto no lugar de "Virar Dentinhos" (`QuestBoard`)
+		return [GrowthUi.step_art(data.req), false]
 	var type := str(data.get("type", "stat"))
 	var key := str(data.get("key", ""))
 	var full := type if key == "" else type + ":" + key

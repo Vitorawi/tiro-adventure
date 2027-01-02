@@ -3871,6 +3871,8 @@ func collect(station_id: String, slot: int = -1) -> Dictionary:
 			_count("week_oat_biscuit", got)
 		if dish.get("type") == "sopinha":
 			_count("week_soup", got)
+		if dish.get("type") == "mingau":
+			_count("week_mingau", got)
 		if first:
 			_count("production_jobs")  # um lote = 1, mesmo que saiam 2 ou 3 unidades
 			if int(job.get("dish", {}).get("stars", 1)) >= 2:
@@ -10322,6 +10324,7 @@ func _migrate_box_steps() -> void:
 			[["week_orchard", "week_fruit_dish"], ["week_fetch"]],
 			[["week_book", "week_cart_special", "week_bath"], ["week_box_2"]],
 			[["week_cart_special", "week_bath", "week_den", "week_show", "teeth_3_ring"], ["week_rope", "week_paw"]],
+			[["week_rope", "week_paw", "week_box_3", "week_bath", "week_den", "week_show", "teeth_3_ring"], ["week_star_dish"]],
 			[["week_cart_special", "week_bath", "week_den", "week_show", "teeth_3_ring"], ["week_box_3"]]]:
 		if (rule[0] as Array).any(func(id: String) -> bool: return claimed.has(id)):
 			for id: String in rule[1]:
