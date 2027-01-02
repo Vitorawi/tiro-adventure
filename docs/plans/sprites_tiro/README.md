@@ -71,7 +71,7 @@ Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência semp
   desenho de sempre e grava `lake_tail_0..7` e `<pose>_blink`.
 - Saiu a deformação da lagoa (rabo torcido, corpo esticando na briga), do cozinheiro (malha), do treino e do show, da Bolinha, da Chuva,
   do Pega no ar, dos menus de brincar, Caderno, Mochila, loja de roupa, caminho do quintal, crescer, chegada, almoço da turma e do bebê no mapa.
-- Ainda deformam, todos de Dentinhos em diante ou que não são o Tiro bebê: o agachar do passeio de coleira (`leash_walk.gd`, falta o desenho),
+- Ainda deformam, todos de Dentinhos em diante ou que não são o Tiro bebê: o agachar do passeio de coleira nas fases sem passeio próprio (`leash_walk.gd`),
   `iso_figure.gd`, `iso_friend.gd`, `iso_person.gd`, quem vende ou ajuda nas bancas (`stage_scene.gd`, `box_board.gd`) e os brinquedos da
   Bolinha (ursinho, patinho).
 
@@ -84,7 +84,7 @@ Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência semp
 ## O que ainda falta
 
 - De Aventureiro em diante os joguinhos ainda mostram o bebê (`game: "puppy"`); o Dentinhos já tem o dele (abaixo).
-- O passeio de coleira (depois do Dentinhos) usa os desenhos antigos; só o endereço já está na ficha (`walk`).
+- O passeio de coleira do Dentinhos é dele (`dentinhos/walk/`, `dog_walk_dentinhos.json`, 02/01/2027): corrida e andar são quadros de vídeo; o de Aventureiro em diante ainda é o antigo.
 - As ilustrações de cena do Álbum, da história e das ajudas são pinturas inteiras com o Tiro dentro; não trocam pela ficha.
 
 ## Clipes e truques do bebê (02/01/2027)
@@ -146,7 +146,7 @@ em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créd
 - **Figuras soltas** (rostinho, carinhas do paladar, leitor, tela do crescer colorida e a lápis): `tools/art/tiro/figuras/dentinhos/` +
   `python3 tools/tiro_figuras_art.py dentinhos` → `dogs/tiro/dentinhos/ui/`.
 - **Ver numa fase:** `SHOT_PHASE=teething` nas capturas da cozinha, lagoa, Bolinha, Chuva e menus de truque; `trick_hat_sheet.gd -- --phase=teething`.
-- **Falta:** passeio de coleira (ainda o desenho antigo) e o pequeno do mapa (de propósito, por enquanto).
+- **Falta:** o pequeno do mapa (de propósito, por enquanto).
 
 ## Mapa completo: todo lugar com o Tiro até Dentinhos (02/01/2027)
 
@@ -169,6 +169,6 @@ em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créd
 
 **Pinturas inteiras (não trocam pela ficha; outro cachorro pede pintura nova):** fotos do Álbum; cenas do Caderno `scene_amigos`, `scene_passeios`, `scene_tesouros`; cartões `ui/yard/menu_*`; `ui/missions/open_rola.png`; abertura do jogo (`web/loading/`) e ícone do app. Ainda com o traço antigo no Álbum: `p_ball_king`, `s_golden_fish`, `f_dig`, `a_legend_barriguda`, `a_legend_relampago`, `a_legend_vovo`.
 
-**Depois de Dentinhos, ainda com o desenho antigo:** passeio de coleira (`ui/leash/`), a fonte de perto (`web/fonte/tiro.webp`), rostinhos e corpos das fases seguintes.
+**Depois de Dentinhos, ainda com o desenho antigo:** passeio de coleira de Aventureiro em diante (`ui/leash/`), a fonte de perto (`web/fonte/tiro.webp`), rostinhos e corpos das fases seguintes.
 
 O leitor do Caderno: as oito poses são encaixadas pelas patas (`PATAS` em `tools/caderno_art.py`), e as roupas se ajustam em `NotebookReader.WEAR`.

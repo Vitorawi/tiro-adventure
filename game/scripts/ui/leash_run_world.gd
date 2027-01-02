@@ -74,7 +74,6 @@ var _friend_id := ""
 var _friend_offset := 0.0
 var _friend_gone := false
 
-var _run_names: Array[String] = []
 var _lais_names: Array[String] = []
 var _friend_names: Dictionary = {}
 var _frame := ""
@@ -118,7 +117,6 @@ func setup(run_ref: LeashCourse.Run, world_dict: Dictionary, plan_dict: Dictiona
 		add_child(layer)
 		_layers[id] = layer
 	for i in 8:
-		_run_names.append("tiro_run_%d" % i)
 		_lais_names.append("lais_run_%d" % i)
 	_soft = _radial([Color(0, 0, 0, 0.42), Color(0, 0, 0, 0.0)])
 	_dot = _radial([Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
@@ -177,7 +175,9 @@ func tex(name: String) -> Texture2D:
 
 
 func _anchor(name: String, key: String) -> Vector2:
-	var entry: Dictionary = _art.get(_res(name), {})
+	var entry: Dictionary = DogArt.walk_info(name) if name.begins_with("tiro_") else {}
+	if entry.is_empty():
+		entry = _art.get(_res(name), {})
 	if entry.has(key):
 		var value: Variant = entry[key]
 		if value is Array:
@@ -1245,7 +1245,7 @@ func _tiro_name(x: float, vy: float) -> String:
 		return "tiro_land"
 	if _sniff_t < 0.3:
 		return "tiro_sniff"
-	return _run_names[int(x / 12.0) % 8]
+	return DogArt.walk_step("run", x / 96.0)
 
 
 ## Um quadro desenhado: `x`/`y` = posição interpolada do Tiro, `t` = relógio interpolado, `ending` = segundos da chegada.
@@ -1427,7 +1427,7 @@ func _sync_actors(x: float, y: float, vy: float, delta: float, ending: float) ->
 	_place_shadow(_lais_shadow, lx, maxf(ground_at(lx), -999.0), ly, 46.0)
 	var hand := _lais.position + (_anchor(name, "hand") - _anchor(name, "foot")) / 3.0
 	# Tiro.
-	var want := _tiro_name(x, vy) if ending <= 0.0 else (_run_names[int(x / 12.0) % 8] if ending < 0.75 else "tiro_land")
+	var want := _tiro_name(x, vy) if ending <= 0.0 else (DogArt.walk_step("run", x / 96.0) if ending < 0.75 else "tiro_land")
 	_set_frame(want)
 	var hop := 0.0
 	if ending >= 0.75 and not reduced:

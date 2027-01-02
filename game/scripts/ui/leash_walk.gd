@@ -74,6 +74,7 @@ var _elapsed := 0.0  # segundos de parede (inclui as esperas)
 var _time := 0.0
 var _scroll := 0.0
 var _phase := 0.0
+var _tiro_name := ""   # desenho de agora, nas fases com passeio próprio
 var _slow_until := -1.0
 var _first := 0  # primeiro evento ainda sem resultado
 var _ev: Dictionary = {}  # índice -> {phase, ...}
@@ -1700,6 +1701,9 @@ func _layout_actors() -> void:
 	_lais.position = lais_foot - Vector2(lais_w * 0.5, lais_h + bob)
 	var tex := _tiro_frame()
 	var height := TIRO_H * k * (1.12 if _time < _scared_until else 1.0)
+	var own := DogArt.walk_info(_tiro_name)   # fase com o passeio dela: tela, pé e argola de cada desenho
+	if not own.is_empty():
+		height *= float(own.get("k", 1.0))
 	var width := height * tex.get_width() / tex.get_height()
 	var lift := _h * JUMP_H * k
 	if _h <= 0.0 and _time < _hop_until:
@@ -1709,10 +1713,12 @@ func _layout_actors() -> void:
 		foot.x += sin(_time * 38.0) * 1.6 * k
 	if _time < _stumble_until:
 		foot.x += 12.0 * k * clampf((_stumble_until - _time) / 0.55, 0.0, 1.0)
-	# Falta desenhar o Tiro abaixado deste passeio antigo (Dentinhos em diante): por enquanto ele encolhe.
+	# Falta desenhar o Tiro abaixado deste passeio antigo no filhote: por enquanto ele encolhe.
 	var sx := 1.0
 	var sy := 1.0
-	if not Motion.reduced:
+	if not own.is_empty():
+		pass
+	elif not Motion.reduced:
 		if _duck_left > 0.0:
 			sx = 1.12
 			sy = 0.62
@@ -1722,10 +1728,10 @@ func _layout_actors() -> void:
 	width *= sx
 	height *= sy
 	_tiro.size = Vector2(width, height)
-	_tiro.position = foot - Vector2(width * 0.5, height)
+	_tiro.position = foot - (Vector2(width * 0.5, height) if own.is_empty() else _spot(own, "foot"))
 	# Guia: da mão da Laís à coleira; barriguda quando ele está perto, esticada quando ele puxa.
 	var from := _lais.position + Vector2(lais_w * 0.78, lais_h * 0.52)
-	var to := _tiro.position + Vector2(width * 0.30, height * 0.42)
+	var to := _tiro.position + (Vector2(width * 0.30, height * 0.42) if own.is_empty() else _spot(own, "collar"))
 	var pts := PackedVector2Array()
 	var steps := 1 if Motion.reduced else 14
 	var slack := clampf(1.0 - from.distance_to(to) / (190.0 * k), 0.0, 1.0)
@@ -1870,7 +1876,15 @@ func _hold_fraction() -> float:
 	return 0.0
 
 
+## Ponto do desenho de agora (pé ou argola da coleira) em px da tela, dentro do `_tiro`.
+func _spot(info: Dictionary, key: String) -> Vector2:
+	return Vector2(float(info[key][0]) / float(info.size[0]), float(info[key][1]) / float(info.size[1])) * _tiro.size
+
+
 func _tiro_frame() -> Texture2D:
+	if not DogArt.walk_data().is_empty():
+		_tiro_name = _own_pose()
+		return _leash_tex(_tiro_name)
 	var alt := 0 if Motion.reduced else 1
 	if _time < _scared_until:
 		return _leash_tex("tiro_scared_%d" % ((int(_time * 6.0) % 2) * alt))
@@ -1889,6 +1903,25 @@ func _tiro_frame() -> Texture2D:
 	if _meet_id != "" and _time < _meet_until:
 		return _leash_tex("tiro_greet_%d" % ((int(_time * 5.0) % 2) * alt))
 	return _leash_tex("tiro_walk_%d" % (int(_phase) % 6))
+
+
+## A fase com passeio próprio: andar e correr são quadros de vídeo, e cada pose parada é um desenho só.
+func _own_pose() -> String:
+	if _time < _scared_until:
+		return "tiro_scared_0"
+	if _time < _stumble_until:
+		return "tiro_hurt"
+	if state == "ending":
+		return "tiro_proud"
+	if _duck_left > 0.0:
+		return "tiro_slide" if _duck_since < 0.15 else "tiro_crawl_%d" % (int(_phase * 0.8) % 2)
+	if _jump_t >= 0.0:
+		return "tiro_rise" if _vy > 1.4 else ("tiro_fall" if _vy < -1.4 else "tiro_apex")
+	if state in ["standoff", "tutorial"] or _hold_active():
+		return "tiro_walk_4"
+	if _meet_id != "" and _time < _meet_until:
+		return "tiro_greet_0"
+	return DogArt.walk_step("walk", _phase / 6.0)
 
 
 func _refresh_hud() -> void:
@@ -2152,7 +2185,8 @@ func _draw_tiro() -> void:
 	_tiro.draw_texture_rect(tex, Rect2(Vector2.ZERO, box), false)
 	if _shield > 0:
 		# Bandana vermelha no pescoço: o próximo erro não conta.
-		var neck := Vector2(box.x * 0.66, box.y * 0.40)
+		var own := DogArt.walk_info(_tiro_name)
+		var neck := Vector2(box.x * 0.66, box.y * 0.40) if own.is_empty() else _spot(own, "collar") - Vector2(3.0, 4.0) * box.y / 96.0
 		var u := box.y / 96.0
 		var bandana := PackedVector2Array([neck + Vector2(-9.0, -3.0) * u, neck + Vector2(9.0, -3.0) * u, neck + Vector2(0.0, 15.0) * u])
 		_tiro.draw_colored_polygon(bandana, Color("d6453d"))

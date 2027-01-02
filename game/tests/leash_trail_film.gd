@@ -16,6 +16,7 @@ func _moments() -> void:
 		if arg.begins_with("--out="):
 			_dir = arg.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(_dir)
+	state.get("growth").phase = "teething"   # quem passeia é o Dentinhos
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	((root.get_node("Database").get("walks") as Dictionary).walks.forest_trail as Dictionary).erase("requirements")
 	state.get("progress").stats["leash_walk:forest_trail"] = 3

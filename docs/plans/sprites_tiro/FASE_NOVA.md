@@ -127,7 +127,16 @@ Nomes das fases no jogo: `explorer` (Aventureiro), `young` (Mocinho), `adult` (A
 - Passar pela tabela "Mapa completo" do README, uma linha por vez, e **abrir as fotos**. Foi na tela de Missões e nos pedidos da cozinha
   que o rostinho antigo tinha sobrado.
 
+### 9. Passeio de coleira (uns 50 créditos)
+1. `lado.webp` em `referencias/<fase>/`: ele inteiro, de lado, andando, de coleira vermelha. Conferir a cara com o Vitor antes do resto: é dela que sai tudo.
+2. Dois vídeos a partir dela, `corrida.mp4` e `andar.mp4`, e duas folhas, `acoes.webp` (4x4) e `paradas.webp` (4x2), em
+   `tools/art/tiro/passeio/<fase>/fonte/`. Textos em PROMPTS.md.
+3. `ajustes.json` na pasta da fase: começo e tamanho do laço de cada vídeo (a passada tem de voltar ao mesmo desenho), escalas, e onde procurar a argola.
+4. `python3 tools/tiro_passeio_fases.py <fase> --folha /tmp/prancha.png` e abrir a prancha: o ponto azul tem de cair na argola.
+5. Em `dogs.json`, `bodies.<fase>.walk`: `run` e `other` apontam para `dogs/tiro/<fase>/walk/` e `data` para `dog_walk_<fase>.json`.
+6. Conferir com `tests/leash_trail_film.gd` e `leash_old_film.gd` (os dois jeitos de passeio) e `walk_box_shots.gd` (o menu).
+
 ## Ainda não tem receita
 - **Comer, banho, bolinha e dormir deitado na home:** o Dentinhos ainda usa outros clipes no lugar. Quando forem feitos, entram no passo 2.
-- **Passeio de coleira e o pequeno do mapa:** seguem com o desenho antigo, de propósito. O do mapa tem receita própria em
+- **O pequeno do mapa:** segue com o desenho antigo, de propósito. O do mapa tem receita própria em
   `docs/plans/isometrico/05_TIRO_BEBE.md`.
