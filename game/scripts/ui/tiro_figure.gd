@@ -6,6 +6,7 @@ extends Node2D
 ## Usado pelo jogo (`TrickGameStage`) e pelos menus (`TrickGameUi`). Sem regra nenhuma: só desenha `pose` e `hat`.
 
 static var _art: Dictionary = {}
+static var _art_body := ""   # de qual corpo é a tabela
 static var _textures: Dictionary = {}
 
 var pose := "sit_0"
@@ -18,7 +19,9 @@ var _hat: Sprite2D
 
 
 static func art() -> Dictionary:
-	if _art.is_empty():
+	if _art.is_empty() or _art_body != DogArt.game_body():
+		_art_body = DogArt.game_body()
+		_textures.clear()
 		_art = JSON.parse_string(FileAccess.get_file_as_string("res://data/trick_play_art.json"))
 		DogArt.dress("trick", _art.images)
 	return _art

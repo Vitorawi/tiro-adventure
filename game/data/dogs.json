@@ -4,7 +4,15 @@
   "dogs": {
     "tiro": {
       "name": "Tiro",
-      "game_body": "puppy",
+      "_phases": "O que ele usa em cada fase. home/game = corpo de `bodies`; map = figura das salas; height = altura na sala. Enquanto uma fase não tem joguinhos desenhados, game aponta para o corpo mais próximo que tem.",
+      "phases": {
+        "newborn": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 58},
+        "puppy": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 64},
+        "teething": {"home": "young", "game": "puppy", "map": "young", "height": 70},
+        "explorer": {"home": "young", "game": "puppy", "map": "young", "height": 75},
+        "young": {"home": "adult", "game": "puppy", "map": "mocinho", "height": 80},
+        "adult": {"home": "adult", "game": "puppy", "map": "adult", "height": 84}
+      },
       "bodies": {
         "puppy": {
           "home": {

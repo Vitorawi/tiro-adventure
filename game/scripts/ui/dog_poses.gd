@@ -1,0 +1,86 @@
+class_name DogPoses
+extends RefCounted
+## As poses do cachorro para uma cena de `data/dog_scenes.json`: guarda as imagens, desenha no chão certo e no tamanho
+## certo, e troca tudo sozinho quando ele cresce. É o jeito padrão de pôr o cachorro dos joguinhos numa tela nova:
+## `var _dog := DogPoses.new("run")` e, no `_draw`, `_dog.draw(self, "back_0", pé, zoom)`.
+
+var scene := ""
+var _body := ""
+var _table: Dictionary = {}
+var _textures: Dictionary = {}
+
+
+func _init(scene_id: String) -> void:
+	scene = scene_id
+
+
+func table() -> Dictionary:
+	if _body != DogArt.game_body():
+		_body = DogArt.game_body()
+		_table = {}
+		_textures = {}
+		DogArt.dress(scene, _table)
+	return _table
+
+
+func names() -> Array:
+	return table().keys()
+
+
+func paths() -> Array[String]:
+	var out: Array[String] = []
+	for entry: Dictionary in table().values():
+		if not out.has(str(entry.file)):
+			out.append(str(entry.file))
+	return out
+
+
+func texture(pose: String) -> Texture2D:
+	var file := str(table()[pose].file)
+	if not _textures.has(file):
+		_textures[file] = load(file)
+	return _textures[file]
+
+
+## Traz um desenho que ainda falta. Falso = estão todos.
+func warm() -> bool:
+	for pose: String in table():
+		if not _textures.has(str(_table[pose].file)):
+			texture(pose)
+			return true
+	return false
+
+
+func release() -> void:
+	_textures.clear()
+
+
+## Retângulo da pose com o pé na origem.
+func box(pose: String, zoom: float = 1.0) -> Rect2:
+	var entry: Dictionary = table()[pose]
+	var k := float(entry.k) * zoom
+	return Rect2(Vector2(-float(entry.foot[0]), -float(entry.foot[1])) * k, Vector2(float(entry.size[0]), float(entry.size[1])) * k)
+
+
+## Um ponto da pose (`mouth`, `head`...) medido a partir do pé.
+func point(pose: String, key: String, zoom: float = 1.0) -> Vector2:
+	var entry: Dictionary = table()[pose]
+	var at: Array = entry.get(key, entry.foot)
+	return Vector2(float(at[0]) - float(entry.foot[0]), float(at[1]) - float(entry.foot[1])) * float(entry.k) * zoom
+
+
+## Desenha com o pé em `foot`. Devolve a transformação, para prender coisas nele: `xf * point(pose, "mouth", zoom)`.
+func draw(canvas: CanvasItem, pose: String, foot: Vector2, zoom: float = 1.0, flip: bool = false, tilt: float = 0.0, squash: Vector2 = Vector2.ONE, alpha: float = 1.0) -> Transform2D:
+	var xf := Transform2D(tilt, Vector2(-squash.x if flip else squash.x, squash.y), 0.0, foot)
+	canvas.draw_set_transform_matrix(xf)
+	canvas.draw_texture_rect(texture(pose), box(pose, zoom), false, Color(1, 1, 1, alpha))
+	canvas.draw_set_transform(Vector2.ZERO)
+	return xf
+
+
+## Põe a pose num TextureRect (STRETCH_SCALE) com o pé na origem do pai.
+func put(rect: TextureRect, pose: String, zoom: float = 1.0) -> void:
+	var at := box(pose, zoom)
+	rect.texture = texture(pose)
+	rect.size = at.size
+	rect.position = at.position

@@ -665,6 +665,8 @@ func _init() -> void:
 	buy = _load("res://data/buy.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
+	for phase: Dictionary in growth.get("phases", []):
+		phase["body"] = str(DogArt.stage(str(phase.id)).home)
 	growth_places = _load("res://data/growth_places.json")
 	album = _load("res://data/album.json")
 	house = _load("res://data/house.json")

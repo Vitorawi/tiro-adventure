@@ -29,6 +29,14 @@ func _run() -> void:
 		for key: String in KEYS:
 			check((art.call("body", body).home as Dictionary).has(key), "%s sem %s" % [body, key])
 		check(art.call("still", body) is Texture2D, body + " sem desenho principal")
+	# Crescer troca os desenhos sozinho.
+	var state := root.get_node("GameState")
+	var before: String = state.get("growth").phase
+	for phase: Dictionary in database.get("growth").phases:
+		state.get("growth").phase = str(phase.id)
+		check(str(art.get("phase")) == str(phase.id), "o DogArt não soube da fase %s" % phase.id)
+		check(str(art.call("game_body")) == str(art.call("stage", str(phase.id)).game), "joguinhos da fase %s" % phase.id)
+	state.get("growth").phase = before
 	for frame: int in int(art.call("mini_frames")):
 		check(ResourceLoader.exists(str(art.call("mini", frame))), "Tirinho %d" % frame)
 	check(art.call("is_illustrated", str(art.call("home", "puppy", "reference"))), "o principal do filhote é ilustrado")

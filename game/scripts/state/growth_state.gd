@@ -7,7 +7,11 @@ var diary: Array[Dictionary] = []
 var diary_receipts: Dictionary = {}
 
 var schema: int = 1
-var phase: String = "newborn"
+## Crescer troca os desenhos dele no jogo todo: o `DogArt` fica sabendo aqui.
+var phase: String = "newborn":
+	set(value):
+		phase = value
+		DogArt.phase = value
 var phase_since: float = 0.0
 var moments: Dictionary = {}
 var phase_moments: Dictionary = {}

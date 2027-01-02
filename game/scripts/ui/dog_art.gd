@@ -3,6 +3,7 @@ extends RefCounted
 ## Onde mora cada desenho do cachorro. Só este script lê `data/dogs.json`; as telas perguntam aqui, nunca escrevem o caminho.
 ## Três estilos, por corpo (`puppy`, `young`, `adult`): "home" (principal, detalhado: tela do Tiro, avatar, fotos, crescer),
 ## "map" (pequeno, das salas e do mapa) e "game" (joguinhos). Cachorro novo = uma entrada em `dogs` com as mesmas chaves.
+## Qual corpo ele usa em cada fase, em cada estilo: tabela `phases`. Cresceu, `phase` muda e tudo passa a usar o corpo novo.
 ## Não depende de autoload.
 
 const PATH := "res://data/dogs.json"
@@ -10,9 +11,10 @@ const PATH := "res://data/dogs.json"
 const UNIT_PX := 447.0   # altura dele sentado de frente, nos desenhos dos joguinhos com u = 1
 const SCENES := "res://data/dog_scenes.json"
 
+static var phase := "newborn"   # a fase de agora; quem escreve é o GrowthState
 static var _data: Dictionary = {}
 static var _scenes: Dictionary = {}
-static var _poses: Dictionary = {}
+static var _sets: Dictionary = {}   # corpo -> conjunto de poses dos joguinhos
 
 
 static func data() -> Dictionary:
@@ -24,6 +26,12 @@ static func data() -> Dictionary:
 ## Ficha do cachorro que está no jogo.
 static func dog() -> Dictionary:
 	return data().dogs[str(data().active)]
+
+
+## O que ele usa numa fase (sem dizer qual, a de agora): `home`, `game`, `map` e `height`.
+static func stage(id: String = "") -> Dictionary:
+	var table: Dictionary = dog().phases
+	return table.get(id if id != "" else phase, table.adult)
 
 
 static func body(id: String) -> Dictionary:
@@ -73,10 +81,16 @@ static func mini_frames() -> int:
 # corpo), `mouth`, `head` ou `hat`, e `u`, o tamanho do cachorro naquele desenho. Quem desenha usa k da cena / u, e ele sai
 # do mesmo tamanho em toda pose. Quem usa o quê: `data/dog_scenes.json`.
 
+## O corpo que os joguinhos usam agora. Quem guarda desenhos na memória compara com este nome para saber que ele cresceu.
+static func game_body() -> String:
+	return str(stage().game)
+
+
 static func _poses_data() -> Dictionary:
-	if _poses.is_empty():
-		_poses = JSON.parse_string(FileAccess.get_file_as_string(str(body(str(dog().game_body)).game)))
-	return _poses
+	var id := game_body()
+	if not _sets.has(id):
+		_sets[id] = JSON.parse_string(FileAccess.get_file_as_string(str(body(id).game)))
+	return _sets[id]
 
 
 static func scenes() -> Dictionary:
@@ -139,14 +153,22 @@ static func problems() -> Array[String]:
 	var out: Array[String] = []
 	for name: String in data().dogs:
 		_check(data().dogs[name], name, out)
-	for scene: String in scenes():
-		if scene.begins_with("_"):
+	var now := phase
+	for id: String in dog().phases:   # toda fase precisa do conjunto inteiro: nada de misturar idades no mesmo jogo
+		var row: Dictionary = dog().phases[id]
+		if not has_body(str(row.home)) or not has_body(str(row.game)) or not body(str(row.game)).has("game"):
+			out.append("fase %s: corpo que não existe ou sem joguinhos" % id)
 			continue
-		for pose_id: String in cast(scene).values():
-			if pose_info(pose_id).is_empty():
-				out.append("%s: falta a pose %s" % [scene, pose_id])
-			elif not ResourceLoader.exists(pose_path(pose_id)):
-				out.append("%s: falta o desenho %s" % [scene, pose_path(pose_id)])
+		phase = id
+		for scene: String in scenes():
+			if scene.begins_with("_"):
+				continue
+			for pose_id: String in cast(scene).values():
+				if pose_info(pose_id).is_empty():
+					out.append("%s, %s: falta a pose %s" % [id, scene, pose_id])
+				elif not ResourceLoader.exists(pose_path(pose_id)):
+					out.append("%s, %s: falta o desenho %s" % [id, scene, pose_path(pose_id)])
+	phase = now
 	return out
 
 

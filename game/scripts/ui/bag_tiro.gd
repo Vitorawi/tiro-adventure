@@ -3,17 +3,14 @@ extends Control
 ## O Tiro que vem correndo ver a coisa escolhida na Mochila: corre, senta, dá um pulinho, estende a pata, mastiga e volta
 ## correndo. A origem é o chão entre as patas. O pensamento ao lado mostra o que a comida dá.
 
-const RUN := "res://assets/sprites/ui/yard/anim/run_%d.png"
-const JUMP := "res://assets/sprites/ui/yard/anim/jump_%d.png"
-const SIT := "res://assets/sprites/ui/trick/anim/paw_%d.png"
 const HEIGHT := 92.0
 const AWAY := -56.0
 const HOME := 76.0
 const FRAME := 0.062
 const PAW: Array[int] = [1, 2, 3, 4, 5, 5, 5, 3, 1, 0]
-const JUMPS: Array[int] = [0, 1, 2, 3, 4, 5, 0]
+const JUMPS: Array[int] = [0, 1, 2, 3, 4, 6, 0]
 
-static var _frames: Dictionary = {}
+static var _dog := DogPoses.new("bag")
 
 var here := false
 var away := AWAY    # de onde ele entra (fora da tela, também nas largas)
@@ -55,41 +52,21 @@ func _init() -> void:
 	set_process(false)
 
 
-static func frame(pattern: String, index: int) -> Texture2D:
-	var path := pattern % index
-	if not _frames.has(path):
-		_frames[path] = load(path)
-	return _frames[path]
-
-
 ## Traz um quadro que ainda falta. Falso = estão todos.
 static func warm() -> bool:
-	for path: String in paths():
-		if not _frames.has(path):
-			_frames[path] = load(path)
-			return true
-	return false
+	return _dog.warm()
 
 
 static func paths() -> Array[String]:
-	var result: Array[String] = []
-	for pattern: String in [RUN, SIT, JUMP]:
-		for i in 6:
-			result.append(pattern % i)
-	return result
+	return _dog.paths()
 
 
 static func release() -> void:
-	_frames.clear()
+	_dog.release()
 
 
-func _put(pattern: String, index: int) -> void:
-	var texture := frame(pattern, index)
-	var tall := HEIGHT if pattern == SIT else HEIGHT * 0.92
-	var wide := texture.get_width() * tall / texture.get_height()
-	_art.texture = texture
-	_art.size = Vector2(wide, tall)
-	_art.position = Vector2(-wide / 2.0, -tall)
+func _put(pose: String) -> void:
+	_dog.put(_art, pose)
 
 
 func come(done := Callable()) -> void:
@@ -142,7 +119,7 @@ func chew() -> void:
 
 ## A boca, na tela: para onde a comida voa.
 func mouth() -> Vector2:
-	return get_global_transform() * (_body.position + Vector2(8.0, -HEIGHT * 0.62))
+	return get_global_transform() * (_body.position + _dog.point("paw_0", "mouth"))
 
 
 func _squash(ms: float) -> void:
@@ -156,14 +133,14 @@ func _play(mode: String) -> void:
 	_mode = mode
 	_step = 0
 	_time = 0.0
-	_put({"run": RUN, "jump": JUMP, "paw": SIT}[mode], 0 if mode != "paw" else PAW[0])
+	_put("%s_%d" % [mode, 0 if mode != "paw" else PAW[0]])
 	set_process(true)
 
 
 func _rest() -> void:
 	_mode = ""
 	_body.position.y = 0.0
-	_put(SIT, 0)
+	_put("paw_0")
 	set_process(false)
 
 
@@ -174,17 +151,17 @@ func _process(delta: float) -> void:
 		_step += 1
 		match _mode:
 			"run":
-				_put(RUN, _step % 6)
+				_put("run_%d" % (_step % 8))
 			"jump":
 				if _step >= JUMPS.size() - 1:
 					_rest()
 				else:
-					_put(JUMP, JUMPS[_step])
+					_put("jump_%d" % JUMPS[_step])
 			"paw":
 				if _step >= PAW.size():
 					_rest()
 				else:
-					_put(SIT, PAW[_step])
+					_put("paw_%d" % PAW[_step])
 	if _mode == "jump":
 		_body.position.y = -26.0 * sin(PI * clampf((_step + _time / FRAME) / (JUMPS.size() - 1), 0.0, 1.0))
 
