@@ -80,3 +80,26 @@ Para um movimento novo: vídeo curto no Scenario a partir do desenho sentado do 
 parada, fundo liso), escolher os quadros bons, tirar o fundo e guardar a tira em `tools/art/tiro/jogo/fonte/clipes/<clipe>.webp`
 com a ficha em `clipes.json`. `tools/tiro_jogo_art.py` (`clips`) recorta todos na mesma caixa, então as patas não andam.
 Prontos no Filhotinho: `wag`, `look`, `bliss`, `hop`, `sitdown`. Nos `.import` novos: com perda 0,8 e mipmaps ligados.
+
+## Mapa completo: todo lugar com o Tiro até Dentinhos (02/01/2027)
+
+"Ficha" = muda sozinho com a fase ou com outro cachorro, porque o caminho vem de `data/dogs.json` pelo `DogArt`. Lugar novo entra nesta tabela.
+
+| Onde aparece | De onde vem | Situação |
+|---|---|---|
+| Home, chegada, comer, banho, dormir | ficha `home` (clipes); peças da caixinha em `home.pictures.arrival_*` | certo |
+| Rostinho do alto, avatares, falas, balões | ficha `home` (cabeça) | certo |
+| Crescimento e cerimônia | ficha `home.growth` + poses do conjunto | certo |
+| Caderno: o Tiro que lê (8 poses) | ficha `home.reader` | refeito em 02/01/2027 (`tools/caderno_art.py`) |
+| Caderno: aba Tiro, disco Truques, "Serve" | ficha `home.pictures.face` | ligado em 02/01/2027 |
+| Carinhas de gosto (cozinha, roda da comida, Livro, Caderno) | ficha `home.pictures.taste_*` | ligado em 02/01/2027; o coração da favorita vale para todos |
+| Quintal, truques, pesca, cozinha, menus de brincar | ficha `game` (poses por jogo em `dog_scenes.json`) | certo |
+| Cozinha: habilidade "Faro de cozinha" | `ui/kitchen/skill_sniff.png` | refeito em 02/01/2027; figura fixa |
+| Tirinho do Mapa, da trilha das Missões e do caminho do quintal | ficha `map` (`DogArt.mini`) | refeito em 02/01/2027: eram dois jogos de desenhos, agora é um só, tirado do atlas do mapa |
+| Casa, Sítio e Praça | ficha `map` (atlas `tiro_bebe_quadros.png`) | certo |
+
+**Pinturas inteiras (não trocam pela ficha; outro cachorro pede pintura nova):** fotos do Álbum; cenas do Caderno `scene_amigos`, `scene_passeios`, `scene_tesouros`; cartões `ui/yard/menu_*`; `ui/missions/open_rola.png`; abertura do jogo (`web/loading/`) e ícone do app. Ainda com o traço antigo no Álbum: `p_ball_king`, `s_golden_fish`, `f_dig`, `a_legend_barriguda`, `a_legend_relampago`, `a_legend_vovo`.
+
+**Depois de Dentinhos, ainda com o desenho antigo:** passeio de coleira (`ui/leash/`), a fonte de perto (`web/fonte/tiro.webp`), rostinhos e corpos das fases seguintes.
+
+O leitor do Caderno: as oito poses são encaixadas pelas patas (`PATAS` em `tools/caderno_art.py`), e as roupas se ajustam em `NotebookReader.WEAR`.

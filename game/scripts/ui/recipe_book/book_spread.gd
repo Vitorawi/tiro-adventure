@@ -488,7 +488,7 @@ func _plate() -> void:
 	var wide := NotebookKit.wide(str(taste[1]), 13) + (34.0 if face != "" else 0.0)
 	var left := maxf(0.0, (W - wide) / 2.0)
 	if face != "":
-		_nods.append(NotebookKit.pic(page, KitchenFx.art(UI + "home/taste_%s.png" % face), Rect2(left, y + 67.0, 29, 29), "BookDishFace"))
+		_nods.append(NotebookKit.pic(page, KitchenFx.art(DogArt.taste(face)), Rect2(left, y + 67.0, 29, 29), "BookDishFace"))
 	_words(page, str(taste[1]), Rect2(left + (32.0 if face != "" else 0.0), y + 72.0, W - (34.0 if face != "" else 0.0), 20), [13, 12], SOFT, "BookDishTaste", 1, -1)
 
 

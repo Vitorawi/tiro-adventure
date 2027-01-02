@@ -196,7 +196,8 @@ func _build() -> void:
 func _picture(art: String, host: Control, area: Vector2, node_name: String) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.name = node_name
-	picture.texture = load(ART % art)
+	var dog := DogArt.picture("arrival_" + art)   # as peças com ele dentro vêm da ficha
+	picture.texture = load(dog if dog != "" else ART % art)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_SCALE
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

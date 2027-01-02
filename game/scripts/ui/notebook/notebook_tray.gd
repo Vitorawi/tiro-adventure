@@ -13,7 +13,7 @@ const WIDE := 352.0
 const GAP := 7.0
 const SIDE := 16.0  # dos cartões até a beirada da caixa: a mesma sobra dos dois lados, sem subir na moldura
 const ROOM := WIDE - 2.0 * SIDE
-const GROUPS := [["truques", "Truques", "part_tiro.png"], ["roupas", "Roupas", "wear_yellow_bow.png"], ["medalhas", "Medalhas", ""], ["diario", "Diário", "part_book.png"]]
+const GROUPS := [["truques", "Truques", "dog:face"], ["roupas", "Roupas", "wear_yellow_bow.png"], ["medalhas", "Medalhas", ""], ["diario", "Diário", "part_book.png"]]
 const DAYS := {"photo": "Foto nova", "taste": "Provou!", "grew": "Cresceu!", "walk": "Passeio", "rare": "Achado raro", "silk": "Pelagem", "spot": "Carinho"}
 const ARROW := "res://assets/sprites/ui/cook_v2/cv_arrow.png"
 

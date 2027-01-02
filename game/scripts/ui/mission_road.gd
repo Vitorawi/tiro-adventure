@@ -10,10 +10,6 @@ const SIZE := Vector2(344.0, 58.0)
 const DIR := "res://assets/sprites/ui/missions/"
 const BONE := preload(DIR + "road_bone.png")
 const BONE_OFF := preload(DIR + "road_bone_off.png")
-## O Tirinho troca de quadro o tempo todo: os nove ficam na memória.
-const FRAMES: Array[Texture2D] = [preload(DIR + "mini_0.png"), preload(DIR + "mini_1.png"), preload(DIR + "mini_2.png"),
-	preload(DIR + "mini_3.png"), preload(DIR + "mini_4.png"), preload(DIR + "mini_5.png"), preload(DIR + "mini_6.png"),
-	preload(DIR + "mini_7.png"), preload(DIR + "mini_8.png")]
 const LINE_COLOR := Color("dcbf92")
 const DONE_COLOR := Color("ffb92e")
 const LONG := 9
@@ -22,8 +18,8 @@ const SPAN := 216.0
 const FIRST_X := 32.0
 const LANE := Rect2(3.0, 0.0, 276.0, 58.0)
 const BONE_Y := 29.0
-const MINI := Vector2(50.0, 42.7)
-const MINI_Y := -39.0
+const MINI := Vector2(46.0, 47.2)
+const MINI_Y := -43.5
 const GIFT := Rect2(284.5, 8.0, 48.0, 43.4)
 const WAG := [0.3, 0.17]  # quadro 0 e quadro 1
 const HOP_EVERY := 1.5
@@ -45,6 +41,8 @@ var _line := Panel.new()
 var _walked := Panel.new()
 var _bones: Array[TextureRect] = []
 var _mini: TextureRect
+## O Tirinho troca de quadro o tempo todo: todos ficam na memória (data/dogs.json diz quais são).
+var _frames: Array[Texture2D] = []
 var _gift: Button
 var _gift_art: Control
 var _tag: Panel
@@ -85,8 +83,10 @@ func _init() -> void:
 		panel.add_theme_stylebox_override("panel", UiKit.surface(LINE_COLOR if panel == _line else DONE_COLOR, 3))
 		panel.material = _material()
 		_lane.add_child(panel)
+	for i in DogArt.mini_frames():
+		_frames.append(load(DogArt.mini(i)))
 	_mini = _picture(self, "Mini", Rect2(Vector2.ZERO, MINI))
-	_mini.texture = FRAMES[0]
+	_mini.texture = _frames[0]
 	_gift = Button.new()
 	_gift.name = "RoadBox"
 	_gift.focus_mode = Control.FOCUS_NONE
@@ -298,7 +298,7 @@ func _land(fx: MissionFx, index: int, place: Vector2, slow: float) -> void:
 	_mood = "walk"
 	_wag = 3
 	_clock = 0.0
-	_mini.texture = FRAMES[_wag]
+	_mini.texture = _frames[_wag]
 	_anim.run(&"walk", 720.0 * slow, func(p: float) -> void:
 		_mini.position.x = lerpf(from, to, p)
 		_walked.size.x = lerpf(reach, index * _gap(), p)
@@ -312,7 +312,7 @@ func _arrive() -> void:
 	_mood = "wag"
 	_wag = 0
 	_clock = 0.0
-	_mini.texture = FRAMES[0]
+	_mini.texture = _frames[0]
 	_put()
 	_anim.run(_mini, 300, func(p: float) -> void:
 		_mini.position.y = MINI_Y + float(HomeAnim.keys([0.0, 0.4, 1.0], [0.0, -9.0, 0.0], p)))
@@ -341,7 +341,7 @@ func fold() -> void:
 ## Peito estufado: o capítulo está completo.
 func proud() -> void:
 	_mood = "proud"
-	_mini.texture = FRAMES[2]
+	_mini.texture = _frames[2]
 
 
 ## A caixinha pula, chamando.
@@ -396,11 +396,11 @@ func _process(delta: float) -> void:
 		if _clock >= STEP:
 			_clock -= STEP
 			_wag = 3 if _wag >= 8 else _wag + 1
-			_mini.texture = FRAMES[_wag]
+			_mini.texture = _frames[_wag]
 	elif _mood == "wag" and _clock >= float(WAG[mini(_wag, 1)]):
 		_clock = 0.0
 		_wag = 1 - mini(_wag, 1)
-		_mini.texture = FRAMES[_wag]
+		_mini.texture = _frames[_wag]
 	if _state.size() == 4 and bool(_state[3]):
 		_hop += delta
 		if _hop >= HOP_EVERY:

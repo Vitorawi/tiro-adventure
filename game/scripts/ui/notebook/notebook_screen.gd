@@ -8,7 +8,7 @@ const WIDE := 360.0
 const MIN_TALL := 560.0
 const BAR := ScreenBar.TALL
 const KEY := "notebook"
-const TABS := [["mundo", "Mundo", "part_book.png"], ["tiro", "Tiro", "part_tiro.png"], ["ajuda", "Ajuda", "part_help.png"], ["sair", "Sair", ""]]
+const TABS := [["mundo", "Mundo", "part_book.png"], ["tiro", "Tiro", "dog:face"], ["ajuda", "Ajuda", "part_help.png"], ["sair", "Sair", ""]]
 const GROUPS: Array[String] = ["truques", "roupas", "medalhas", "diario"]
 const FLY_MAX := 3  # novidades que chegam voando, uma a uma; o resto já espera na bolinha
 
