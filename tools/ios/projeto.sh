@@ -28,11 +28,12 @@ rm -rf "$SAIDA"; mkdir -p "$SAIDA"
 test -s "$SAIDA/TiroAdventure.pck"
 
 python3 tools/ios/fonte.py "$SAIDA"
-cat tools/ios/AreaSegura.swift tools/ios/FonteDePerto.swift >> "$SAIDA/TiroAdventure/dummy.swift"
+cat tools/ios/AreaSegura.swift tools/ios/Abertura.swift tools/ios/FonteDePerto.swift >> "$SAIDA/TiroAdventure/dummy.swift"
 cat >> "$SAIDA/TiroAdventure/dummy.cpp" <<'CPP'
 
 extern "C" void tiro_area_segura();
+extern "C" void tiro_abertura();
 extern "C" void tiro_fonte_de_perto();
-__attribute__((constructor)) static void tiro_ao_abrir() { tiro_area_segura(); tiro_fonte_de_perto(); }
+__attribute__((constructor)) static void tiro_ao_abrir() { tiro_area_segura(); tiro_abertura(); tiro_fonte_de_perto(); }
 CPP
 ls -la "$SAIDA"

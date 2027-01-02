@@ -212,8 +212,11 @@ func _ready() -> void:
 
 
 func _finish_web_loading() -> void:
-	if not OS.has_feature("web"): return
+	if not OS.has_feature("web") and OS.get_name() != "iOS": return
 	await RenderingServer.frame_post_draw
+	if OS.get_name() == "iOS":
+		SaveManager.write_opening("pronto", "1")
+		return
 	JavaScriptBridge.eval("if (window.TiroLoading) window.TiroLoading.ready();", true)
 
 

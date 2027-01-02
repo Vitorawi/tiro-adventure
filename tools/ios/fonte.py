@@ -1,4 +1,5 @@
-"""Põe a página da fonte de perto (game/web/fonte) dentro do projeto do Xcode, numa pasta `fonte` do app.
+"""Põe no projeto do Xcode as pastas que vão soltas no app: `fonte` (a página da fonte de perto, de game/web/fonte) e
+`loading` (as imagens da tela de carregamento, de game/web/loading).
 Uso: python3 tools/ios/fonte.py <pasta com TiroAdventure.xcodeproj>  (chamado por tools/ios/projeto.sh)"""
 import json
 from pathlib import Path
@@ -22,8 +23,11 @@ function abrir(calmo, dica, chegada) { TiroFonte.pode() ? TiroFonte.abre(calmo, 
 </body>
 </html>
 '''
-FICHA = 'F0A7E0000000000000000001'  # números próprios, que não existem no modelo do Godot
-COPIA = 'F0A7E0000000000000000002'
+# pasta: (ficha, cópia). Números próprios, que não existem no modelo do Godot.
+PASTAS = {
+    'fonte': ('F0A7E0000000000000000001', 'F0A7E0000000000000000002'),
+    'loading': ('F0A7E0000000000000000003', 'F0A7E0000000000000000004'),
+}
 
 
 def pagina(web, saida):
@@ -41,8 +45,16 @@ def pagina(web, saida):
     (saida / 'app.html').write_text(PAGINA, encoding='utf-8')
 
 
+def imagens(web, saida):
+    if saida.exists():
+        shutil.rmtree(saida)
+    saida.mkdir(parents=True)
+    for nome in ('room', 'box', 'puppy', 'farm', 'logo', 'track', 'fill'):
+        shutil.copyfile(web / 'loading' / (nome + '.webp'), saida / (nome + '.webp'))
+
+
 def projeto(arquivo):
-    """A pasta entra nos recursos do app ao lado do pacote do jogo."""
+    """As pastas entram nos recursos do app ao lado do pacote do jogo."""
     linhas, trocas = [], [0, 0, 0, 0]
     for linha in arquivo.read_text(encoding='utf-8').split('\n'):
         linhas.append(linha)
@@ -50,22 +62,24 @@ def projeto(arquivo):
             continue
         recuo = linha[:len(linha) - len(linha.lstrip())]
         if 'isa = PBXBuildFile' in linha:
-            linhas.append(recuo + COPIA + ' /* fonte in Resources */ = {isa = PBXBuildFile; fileRef = ' + FICHA + ' /* fonte */; };')
-            trocas[0] += 1
+            tipo, novo = 0, '{copia} /* {pasta} in Resources */ = {{isa = PBXBuildFile; fileRef = {ficha} /* {pasta} */; }};'
         elif 'isa = PBXFileReference' in linha:
-            linhas.append(recuo + FICHA + ' /* fonte */ = {isa = PBXFileReference; lastKnownFileType = folder; path = fonte; sourceTree = "<group>"; };')
-            trocas[1] += 1
+            tipo, novo = 1, '{ficha} /* {pasta} */ = {{isa = PBXFileReference; lastKnownFileType = folder; path = {pasta}; sourceTree = "<group>"; }};'
         elif linha.rstrip().endswith('in Resources */,'):
-            linhas.append(recuo + COPIA + ' /* fonte in Resources */,')
-            trocas[2] += 1
+            tipo, novo = 2, '{copia} /* {pasta} in Resources */,'
         elif linha.rstrip().endswith('*/,'):
-            linhas.append(recuo + FICHA + ' /* fonte */,')
-            trocas[3] += 1
+            tipo, novo = 3, '{ficha} /* {pasta} */,'
+        else:
+            continue
+        trocas[tipo] += 1
+        linhas += [recuo + novo.format(pasta=pasta, ficha=ficha, copia=copia) for pasta, (ficha, copia) in PASTAS.items()]
     assert trocas == [1, 1, 1, 1], 'o projeto do Xcode mudou: %s' % trocas
     arquivo.write_text('\n'.join(linhas), encoding='utf-8')
 
 
 if __name__ == '__main__':
     saida = Path(sys.argv[1])
-    pagina(Path(__file__).resolve().parents[2] / 'game' / 'web', saida / 'fonte')
+    web = Path(__file__).resolve().parents[2] / 'game' / 'web'
+    pagina(web, saida / 'fonte')
+    imagens(web, saida / 'loading')
     projeto(saida / 'TiroAdventure.xcodeproj' / 'project.pbxproj')
