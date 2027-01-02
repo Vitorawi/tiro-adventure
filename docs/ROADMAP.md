@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+- **02/01/2027, versão 0.1.11 no TestFlight (branch `claude/project-thread-q81tfg`):** Tiro padronizado, banho do Dentinhos corrigido e missões até Dentinhos. O site não mudou. Falta: o Vitor ver no iPhone.
+
 - **Missões até Dentinhos (02/01/2027, branch `claude/project-thread-gudrxo`):** prêmio em todo passo dos capítulos 2 a 11, faixa mostra o que falta para Dentinhos, curral e trigo sem escritura. Falta: ver no iPhone. Detalhes no fim do `CLAUDE.md`.
 
 - **02/01/2027, nuvem (branch `claude/project-thread-elvmhm`, não publicado no site):** contas, jogos salvos e histórico, com telas de conta, tempos por missão, capítulo e partida, e a página Ritmo no painel. Ligada só no app de iPhone (`cloud.json → enabled.ios`). Falta: ver no iPhone, e-mail para recuperar a senha (domínio e plano pago), texto de privacidade, servidor prod. Ver `docs/plans/nuvem/README.md`.
