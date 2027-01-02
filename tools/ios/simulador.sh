@@ -18,10 +18,28 @@ bons = [d for d in ios if 'Pro' in d['name']] or ios
 print(bons[0]['udid'])")"
 xcrun simctl bootstatus "$ID" -b
 xcrun simctl install "$ID" "$APP"
-xcrun simctl launch --stdout="$FOTOS/jogo.log" --stderr="$FOTOS/jogo-erros.log" "$ID" com.vitorawi.tiroadventure
+DOCS="$(xcrun simctl get_app_container "$ID" com.vitorawi.tiroadventure data)/Documents"
+# A tela de carregamento (tools/ios/Abertura.swift), filmada desde o toque no ícone: primeiro a da caixinha, depois uma de
+# quem já joga. O vídeo sai também no registro, em pedaços (ABERTURA<n> <pedaço> <base64>).
+filma() {
+	xcrun simctl io "$ID" recordVideo --codec=h264 --force "$FOTOS/abertura$1.mp4" & local CAMERA=$!
+	sleep 4
+	xcrun simctl launch --stdout="$FOTOS/jogo.log" --stderr="$FOTOS/jogo-erros.log" "$ID" com.vitorawi.tiroadventure
+	for i in $(seq 90); do grep -qs "Abertura: pronta\|Abertura: sem aviso" "$FOTOS/jogo-erros.log" && break; sleep 1; done
+	sleep 6; kill -INT $CAMERA; wait $CAMERA || true
+	grep "Abertura:" "$FOTOS/jogo-erros.log" || true
+	avconvert --preset Preset960x540 --replace --source "$FOTOS/abertura$1.mp4" --output "$FOTOS/abertura$1-p.mp4" >/dev/null || cp "$FOTOS/abertura$1.mp4" "$FOTOS/abertura$1-p.mp4"
+	ls -la "$FOTOS"/abertura$1*
+	base64 -i "$FOTOS/abertura$1-p.mp4" | tr -d '\n' | fold -w 30000 | awk -v n="$1" '{ print "ABERTURA" n " " NR " " $0 }'
+	echo
+}
+filma 1
+grep -q "Abertura: pronta" "$FOTOS/jogo-erros.log" || { echo "A tela de carregamento não recebeu o aviso do jogo."; exit 1; }
+xcrun simctl terminate "$ID" com.vitorawi.tiroadventure; sleep 2
+cat "$DOCS/abertura/fase"; echo; echo -n "teething" > "$DOCS/abertura/fase"
+filma 2
 for i in 1 2 3 4; do sleep 20; xcrun simctl io "$ID" screenshot "$FOTOS/foto$i.png"; done
 # A fonte de perto (tools/ios/FonteDePerto.swift): faz o pedido no lugar do jogo, espera a cena e fecha.
-DOCS="$(xcrun simctl get_app_container "$ID" com.vitorawi.tiroadventure data)/Documents"
 ls -la "$DOCS" "$DOCS/fonte" || true
 pede() { echo "$1" > "$DOCS/fonte/pedido.novo" && mv "$DOCS/fonte/pedido.novo" "$DOCS/fonte/pedido"; }
 FONTE=nada

@@ -39,6 +39,7 @@ var reduced_motion := false
 var large_text := false
 ## Teste visual reversível: só a respiração do bebê na aba Tiro.
 var puppy_illustrated := true
+var _opening_said := {} # último recado de cada nome em write_opening
 
 
 func _ready() -> void:
@@ -345,8 +346,23 @@ func loading_preview_phase() -> String:
 
 
 func _sync_loading_preview() -> void:
+	if OS.get_name() == "iOS":
+		write_opening("fase", loading_preview_phase() + (" calmo" if reduced_motion else ""))
+		return
 	if not OS.has_feature("web"): return
 	JavaScriptBridge.eval("if (window.TiroLoading) window.TiroLoading.remember(%s);" % JSON.stringify(loading_preview_phase()), true)
+
+
+## Recado para a tela de carregamento do app de iPhone (tools/ios/Abertura.swift), que lê esta pasta.
+func write_opening(name: String, text: String) -> void:
+	const BOX := "user://abertura/"
+	if text == _opening_said.get(name, ""): return
+	DirAccess.make_dir_recursive_absolute(BOX)
+	var file := FileAccess.open(BOX + name, FileAccess.WRITE)
+	if file == null: return
+	file.store_string(text)
+	file.close()
+	_opening_said[name] = text
 
 
 ## Só na versão dev: carrega uma CÓPIA do save da versão publicada (mesmo aparelho/navegador)
