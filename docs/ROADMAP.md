@@ -2,6 +2,7 @@
 
 ## Estado atual
 
+- **02/01/2027, corrida com dez níveis, poderes e cinco cenários; caminho com 30 fases (branch `claude/project-thread-71pvwn`, não publicado):** pronto e medido. Falta: o Vitor ver e o iPhone de verdade.
 - **02/01/2027, corrida com visual novo (branch `claude/project-thread-71pvwn`, não publicado):** galope de 17 quadros, obstáculos de abaixar com seta, cenário dos dois lados. Falta: o Vitor ver e o iPhone de verdade.
 - **02/01/2027, corrida do quintal em três pistas (branch `claude/project-thread-71pvwn`, não publicado):** pronta com aula, 10 níveis e encaixe no caminho. Ver `docs/plans/corrida/01_JOGO.md`. Falta: o Vitor ver, o iPhone de verdade e as outras fases do Tiro.
 

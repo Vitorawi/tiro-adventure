@@ -545,8 +545,8 @@
         {"name": "Jardim", "stars": 18, "coins": 30},
         {"name": "Beira do rio", "stars": 30, "coins": 40},
         {"name": "Pomar", "stars": 42, "coins": 60},
-        {"name": "Outono", "stars": 55, "coins": 80},
-        {"name": "Noite", "stars": 68, "coins": 100}
+        {"name": "Outono", "stars": 54, "coins": 80},
+        {"name": "Noite", "stars": 64, "coins": 100}
       ]
     },
     "happiness": {
