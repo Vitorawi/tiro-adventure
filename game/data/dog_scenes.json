@@ -3,7 +3,7 @@
   "run": {
     "k": 0.225,
     "poses": {
-      "back_%d": ["back_%d", 8],
+      "back_%d": ["gallop_%d", 17, "back_%d", 8, 2],
       "stand": "run2_stand",
       "up": "run2_up",
       "air": "run2_air",

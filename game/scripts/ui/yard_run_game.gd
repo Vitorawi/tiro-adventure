@@ -25,6 +25,7 @@ const TAP := 12.0
 const TAP_TIME := 0.28
 ## Aula: a frase chega `LESSON_AHEAD` antes do obstáculo e, se ninguém fez nada, o mundo espera a `LESSON_STOP`.
 const LESSON_AHEAD := 1.6
+const LESSON_SOON := 0.6        # pulo e abaixar: quem obedece na hora já passa; mais cedo, ele pousava antes do tronco
 const LESSON_STOP := 0.46
 const LESSON := {"left": "Deslize para o lado!", "right": "Deslize para o lado!", "jump": "Deslize para cima!", "duck": "Deslize para baixo!"}
 const HINTS := {"hen": "Galinha passando!", "roll": "O fardo rola! Troque de pista.", "magnet": "O ímã puxa tudo!",
@@ -844,12 +845,15 @@ func _ahead(lane: int) -> Dictionary:
 
 ## Trocar para aquele lado sai da frente do obstáculo?
 func _opens(act: String) -> bool:
-	var lane := run.lane + (1 if act == "right" else -1)
-	if absi(lane) > 1:
-		return false
+	var way := 1 if act == "right" else -1
 	var here := _ahead(run.lane)
-	var there := _ahead(lane)
-	return here.is_empty() or there.is_empty() or float(there.gap) > float(here.gap) + 120.0
+	var lane := run.lane + way
+	while absi(lane) <= 1:   # da ponta, a saída pode estar a duas pistas: dois deslizes
+		var there := _ahead(lane)
+		if here.is_empty() or there.is_empty() or float(there.gap) > float(here.gap) + 120.0:
+			return true
+		lane += way
+	return false
 
 
 ## Uma coisa por vez: a frase chega antes, a mãozinha mostra o gesto e o mundo espera quem ainda não fez.
@@ -881,7 +885,7 @@ func _tutorial_tick(delta: float) -> void:
 			need = "right"
 		elif _opens("left"):
 			need = "left"
-		if gap > LESSON_AHEAD or need == "jump" and not run.grounded and gap < 0.5 or need == "duck" and run.duck > 0.0:
+		if gap > (LESSON_SOON if need in ["jump", "duck"] else LESSON_AHEAD) or need == "jump" and not run.grounded and gap < 0.5 or need == "duck" and run.duck > 0.0:
 			need = ""
 	if need != _need:
 		_lesson_done()

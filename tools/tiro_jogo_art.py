@@ -101,14 +101,16 @@ def clips(images: dict) -> None:
         sheet = Image.open(folder / f"{clip}.webp").convert("RGBA")
         x0, y0, x1, y1 = info["caixa"]
         w, h = x1 - x0, y1 - y0
-        size = (round(w * CLIP_K), round(h * CLIP_K))
+        # clipe filmado noutro tamanho diz o seu (tiro_clipe_verde.py)
+        k, mid, floor = info.get("k", CLIP_K), info.get("x", CLIP_X), info.get("chao", CLIP_FLOOR)
+        size = (round(w * k), round(h * k))
         for i in range(len(info["quadros"])):
             part = sheet.crop((i % 5 * w, i // 5 * h, i % 5 * w + w, i // 5 * h + h))
             canvas = Image.new("RGBA", (size[0] + 2 * M, size[1] + 2 * M))
             canvas.paste(part.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"), (M, M))
             canvas.save(OUT / f"{info['name']}_{i}.png", optimize=True)
-            images[f"{info['name']}_{i}"] = {"size": list(canvas.size), "u": 1.0,
-                                             "foot": [round(M + (CLIP_X - x0) * CLIP_K), round(M + (CLIP_FLOOR - y0) * CLIP_K)]}
+            images[f"{info['name']}_{i}"] = {"size": list(canvas.size), "u": info.get("u", 1.0),
+                                             "foot": [round(M + (mid - x0) * k), round(M + (floor - y0) * k)]}
 
 
 # Corrida de costas (folha run_back2): poses que o desenho antigo nunca teve. `foot` = chão embaixo do meio do corpo.

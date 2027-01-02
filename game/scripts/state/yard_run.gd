@@ -385,7 +385,7 @@ class Run extends RefCounted:
 				if y > float(d.hit.low):
 					continue
 			elif thing.kind in YardRun.DUCKS:
-				if duck > 0.0 or y > float(d.hit.high):
+				if duck > 0.0:   # só por baixo: são mais altos que o pulo
 					continue
 			thing.hit = true
 			if safe <= 0.0:

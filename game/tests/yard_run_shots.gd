@@ -165,4 +165,4 @@ func _movie() -> void:
 	while t < limit and is_instance_valid(game):
 		await _play(game, 0.5)
 		t += 0.5
-		if movie == "aula": _answer(game)
+		if movie == "aula" and bool(game.get("_waiting")) and float(game.get("_hand_time")) > 0.9: _answer(game)

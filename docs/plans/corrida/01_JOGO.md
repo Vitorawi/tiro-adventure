@@ -28,6 +28,24 @@ Abre depois do primeiro portão do caminho. No segundo trecho aparece um pouco (
 
 O Tiro só se mexe com quadros desenhados: nunca esticar nem inclinar.
 
+## Visual (segunda leva, 02/01/2027)
+Pedido dele: gostou do ângulo (não mexer na câmera); quer mais profissional; "o obstáculo que tem que abaixar tem que ficar mais óbvio" e o Tiro não pode ser achatado.
+- **Abaixar:** pórtico com faixa listrada baixa, ou varal, sempre com setas amarelas para baixo; não dá mais para passar em pé nem pulando. De pista inteira: três setas.
+- **Pular:** baixo e no chão (tronco, cerquinha, poça). **Desviar:** caixotes altos.
+- **Beira da estrada:** canteiros de repolho, trigo e tulipa em fileiras, cercas, árvores e bichos dos dois lados, trocando por trechos (`yard_run_stage.gd`).
+- Objeto espelhado: largura negativa no `draw_texture_rect` não muda o x; use sempre `at.x - size.x * 0.5`.
+
+Folhas do Scenario em `tools/art/corrida/fonte/` (15 créditos cada, `gpt-image-2-5-sunburst`, com a prancha de estilo `asset_7VeCDQw1FNrSJs4ETkc4ayEB` de referência):
+
+| Folha | O que tem | Asset |
+|---|---|---|
+| `largas.webp` | obstáculos de pista inteira e palha | `asset_249mvWvAv9yyoqM5GQ8se9xR` |
+| `altas.webp` | pórticos, varal, setas, árvores, casas, bichos | `asset_mxGdQRmUdxQ49UtPuHw7qTHd` |
+| `faixas.webp` | canteiros e cercas | `asset_2DvCf4Mx7wbXD7NQrWo3brxz` |
+| `gallop_video.mp4` (pasta do Tiro) | a corrida de costas | `asset_hz96Na82S9x9i3PSZinQNdBc` |
+
+Objeto novo: folha em fundo liso, uma linha em `tools/corrida_art.py`, rodar e importar com mipmaps. Receita do Tiro: `docs/plans/sprites_tiro/README.md`.
+
 ## Medido
 Jogador comum chega às 25 estrelas do Dentinhos em 12 partidas (10 min), devagar em 17 (14 min): igual a antes da corrida entrar.
 

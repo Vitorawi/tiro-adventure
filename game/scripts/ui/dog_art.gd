@@ -157,8 +157,11 @@ static func cast(scene: String) -> Dictionary:
 	var wanted: Dictionary = scenes()[scene].poses
 	for name: String in wanted:
 		if wanted[name] is Array:
-			for i in int(wanted[name][1]):
-				out[name % i] = str(wanted[name][0]) % i
+			# [pose, quantos] ou [pose, quantos, pose de reserva, quantos, voltas]: corpo sem o clipe novo usa o ciclo antigo.
+			var row: Array = wanted[name]
+			var spare := row.size() > 2 and pose_info(str(row[0]) % 0).is_empty()
+			for i in int(row[1]):
+				out[name % i] = str(row[2]) % (i * int(row[3]) * int(row[4]) / int(row[1]) % int(row[3])) if spare else str(row[0]) % i
 		else:
 			out[name] = str(wanted[name])
 	return out
