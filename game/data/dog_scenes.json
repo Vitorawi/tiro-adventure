@@ -1,10 +1,18 @@
 {
-  "_leia": "Como cada joguinho usa as poses do cachorro. k = tamanho dele na cena (px da cena para um cachorro de tamanho 1). poses = nome usado na cena -> pose do conjunto comum (ou [pose, quantos] quando o nome tem %d). pivot head = o ponto de apoio fica embaixo da cabeca. Vale para qualquer cachorro. So o DogArt le este arquivo. Ver docs/plans/sprites_tiro/README.md.",
+  "_leia": "Como cada joguinho usa as poses do cachorro. k = tamanho dele na cena (px da cena para um cachorro de tamanho 1). poses = nome usado na cena -> pose do conjunto comum (ou [pose, quantos] quando o nome tem %d). only = a cena usa sempre o conjunto desta fase, porque as outras ainda nao tem as poses (tire quando tiverem). pivot head = o ponto de apoio fica embaixo da cabeca. Vale para qualquer cachorro. So o DogArt le este arquivo. Ver docs/plans/sprites_tiro/README.md.",
   "run": {
-    "k": 0.215,
+    "only": "puppy",
+    "k": 0.225,
     "poses": {
       "back_%d": ["back_%d", 8],
-      "air": "back_3",
+      "stand": "run2_stand",
+      "up": "run2_up",
+      "air": "run2_air",
+      "fall": "run2_fall",
+      "duck_%d": ["run2_duck_%d", 2],
+      "turn": "run2_turn",
+      "trip": "run2_trip",
+      "hop_%d": ["hop_%d", 15],
       "dizzy": "dizzy"
     }
   },

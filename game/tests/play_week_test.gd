@@ -235,33 +235,24 @@ func _run() -> void:
 	check(state.call("start_yard_round", "run").has("error"), "Corrida fechada no dia 3")
 	state.call("dev_set_phase", "puppy")
 	day(4, 9)
-	var rules_run: Dictionary = state.call("yard_rules").run
-	var run_seconds := float(rules_run.seconds)
-	rules_run.seconds = 3.2
 	game = await open_mode("YardRun")
 	if game == null:
 		quit(1)
 		return
-	var stage := game.find_child("YardStage", true, false) as Control
-	var swipe_at := stage.get_global_rect().position + stage.size * Vector2(0.5, 0.6)
-	touch(swipe_at, true)
-	drag(swipe_at, swipe_at + Vector2(-60, 0))
-	await process_frame
-	touch(swipe_at + Vector2(-60, 0), false)
-	await process_frame
-	check(int(game.get("_lane")) == 0, "deslizar troca de faixa")
-	touch(swipe_at, true)
-	await process_frame
-	touch(swipe_at, false)
-	await process_frame
-	check(bool(game.call("_airborne")), "tocar faz o Tiro pular")
+	# A tela e a aula têm teste próprio (yard_run_ui_test): aqui o robô corre a partida pela tela até o fim.
+	game.set("manual", true)
+	game.set_process(false)
+	game.call("finish_load")
+	game.call("_start_match", false)
+	var mind: Object = load("res://tests/helpers/yard_run_bot.gd").get("Brain").new(game.get("run"), "good", 5)
+	game.set("robot", func() -> Array: return mind.call("acts"))
 	await shot("07_corrida")
-	var run_deadline := Time.get_ticks_msec() + 6000
-	while game.get("result").is_empty() and Time.get_ticks_msec() < run_deadline:
-		await process_frame
-	rules_run.seconds = run_seconds
-	check(game.get("result").get("done", false) and stat("play_run") == 1, "a Corrida termina e conta (no Para crescer ela é do Aventureiro)")
-	tap("YardExit")
+	for i in 120:
+		if str(game.get("state")) == "done":
+			break
+		game.call("advance", 0.5)
+	check(not (game.get("result") as Dictionary).is_empty() and stat("play_run") == 1, "a Corrida termina e conta (no Para crescer ela é do Aventureiro)")
+	game.call("_close")
 	await process_frame
 	day(5, 9)
 	check(state.call("start_yard_round", "air").has("error"), "Pega no ar! fechado no dia 5")

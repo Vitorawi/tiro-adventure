@@ -121,6 +121,21 @@ def clips(images: dict) -> None:
                 foot[1] = min(foot[1], solid + 2)
 
 
+# Corrida de costas (folha run_back2): poses que o desenho antigo nunca teve. `foot` = chão embaixo do meio do corpo.
+RUN2 = ["run2_stand", "run2_up", "run2_air", "run2_fall", "run2_duck_0", "run2_duck_1", "run2_turn", "run2_trip"]
+RUN2_K = 0.62
+
+
+def run_back(images: dict) -> None:
+    for i, part in grab("run_back2", list(range(8))).items():
+        part = part.crop(part.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox())
+        size = (round(part.width * RUN2_K), round(part.height * RUN2_K))
+        canvas = Image.new("RGBA", (size[0] + 2 * M, size[1] + 2 * M))
+        canvas.paste(part.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"), (M, M))
+        canvas.save(OUT / f"{RUN2[i]}.png", optimize=True)
+        images[RUN2[i]] = {"size": list(canvas.size), "u": 0.66, "foot": [canvas.width // 2, M + size[1]]}
+
+
 def main() -> None:
     plan = json.loads((ART / "pranchas.json").read_text())   # gravado por tiro_jogo_pranchas.py
     OUT.mkdir(parents=True, exist_ok=True)
@@ -196,6 +211,7 @@ def main() -> None:
     for pose, extra in json.loads((ART / "pontos_extra.json").read_text()).items():
         images.setdefault(pose, {}).update(extra)
     clips(images)
+    run_back(images)
     lines = ",\n    ".join(f'"{k}": {json.dumps(v)}' for k, v in images.items())
     DATA.write_text('{\n  "_": "Gerado por tools/tiro_jogo_art.py. Pontos em px de cada pose: foot = chao entre as patas (chef: linha da bancada), tail = raiz do rabo, lip = borda de cima dos dentes.",\n'
                     f'  "dir": "res://assets/sprites/dogs/tiro/puppy/game/",\n  "images": {{\n    {lines}\n  }}\n}}\n')

@@ -190,9 +190,10 @@ static func trick_icon(id: String) -> Texture2D:
 static func dress(scene: String, images: Dictionary) -> void:
 	var rule: Dictionary = scenes()[scene]
 	var names := cast(scene)
+	var who := str(rule.get("only", ""))   # cena que só uma fase tem desenhada: todas usam o conjunto dela, sem misturar
 	for name: String in names:
-		var entry := pose_info(names[name]).duplicate(true)
-		entry["file"] = pose_path(names[name])
+		var entry := pose_info(names[name], who).duplicate(true)
+		entry["file"] = pose_path(names[name], who)
 		entry["k"] = float(rule.k) / float(entry.u)
 		if str(rule.get("pivot", "")) == "head" and entry.has("head"):
 			entry["body"] = entry.foot
@@ -215,11 +216,12 @@ static func problems() -> Array[String]:
 		for scene: String in scenes():
 			if scene.begins_with("_"):
 				continue
+			var who := str(scenes()[scene].get("only", ""))
 			for pose_id: String in cast(scene).values():
-				if pose_info(pose_id).is_empty():
+				if pose_info(pose_id, who).is_empty():
 					out.append("%s, %s: falta a pose %s" % [id, scene, pose_id])
-				elif not ResourceLoader.exists(pose_path(pose_id)):
-					out.append("%s, %s: falta o desenho %s" % [id, scene, pose_path(pose_id)])
+				elif not ResourceLoader.exists(pose_path(pose_id, who)):
+					out.append("%s, %s: falta o desenho %s" % [id, scene, pose_path(pose_id, who)])
 	phase = now
 	return out
 

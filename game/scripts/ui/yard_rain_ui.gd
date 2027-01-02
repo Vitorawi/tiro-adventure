@@ -124,7 +124,9 @@ static func challenge_line(caption: String, icon_kind: String, have: int, need: 
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(StepCardUi.wood(caption, px))
-	var icon := ChallengeIcon.new(icon_kind, px + 10.0)
+	# A Corrida diz o desenho pelo caminho do arquivo.
+	var icon: Control = YardBallUi.picture(load("res://assets/sprites/%s.png" % icon_kind) as Texture2D, px + 10.0) if icon_kind.begins_with("ui/") \
+			else ChallengeIcon.new(icon_kind, px + 10.0)
 	icon.name = "ChallengeIcon"
 	line.add_child(icon)
 	var count := StepCardUi.wood("%d/%d" % [have, need], px, Palette.GO_INK if done else Palette.WOOD_INK)
@@ -150,7 +152,7 @@ static func _tile_box(chosen: bool, owned: bool) -> StyleBoxFlat:
 # --- Fim da partida -------------------------------------------------------------------------------------------------
 
 ## Abre o fim da partida por cima de `host` (a tela do jogo, que cobre a tela toda). `outcome` é o retorno de
-## `GameState.yard_rain_finish`. "Jogar de novo" e "Fechar" tiram o cartão e chamam `on_again` / `on_close`.
+## `GameState.yard_rain_finish` (ou `yard_run_finish`: a Corrida usa o mesmo cartão, `game` "run"). "Jogar de novo" e "Fechar" tiram o cartão e chamam `on_again` / `on_close`.
 ## Devolve o nó raiz (`RainResult`), para quem quiser tirá-lo antes (Esc, voltar).
 static func open_end(host: Control, outcome: Dictionary, on_again: Callable, on_close: Callable) -> Control:
 	var root := Control.new()
@@ -173,6 +175,9 @@ static func open_end(host: Control, outcome: Dictionary, on_again: Callable, on_
 	body.add_theme_constant_override("separation", 8)
 	body.custom_minimum_size.x = width
 	var goal: Dictionary = outcome.get("goal", {})
+	var air := Control.new()   # a estrela do meio, mais alta, não encosta no título
+	air.custom_minimum_size.y = 2.0
+	body.add_child(air)
 	body.add_child(YardGoal.stars_row(int(outcome.paws), Motion.reduced, func(_i: int) -> void: _confetti(root, 14)))
 	var points := _text("ResultScore", 34 if goal.is_empty() else 28)
 	points.text = "%d pontos" % int(outcome.score) if goal.is_empty() else YardGoal.amount(goal, int(outcome.goal_have))
@@ -187,13 +192,13 @@ static func open_end(host: Control, outcome: Dictionary, on_again: Callable, on_
 		body.add_child(close_call)
 	elif goal.is_empty():
 		var record := _text("ResultRecord", 15)
-		record.text = "Novo recorde!" if bool(outcome.new_record) and int(outcome.score) > 0 else "Recorde: %d" % GameState.yard_record("catch")
+		record.text = "Novo recorde!" if bool(outcome.new_record) and int(outcome.score) > 0 else "Recorde: %d" % GameState.yard_record(_game_of(outcome))
 		body.add_child(record)
 	var level_up := bool(outcome.get("level_up", false))
 	if goal.is_empty():
 		_level_part(root, body, outcome, width)
 	elif level_up:
-		body.add_child(YardGoal.opened(YardGoal.phase("catch", int(outcome.get("played_level", 1))) + 1))
+		body.add_child(YardGoal.opened(YardGoal.phase(_game_of(outcome), int(outcome.get("played_level", 1))) + 1))
 		Haptics.success()
 		_confetti(root, 60)
 	_challenge_part(body, outcome)
@@ -249,10 +254,11 @@ static func _frame(root: Control, title: String, node_name: String, content: Con
 	return frame
 
 
-static func _fit(root: Control, frame: FrameCard, content: Control) -> void:
-	if not is_instance_valid(frame) or not is_instance_valid(root):
+## Chega adiado: sem tipo nos argumentos, porque a tela pode já ter fechado.
+static func _fit(root: Variant, frame: Variant, content: Variant) -> void:
+	if not is_instance_valid(frame) or not is_instance_valid(root) or not is_instance_valid(content):
 		return
-	var height := content.get_combined_minimum_size().y
+	var height: float = content.get_combined_minimum_size().y
 	content.size = Vector2(content.custom_minimum_size.x, height)
 	frame.fit(height)
 	frame.position = Vector2(FrameCard.rest_x(), roundf((root.size.y - frame.size.y) * 0.5))
@@ -267,8 +273,12 @@ static func _text(node_name: String, px: int) -> Label:
 
 
 ## Barra de nível: enche do que era até o que ficou; subiu, vira a faixa do nível novo.
+static func _game_of(outcome: Dictionary) -> String:
+	return str(outcome.get("game", "catch"))
+
+
 static func _level_part(root: Control, body: VBoxContainer, outcome: Dictionary, width: float) -> void:
-	var progress := GameState.rain_progress()
+	var progress := GameState.run_progress() if _game_of(outcome) == "run" else GameState.rain_progress()
 	var played := int(outcome.get("played_level", outcome.level))
 	var level_up := bool(outcome.get("level_up", false))
 	if not bool(progress.max) or level_up:
@@ -283,7 +293,7 @@ static func _level_part(root: Control, body: VBoxContainer, outcome: Dictionary,
 		bar.name = "ResultBar"
 		line.add_child(bar)
 		var to_text := _text("ResultTo", 16)
-		to_text.text = str(played + 1)
+		to_text.text = str(int(outcome.level) if level_up else played + 1)
 		line.add_child(to_text)
 		body.add_child(line)
 		var before := float(outcome.get("xp_before", 0)) / 100.0
@@ -301,7 +311,7 @@ static func _level_part(root: Control, body: VBoxContainer, outcome: Dictionary,
 		var banner := _text("LevelUpBanner", 16)
 		banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		banner.custom_minimum_size.x = width
-		banner.text = "Nível %d: %s" % [int(outcome.level), str(YardRain.level_cfg(int(outcome.level)).text)]
+		banner.text = "Nível %d: %s" % [int(outcome.level), str((YardRun.level_cfg(int(outcome.level)) if _game_of(outcome) == "run" else YardRain.level_cfg(int(outcome.level))).text)]
 		banner.add_theme_stylebox_override("normal", _level_box())
 		body.add_child(banner)
 		Haptics.success()
@@ -330,7 +340,7 @@ static func _challenge_part(body: VBoxContainer, outcome: Dictionary) -> void:
 	var moved: Dictionary = outcome.get("challenge", {})
 	if moved.is_empty() or (int(moved.after) <= int(moved.before) and not bool(moved.done_now)):
 		return
-	var challenge := GameState.rain_challenge()
+	var challenge := GameState.run_challenge() if _game_of(outcome) == "run" else GameState.rain_challenge()
 	var line := challenge_line("Desafio do dia", str(challenge.icon), int(moved.after), int(moved.need), bool(moved.done_now), 16)
 	line.name = "ResultChallenge"
 	body.add_child(line)
