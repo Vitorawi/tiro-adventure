@@ -17,6 +17,7 @@ extends CookPanel
 
 const WIDE := 360.0
 const MIN_TALL := 763.0
+const COOK_TALL := 780.0  # a menor tela do jogo, sem ampliar: varal, cartão da receita, fila e caixa sem nada em cima de nada
 const CORNER := 82.0  # o botão Habilidades, no canto de cima à direita
 const KDIR := "res://assets/sprites/ui/kitchen/"
 const V3 := "res://assets/sprites/ui/cook_together/v3/"
@@ -559,7 +560,7 @@ func _mark_tabs() -> void:
 func _apply_layout() -> void:
 	if closing or _bg == null or size.x < 1.0 or size.y < 1.0:
 		return
-	var zoom := minf(size.x / WIDE, size.y / MIN_TALL)
+	var zoom := minf(size.x / WIDE, size.y / COOK_TALL)
 	_v = size / zoom
 	_canvas.scale = Vector2.ONE * zoom
 	_canvas.size = _v
@@ -576,7 +577,9 @@ func _apply_layout() -> void:
 	var pot_w := clampf(140.0 + more * 0.28, 136.0, 166.0)
 	_pot.size = Vector2(pot_w, pot_w * KitchenPot.RATIO)
 	_pot.position = Vector2(_cx - pot_w / 2.0, _base - _pot.size.y + 3.0)
-	_chef.size = clampf(124.0 + more * 0.45, 120.0, 176.0)
+	# O chapéu começa embaixo dos bilhetes do varal: o Tiro só cresce até onde não encosta neles.
+	var room := _pot.position.y + 9.0 - (KitchenRail.FLOOR + 1.0)
+	_chef.size = minf(clampf(124.0 + more * 0.45, 120.0, 176.0), maxf(96.0, room / 0.8))
 	var chef_top := _pot.position.y + 9.0 - _chef.size * 0.8
 	_edge = chef_top + _chef.size - 17.0
 	_place.size = _v
@@ -596,7 +599,7 @@ func _apply_layout() -> void:
 	_queue.position = Vector2(cx - 172.0, _queue_y)
 	_card.position = Vector2(_card_x(), _base - KitchenRecipe.BOX.y)
 	_place_corner()
-	_rail.size = Vector2(_v.x, 98)
+	_rail.size = Vector2(_v.x, KitchenRail.FLOOR)
 	_rail.queue_redraw()
 	_place_box(box_h, tabs)
 	_skills.place(_v, _card.position, _queue.position, Rect2(_box.position, _box.size))

@@ -160,7 +160,7 @@
     "tray_test",
     "station_tray_test",
     "cook_v2_test",
-    "kitchen_test",
+    "kitchen_test", "kitchen_space_test",
     "workshop_test",
     "kitchen_skills_test",
     "kitchen_rules_test",
@@ -1181,7 +1181,7 @@
         "recipe_book_test",
         "station_tray_test",
         "cook_v2_test",
-        "kitchen_test",
+        "kitchen_test", "kitchen_space_test",
         "workshop_test",
         "kitchen_skills_test",
         "kitchen_rules_test",
@@ -1554,7 +1554,7 @@
         "kitchen_rules_test",
         "cook_together_test",
         "cook_play_test",
-        "kitchen_test",
+        "kitchen_test", "kitchen_space_test",
         "week_tutorial_test",
         "invent_lesson_test"
       ]
