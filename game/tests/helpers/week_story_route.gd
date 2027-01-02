@@ -191,6 +191,10 @@ func path(stage: int, stars: int = 0) -> int:
 		var kind := str(view.stages[pick].kind)
 		plays += 1
 		action("quintal")
+		if kind == "run":
+			state.advance_clock(51.0)
+			verify.call(load("res://tests/helpers/yard_run_bot.gd").call("play", state, "medium", int(view.stages[pick].level)).get("done", false), "Partida da fase %d" % (pick + 1))
+			continue
 		var round: Dictionary = state.start_yard_round(kind, int(view.stages[pick].level))
 		verify.call(round.has("id"), "Abrir a fase %d" % (pick + 1))
 		state.advance_clock(51.0)

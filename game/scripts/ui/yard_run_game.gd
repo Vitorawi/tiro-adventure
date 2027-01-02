@@ -293,7 +293,11 @@ func _build_world() -> void:
 		remove_child(_world)
 		_world.queue_free()
 	_measure()
-	_world = _spare if _spare != null else (load(STAGE) as GDScript).new()
+	_world = _spare
+	if _world == null:   # jogar de novo, ou a partida logo depois da aula: os desenhos já estão na memória
+		_world = (load(STAGE) as GDScript).new()
+		for step: Callable in _world.call("warm_steps"):
+			step.call()
 	_spare = null
 	_world.name = "RunStage"
 	_world.z_index = 30

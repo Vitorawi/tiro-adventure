@@ -1668,7 +1668,8 @@ func yard_open(kind: String) -> bool:
 		if rule.has("delivered"):
 			return goal_value({"type": "week_delivered", "key": str(rule.delivered)}) >= 1
 		if rule.has("stat"):
-			return progress.stat(str(rule.stat)) >= int(rule.get("min", 1))
+			# `or_stat`: quem já está no passo da história que pede a brincadeira nunca fica preso.
+			return progress.stat(str(rule.stat)) >= int(rule.get("min", 1)) or (rule.has("or_stat") and progress.stat(str(rule.or_stat)) >= 1)
 		return false
 	return content_day() >= int(yard_rules().days.get(kind, 999999))
 

@@ -524,7 +524,7 @@
       },
       "run": {
         "stat": "path_gate",
-        "min": 1,
+        "min": 1, "or_stat": "produce:milk",
         "reason": "Abra o primeiro portão"
       }
     },

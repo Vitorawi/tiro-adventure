@@ -1,5 +1,5 @@
 extends SceneTree
-## Brincadeiras do quintal ligadas a objetos: Bolinha e Chuva de petiscos abrem no capítulo 10; o Pega no ar! abre quando o
+## Brincadeiras do quintal ligadas a objetos: Bolinha e Chuva de petiscos abrem no capítulo 5; o Pega no ar! abre quando o
 ## graveto de mastigar é dado ao Tiro (passo do capítulo 15) e a Corrida com o primeiro leite (passo do capítulo 16).
 ## --headless --path game -s res://tests/yard_unlock_test.gd
 
@@ -44,7 +44,8 @@ func _claim_before(until: String) -> void:
 
 func _hint_text(menu: Node, card: String) -> String:
 	var button := menu.find_child(card, true, false)
-	return str(((button.find_child("Hint", true, false)) as Label).text) if button != null else "?"
+	var hint := button.find_child("Hint", true, false) as Label if button != null else null
+	return hint.text if hint != null else ""
 
 
 func _run() -> void:
@@ -54,17 +55,17 @@ func _run() -> void:
 	var rules: Dictionary = db.growth.week_play
 
 	# 1. Dados: só Bolinha e Chuva abrem por capítulo; Pega no ar! e Corrida abrem por objeto.
-	check(int(rules.days.ball) == 10 and int(rules.days.catch) == 10, "Bolinha e Chuva no capítulo 10")
+	check(int(rules.days.ball) == 5 and int(rules.days.catch) == 5, "Bolinha e Chuva no capítulo 5")
 	check(not rules.days.has("air") and not rules.days.has("run"), "Pega no ar! e Corrida não têm capítulo")
 	check(rules.opens.air.delivered == "stick_chew" and rules.opens.run.stat == "path_gate", "regras de abertura nos dados")
 	check(rules.air.items.has("stick") and int(rules.air.items.stick) == 2, "o graveto é uma das coisas que a vovó joga (valor 2)")
 
-	# 2. Capítulo 9 fechado, capítulo 10 abre duas.
+	# 2. Capítulo 4 fechado, capítulo 5 abre duas.
 	_fresh()
-	state.call("dev_content_day", 9)
-	check(not state.call("yard_open", "ball") and not state.call("yard_open", "catch"), "quintal fechado no capítulo 9")
-	state.call("dev_content_day", 10)
-	check(state.call("yard_open", "ball") and state.call("yard_open", "catch"), "Bolinha e Chuva abrem no capítulo 10")
+	state.call("dev_content_day", 4)
+	check(not state.call("yard_open", "ball") and not state.call("yard_open", "catch"), "quintal fechado no capítulo 4")
+	state.call("dev_content_day", 5)
+	check(state.call("yard_open", "ball") and state.call("yard_open", "catch"), "Bolinha e Chuva abrem no capítulo 5")
 	check(not state.call("yard_open", "air") and not state.call("yard_open", "run"), "as outras duas continuam trancadas")
 	check(state.call("yard_error", "air") == "Dê o graveto ao Tiro", "motivo do Pega no ar!: " + str(state.call("yard_error", "air")))
 	check(state.call("yard_error", "run") == "Abra o primeiro portão", "motivo da Corrida: " + str(state.call("yard_error", "run")))
