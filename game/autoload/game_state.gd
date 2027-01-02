@@ -21,6 +21,10 @@ var plots: Array[Dictionary] = []
 ## Terrenos comprados (em ordem fixa). Só valem depois da escritura do sítio ("farm").
 var unlocked_plots: int = 0
 var coins: int = 0
+## Identidade deste jogo: nasce com ele, vai no save e é a mesma em qualquer aparelho (nuvem e histórico).
+var game_id := ""
+## Quem quer saber dos contadores que andam (Cloud). Vazio = ninguém; não entra no save.
+var count_tap := Callable()
 ## Quando saiu o último aviso de retirada parcial (não salvo): avisos seguidos viram um só.
 var _partial_notice_at := -100000
 ## Último recolhimento de coletas da Natureza (não salvo): alimenta a animação de recolher.
@@ -107,6 +111,8 @@ func now() -> float:
 
 ## Soma ao contador e grava a primeira vez (alimenta o "Ritmo" do painel DEV).
 func _count(key: String, amount: int = 1) -> void:
+	if count_tap.is_valid():
+		count_tap.call(key, amount)
 	if progress.stat(key) == 0 and amount > 0 and not progress.firsts.has(key):
 		progress.firsts[key] = now()
 	progress.count(key, amount)
@@ -114,7 +120,18 @@ func _count(key: String, amount: int = 1) -> void:
 	_count_week_routine(key, amount)
 	PersonalityRules.record(growth, key, amount, routine_period("daily"))
 
+## Conta ao histórico o porquê de uma mudança que nenhum contador do jogo explica (não vira contador nem vai no save).
+func _tell(key: String) -> void:
+	if count_tap.is_valid():
+		count_tap.call(key, 1)
+
+
+static func _new_game_id() -> String:
+	return Crypto.new().generate_random_bytes(16).hex_encode()
+
+
 func reset() -> void:
+	game_id = _new_game_id()
 	_week_story_clock = ""
 	_hunger_key = ""
 	_dev_belly_off = false
@@ -3988,6 +4005,7 @@ func replant(index: int, crop_id: String) -> String:
 	if reason != "":
 		return reason
 	var target := plot(index)
+	_tell("replant:" + crop_id)
 	var old := str(target.crop)
 	var seed := str(Database.week_routine.seed_items.get(old, ""))
 	if seed != "" and int(target.get("job", {}).get("routine_seed_bonus", 0)) > 0:
@@ -4184,6 +4202,7 @@ func buy_plot(index: int) -> String:
 		return "Faltam %d moedas" % (cost - coins)
 	coins -= cost
 	unlocked_plots += 1
+	_tell("buy_plot:%d" % index)
 	_changed()
 	return ""
 
@@ -4707,6 +4726,7 @@ func _grant_automatic(auto_id: String, rewards: Dictionary) -> Dictionary:
 	if economy.granted.has(auto_id):
 		return {"paid": false, "items": {}, "pending": {}}
 	economy.granted[auto_id] = true
+	_tell("prize:" + auto_id)
 	var stored := {}
 	var waiting := {}
 	var space := {}
@@ -4968,6 +4988,7 @@ func _build_upgrade(id: String) -> void:
 	var data: Dictionary = Database.progression.upgrades[id]
 	_grant_upgrade(id)
 	_apply_rewards({"skill_xp": data.get("skill_xp", {})})
+	_tell("build:" + id)
 	_count("build")
 	_add_player_xp(int(data.get("player_xp", 10)))
 
@@ -8678,6 +8699,7 @@ func deliver_growth(item: String) -> String:
 			var amount := mini(inventory.count(item), int(row.need) - int(row.have))
 			inventory.remove(item, amount)
 			growth.delivered[target][item] = int(row.have) + amount
+			_tell("give:" + item)
 			break
 	if item == "first_leash":
 		_gain_courage("first_leash")  # pôr a coleira já é coragem: o capítulo 12 fecha mesmo para quem pula o passeio
@@ -12724,6 +12746,7 @@ func to_dict() -> Dictionary:
 	for id: String in stations:
 		station_data[id] = stations[id].to_dict()
 	return {
+		"game_id": game_id,
 		"dog": dog.to_dict(),
 		"inventory": inventory.to_dict(),
 		"stations": station_data,
@@ -12787,6 +12810,9 @@ func from_dict(data: Dictionary) -> void:
 	# Saves anteriores à expansão mantêm todos os canteiros que já possuíam (ver SaveManager._migrate).
 	unlocked_plots = clampi(int(data.get("unlocked_plots", maxi(plots.size(), int(Database.farm.get("initial_plots", 3))))), 0, int(Database.farm.corn_plot))
 	_ensure_plots()
+	game_id = str(data.get("game_id", ""))
+	if game_id.length() != 32:
+		game_id = _new_game_id()  # save de antes da nuvem ganha o número dele agora
 	coins = int(data.get("coins", 0))
 	xp = int(data.get("xp", 0))
 	level = int(data.get("level", 1))

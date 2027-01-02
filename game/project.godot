@@ -28,6 +28,7 @@ GameState="*res://autoload/game_state.gd"
 SaveManager="*res://autoload/save_manager.gd"
 PwaUpdater="*res://autoload/pwa_updater.gd"
 PerfRecorder="*res://scripts/util/perf_recorder.gd"
+Cloud="*res://autoload/cloud.gd"
 
 [display]
 

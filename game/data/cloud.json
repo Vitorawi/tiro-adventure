@@ -1,0 +1,27 @@
+{
+  "enabled": {"dev": false, "prod": false},
+  "url": {"dev": "https://tiro-adventure-dev.vitorawi.workers.dev", "prod": ""},
+  "first_send": 8,
+  "send_every": 120,
+  "send_steps": 150,
+  "save_every": 300,
+  "keep_every": 30,
+  "session_gap": 600,
+  "idle_after": 90,
+  "max_steps": 4000,
+  "max_sessions": 20,
+  "quiet_keys": ["trade", "produce", "station_jobs", "station_recipe_jobs", "production_jobs", "moment", "quests", "quest", "explore", "prize", "routine_*", "week_*", "care_useful", "meal_on_time", "dishes_known", "photos", "orders", "bought_shop", "cook_with", "together", "dish_made", "well_fed_day", "meal_stored_eaten", "trick_learned", "fish_well", "fish_hook", "find_item", "piece", "food_lesson_done", "growth_lesson"],
+  "names": {
+    "trade": "sold",
+    "production_jobs": "collect",
+    "station_jobs": "collect",
+    "produce": "collect",
+    "dish_ready": "collect",
+    "queued": "cook",
+    "cook_with": "cook",
+    "together": "cook",
+    "dish_made": "cook",
+    "quests": "quest",
+    "cart_delivery": "box"
+  }
+}

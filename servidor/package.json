@@ -1,0 +1,19 @@
+{
+  "name": "tiro-adventure-servidor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "montar": "esbuild src/index.ts --bundle --format=esm --target=es2024 --loader:.html=text --external:cloudflare:* --outfile=montado/index.js",
+    "tipos": "tsc --noEmit",
+    "testar": "npm run montar && node --test test/*.test.mjs",
+    "local": "wrangler dev --env dev"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "miniflare": "^4.20260730.0",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

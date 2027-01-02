@@ -1,0 +1,24 @@
+{
+  // Servidor do Tiro Adventure: contas, jogos salvos e histórico. Dois ambientes separados, com bancos próprios.
+  // Os segredos (TEMPERO) ficam só no Cloudflare. Ver README.md.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tiro-adventure",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "env": {
+    "dev": {
+      "name": "tiro-adventure-dev",
+      "workers_dev": true,
+      "preview_urls": false,
+      "placement": { "region": "aws:us-east-1" }, // ao lado dos bancos
+      "observability": { "enabled": true, "traces": { "enabled": true } },
+      "triggers": { "crons": ["20 7 * * *"] }, // 4h20 em São Paulo
+      "vars": { "CANAL": "dev", "TETO_LINHAS_DIA": "30000", "GUARDAR_DIAS": "90" },
+      "d1_databases": [
+        { "binding": "CONTAS", "database_name": "tiro-contas-dev", "database_id": "local-contas", "migrations_dir": "migrations/contas" },
+        { "binding": "HISTORICO", "database_name": "tiro-historico-dev", "database_id": "local-historico", "migrations_dir": "migrations/historico" }
+      ]
+    }
+  }
+}

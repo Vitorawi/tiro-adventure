@@ -18,6 +18,7 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "cloud_test",
     "dog_art_test",
     "market_stall_test",
     "seed_box_test",

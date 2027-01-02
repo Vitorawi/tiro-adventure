@@ -25,6 +25,10 @@ var default_slot: int = 1
 ## Quando o save carregado foi gravado pela última vez (Unix; 0 = não havia save). Usado no "bem-vindo de volta".
 var last_saved_at: float = 0.0
 
+## O texto do último save gravado e quando: a nuvem manda este, sem montar outro.
+var last_text := ""
+var last_text_at := 0.0
+
 var reset_notice_pending := false
 
 var _save_pending := false
@@ -85,7 +89,13 @@ func _schedule_save() -> void:
 	if _save_pending:
 		return
 	_save_pending = true
-	save_game.call_deferred()
+	flush.call_deferred()
+
+
+## Grava agora o que estava marcado para o fim do quadro (nada a fazer se já foi).
+func flush() -> void:
+	if _save_pending:
+		save_game()
 
 
 func save_game() -> bool:
@@ -113,6 +123,8 @@ func save_game() -> bool:
 	PerfRecorder.end("save", perf_all)
 	if perf_all != 0:
 		PerfRecorder.note_save(float(Time.get_ticks_usec() - perf_all) / 1000.0, text.length())
+	last_text = text
+	last_text_at = float(data.saved_at)
 	_last_session_active = GameState.friend_state.last_active_at
 	_save_settings()
 	Events.game_saved.emit()
@@ -222,6 +234,39 @@ func delete_slot(slot: int) -> void:
 	if slot == default_slot:
 		default_slot = active_slot
 	_save_settings()
+
+
+## Recebe um jogo da nuvem e passa a jogar nele: no espaço onde ele já mora ou num livre. Nunca cobre outro jogo.
+## Devolve "" ou o motivo. Quem chama recarrega a tela, como em switch_slot.
+func adopt(text: String, game_id: String) -> String:
+	var data: Variant = JSON.parse_string(text)
+	if not data is Dictionary or not data.get("state") is Dictionary or str(data.state.get("game_id", "")) != game_id:
+		return "Este jogo salvo não abriu"
+	if int(data.get("save_version", 0)) > SAVE_VERSION:
+		return "Atualize o jogo para abrir este progresso"
+	if int(data.get("save_version", 0)) < SAVE_VERSION:
+		return "Este jogo salvo é de uma versão antiga"
+	var slot := active_slot if GameState.game_id == game_id else 0
+	for other in range(1, MAX_SLOTS + 1):
+		if slot == 0 and other != active_slot and FileAccess.file_exists(slot_path(other)):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(slot_path(other)))
+			if parsed is Dictionary and str(parsed.get("state", {}).get("game_id", "")) == game_id:
+				slot = other
+	if slot == 0:
+		slot = _free_slot()
+	if slot == 0:
+		return "Os espaços de jogo estão cheios"
+	if slot != active_slot:
+		save_game()
+	var file := FileAccess.open(slot_path(slot), FileAccess.WRITE)
+	if file == null:
+		return "Sem espaço no aparelho"
+	file.store_string(text)
+	file.close()
+	active_slot = slot
+	_save_path = slot_path(slot)
+	load_game()
+	return ""
 
 
 func set_default_slot(slot: int) -> void:

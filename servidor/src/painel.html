@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiro Adventure · Painel</title>
+<style>
+:root { color-scheme: light; --fundo:#f6f4ef; --papel:#fff; --tinta:#191919; --fraca:#666; --linha:#e6e2d8; --a:#257de0; --b:#f47230; --toque:#eef4fc; --erro:#b3261e; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --fundo:#111; --papel:#191919; --tinta:#efefef; --fraca:#9c9c9c; --linha:#303030; --a:#338ced; --b:#e76624; --toque:#1d2733; --erro:#ff8a80; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--tinta); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 16px 16px 60px; }
+h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 0 0 4px; } p { margin: 0 0 10px; color: var(--fraca); }
+header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 16px; }
+nav { display: flex; gap: 6px; flex-wrap: wrap; }
+button, input, select { font: inherit; color: inherit; border: 1px solid var(--linha); background: var(--papel); border-radius: 10px; padding: 9px 13px; min-height: 42px; }
+button { cursor: pointer; } button[aria-current=true], .forte { background: var(--a); border-color: var(--a); color: #fff; }
+button.link { border: 0; background: none; padding: 0; min-height: 0; color: var(--a); text-align: left; }
+.cartao { background: var(--papel); border: 1px solid var(--linha); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.numeros .cartao { margin: 0; } .numeros b { display: block; font-size: 26px; line-height: 1.2; } .numeros span { color: var(--fraca); font-size: 13px; }
+.rolar { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--fraca); font-size: 13px; } th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--linha); white-space: nowrap; vertical-align: top; }
+td.n, th.n { text-align: right; } td.solto { white-space: normal; min-width: 180px; }
+.barra { display: grid; grid-template-columns: minmax(90px, 30%) 1fr 78px; gap: 10px; align-items: center; padding: 3px 0; }
+.barra > span:last-child { text-align: right; font-variant-numeric: tabular-nums; } .barra i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--a); }
+.barra i.sai { background: var(--b); } .barra .par { display: grid; gap: 2px; } .par i { height: 9px; }
+.legenda { display: flex; gap: 14px; color: var(--fraca); font-size: 13px; margin-bottom: 8px; } .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--a); margin-right: 6px; } .legenda .sai { background: var(--b); }
+.mais { color: var(--a); } .menos { color: var(--b); } .erro { color: var(--erro); } form { display: grid; gap: 10px; max-width: 320px; }
+.dias { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--linha); } .dias div { flex: 1; max-width: 26px; height: 100%; display: flex; align-items: flex-end; } .dias i { width: 100%; background: var(--a); border-radius: 4px 4px 0 0; } .dias div:hover i { opacity: .75; }
+#dica { min-height: 21px; color: var(--fraca); font-size: 13px; margin-top: 6px; }
+</style>
+</head>
+<body><main id="tela"></main>
+<script>
+"use strict";
+// Tudo o que vem do banco entra como texto puro: nome de passo ou de item nunca vira código na página.
+const tela = document.getElementById("tela");
+function el(tag, mais = {}, ...dentro) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(mais)) k === "style" ? Object.assign(e.style, v) : k.startsWith("on") ? e.addEventListener(k.slice(2), v) : k in e ? (e[k] = v) : e.setAttribute(k, v);
+  e.append(...dentro.flat().filter((x) => x !== null && x !== undefined));
+  return e;
+}
+const num = (n) => Number(n ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const quando = (ms) => ms ? new Date(ms).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+const tempo = (s) => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : s >= 60 ? `${Math.round(s / 60)} min` : `${Math.round(s ?? 0)} s`;
+const diaDe = (d) => `${String(d).slice(6)}/${String(d).slice(4, 6)}`;
+const ACOES = { sold: "Vendeu", harvest: "Colheu", plant: "Plantou", feed: "Deu comida", cook: "Cozinhou", collect: "Pegou pronto", build: "Construiu", bought: "Comprou", buy_plot: "Abriu canteiro", prize: "Prêmio", play: "Brincou", pet: "Fez carinho", bathe: "Deu banho", box: "Caixa do Feirante", box_closed: "Mandou a caixa", trick: "Treinou truque", fish: "Pescou", walk: "Passeou", talk: "Conversou", marco: "Marco", tela: "Tela", abriu: "Abriu o jogo", saiu: "Saiu", voltou: "Voltou", sem_motivo: "Sem motivo", give: "Deu ao Tiro", buy_animal: "Comprou animal", find: "Cavou", wish: "Atendeu desejo", buy: "Loja", cook_named: "Cozinhou", lake_place: "Abriu lugar da lagoa", fish_place: "Pescou", yard_gate: "Abriu portão do quintal", trick_show_use: "Show de truques", play_catch: "Chuva de petiscos", replant: "Trocou a planta", photo_open: "Abriu foto" };
+const acao = (t) => ACOES[t] ?? t;
+const recurso = (r) => r === "coins" ? "moedas" : r.replace(/^own:/, "construção ").replace(/^col:/, "coleção ").replace(/^animal:/, "animal ");
+
+let acesso = sessionStorage.getItem("acesso") ?? "";
+async function pedir(rota, metodo = "GET", corpo) {
+  const r = await fetch(rota, { method: metodo, headers: acesso ? { Authorization: "Bearer " + acesso } : {}, body: corpo && JSON.stringify(corpo) });
+  const d = await r.json();
+  if (r.status === 401 && acesso) { acesso = ""; sessionStorage.removeItem("acesso"); porta(); }
+  if (!r.ok) throw new Error(d.fala || "Algo deu errado (" + d.erro + ")");
+  return d;
+}
+
+function porta() {
+  const convite = new URLSearchParams(location.hash.slice(1)).get("convite");
+  const aviso = el("p", { className: "erro" });
+  const email = el("input", { type: "email", placeholder: "E-mail", autocomplete: "username", required: true });
+  const senha = el("input", { type: "password", placeholder: convite ? "Crie uma senha (10 letras ou mais)" : "Senha", autocomplete: convite ? "new-password" : "current-password", required: true });
+  tela.replaceChildren(el("div", { className: "cartao" }, el("h1", {}, "Painel do Tiro Adventure"),
+    el("p", {}, convite ? "Crie o seu acesso. Este convite vale uma vez." : "Entre com a conta da equipe."),
+    el("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      aviso.textContent = "";
+      try {
+        if (convite) { await pedir("/painel/convite", "POST", { convite, email: email.value, senha: senha.value }); history.replaceState(null, "", location.pathname); }
+        const uid = localStorage.getItem("aparelho") ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
+        localStorage.setItem("aparelho", uid);
+        acesso = (await pedir("/v1/conta/entrar", "POST", { email: email.value, senha: senha.value, aparelho: { uid, plataforma: "painel" } })).acesso;
+        sessionStorage.setItem("acesso", acesso);
+        abrir("geral");
+      } catch (x) { aviso.textContent = x.message; }
+    } }, email, senha, el("button", { className: "forte" }, convite ? "Criar acesso" : "Entrar"), aviso)));
+}
+
+const PAGINAS = { geral: "Geral", economia: "Economia", caminho: "Caminho", jogos: "Jogos" };
+let dias = 30;
+async function abrir(pagina, ...mais) {
+  const corpo = el("div", {}, el("p", {}, "Carregando..."));
+  tela.replaceChildren(el("header", {}, el("h1", {}, "Tiro Adventure"),
+    el("nav", {}, Object.entries(PAGINAS).map(([id, nome]) => el("button", { "aria-current": String(id === pagina), onclick: () => abrir(id) }, nome))),
+    el("select", { "aria-label": "Período", onchange: (e) => { dias = Number(e.target.value); abrir(pagina, ...mais); } },
+      [[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, t]) => el("option", { value: d, selected: d === dias }, t)))), corpo);
+  try { corpo.replaceChildren(...[await VER[pagina](...mais)].flat()); } catch (x) { corpo.replaceChildren(el("p", { className: "erro" }, x.message)); }
+}
+
+const cartao = (titulo, texto, ...d) => el("section", { className: "cartao" }, el("h2", {}, titulo), texto ? el("p", {}, texto) : null, ...d);
+const numero = (n, t) => el("div", { className: "cartao" }, el("b", {}, n), el("span", {}, t));
+function tabela(colunas, linhas) {
+  if (!linhas.length) return el("p", {}, "Nada por aqui ainda.");
+  return el("div", { className: "rolar" }, el("table", {}, el("thead", {}, el("tr", {}, colunas.map(([t, , c]) => el("th", { className: c ?? "" }, t)))),
+    el("tbody", {}, linhas.map((l) => el("tr", {}, colunas.map(([, f, c]) => el("td", { className: c ?? "" }, f(l) ?? "")))))));
+}
+function barras(linhas, nome, valor, texto = (l) => num(valor(l))) {
+  const max = Math.max(1, ...linhas.map(valor));
+  return linhas.map((l) => el("div", { className: "barra", title: `${nome(l)}: ${texto(l)}` }, el("span", {}, nome(l)), el("i", { style: { width: 100 * valor(l) / max + "%" } }), el("span", {}, texto(l))));
+}
+const mudou = (eco) => Object.entries(eco ? JSON.parse(eco) : {}).map(([r, q], i) => el("span", { className: q > 0 ? "mais" : "menos" }, (i ? ", " : "") + (q > 0 ? "+" : "−") + num(Math.abs(q)) + " " + recurso(r)));
+
+const VER = {
+  async geral() {
+    const d = await pedir("/painel/api/geral?dias=" + dias);
+    const max = Math.max(1, ...d.serie.map((x) => x.jogos));
+    const dica = el("div", { id: "dica" }, d.serie.length ? "Toque numa barra para ver o dia." : "");
+    const conta = (x) => () => { dica.textContent = `${diaDe(x.dia)}: ${num(x.jogos)} jogos, ${tempo(x.ativo_s)} jogados, ${num(x.passos)} passos`; };
+    return [
+      el("div", { className: "numeros" }, numero(num(d.hoje.jogos), "jogos começados"), numero(num(d.hoje.hoje), "jogaram nas últimas 24 h"),
+        numero(tempo(d.sessoes.ativo_s), "por sessão, em média"), numero(num(d.hoje.sessoes), "sessões por jogo"), numero(num(d.divergencias.total), "saldos que não bateram")),
+      cartao("Quem jogou em cada dia", null, el("div", { className: "dias" }, d.serie.map((x) => el("div", { onmouseenter: conta(x), onclick: conta(x), title: diaDe(x.dia) }, el("i", { style: { height: 100 * x.jogos / max + "%" } })))), dica),
+      cartao("Em que capítulo cada jogo está", "Onde muita gente fica parada é onde vale olhar.", ...barras(d.capitulos, (l) => "Capítulo " + l.capitulo, (l) => l.jogos)),
+      cartao("Uso do servidor", `O teto de ${num(d.teto)} linhas por dia protege os outros sites da mesma conta.`, tabela([["Dia", (l) => diaDe(l.dia)], ["Envios", (l) => num(l.pedidos), "n"], ["Linhas", (l) => num(l.linhas), "n"]], d.uso)),
+    ];
+  },
+  async economia(qual = "coins") {
+    const d = await pedir(`/painel/api/economia?dias=${dias}&recurso=${encodeURIComponent(qual)}`);
+    const max = Math.max(1, ...d.motivos.flatMap((m) => [m.entrou, m.saiu]));
+    return [
+      cartao("De onde vêm e para onde vão: " + recurso(qual), null,
+        el("div", { className: "legenda" }, el("span", {}, el("i"), "entrou"), el("span", {}, el("i", { className: "sai" }), "saiu")),
+        ...d.motivos.map((m) => el("div", { className: "barra", title: `${acao(m.motivo)}: +${num(m.entrou)} / −${num(m.saiu)} em ${num(m.vezes)} vezes` }, el("span", {}, acao(m.motivo)),
+          el("div", { className: "par" }, m.entrou ? el("i", { style: { width: 100 * m.entrou / max + "%" } }) : null, m.saiu ? el("i", { className: "sai", style: { width: 100 * m.saiu / max + "%" } }) : null),
+          el("span", {}, [m.entrou ? "+" + num(m.entrou) : "", m.saiu ? "−" + num(m.saiu) : ""].filter(Boolean).join(" "))))),
+      cartao("Todos os recursos", "Toque num nome para ver de onde ele vem.", tabela([["Recurso", (l) => el("button", { className: "link", onclick: () => abrir("economia", l.recurso) }, recurso(l.recurso))],
+        ["Entrou", (l) => num(l.entrou), "n"], ["Saiu", (l) => num(l.saiu), "n"], ["Sobra", (l) => num(l.entrou - l.saiu), "n"], ["Vezes", (l) => num(l.vezes), "n"]], d.recursos)),
+    ];
+  },
+  async caminho() {
+    const m = await pedir("/painel/api/marcos");
+    const de = (p) => m.filter((x) => x.marco.startsWith(p)).sort((a, b) => a.ativo_s - b.ativo_s);
+    const nome = (x) => x.marco.slice(x.marco.indexOf(":") + 1);
+    return [["capitulo:", "Fim de cada capítulo"], ["fase:", "Cada crescimento do Tiro"], ["missao:", "Cada missão"]].map(([p, t]) =>
+      cartao(t, "Quantos jogos chegaram e o tempo de jogo de quem está no meio da fila.", tabela([["", nome], ["Jogos", (l) => num(l.jogos), "n"], ["Tempo de jogo", (l) => tempo(l.ativo_s), "n"]], de(p))));
+  },
+  async jogos() {
+    return cartao("Jogos", "Um por linha, do mais recente ao mais antigo. Aqui não aparece nome nem e-mail.", tabela([
+      ["Jogo", (l) => el("button", { className: "link", onclick: () => abrir("jogo", l.jogo) }, l.jogo.slice(0, 8))], ["Visto", (l) => quando(l.visto_em)], ["Cap.", (l) => num(l.capitulo), "n"], ["Fase", (l) => l.fase],
+      ["Moedas", (l) => num(l.moedas), "n"], ["Tempo", (l) => tempo(l.ativo_s), "n"], ["Sessões", (l) => num(l.sessoes), "n"], ["Passos", (l) => num(l.passos), "n"], ["Aparelho", (l) => l.plataforma], ["Versão", (l) => l.versao]], await pedir("/painel/api/jogos")));
+  },
+  async jogo(uid) {
+    const d = await pedir("/painel/api/jogo?jogo=" + uid);
+    if (!d.jogador) return el("p", {}, "Jogo não encontrado.");
+    const j = d.jogador;
+    return [
+      el("div", { className: "numeros" }, numero(num(j.capitulo), "capítulo"), numero(num(j.moedas), "moedas"), numero(tempo(j.ativo_s), "de jogo"), numero(num(j.passos), "passos")),
+      cartao("Sessões", "Toque para ver tudo o que foi feito, na ordem.", tabela([["Começou", (l) => el("button", { className: "link", onclick: () => abrir("sessao", l.id, uid) }, quando(l.comecou_em))], ["Jogou", (l) => tempo(l.ativo_s), "n"], ["Passos", (l) => num(l.ultimo_n), "n"], ["Aparelho", (l) => l.plataforma], ["Versão", (l) => l.versao]], d.sessoes)),
+      cartao("O que tem, já teve e já gastou", null, tabela([["Recurso", (l) => recurso(l.recurso)], ["Tem", (l) => num(l.tem), "n"], ["Ganhou", (l) => num(l.entrou), "n"], ["Gastou", (l) => num(l.saiu), "n"], ["Última vez", (l) => quando(l.ultimo_em)]], d.estoque)),
+      cartao("Marcos", null, tabela([["Marco", (l) => l.marco], ["Quando", (l) => quando(l.em)], ["Com quanto de jogo", (l) => tempo(l.ativo_s), "n"]], d.marcos)),
+      d.divergencias.length ? cartao("Saldos que não bateram", "O jogo abriu com um valor que o histórico não explica.", tabela([["Quando", (l) => quando(l.em)], ["Recurso", (l) => recurso(l.recurso)], ["Esperado", (l) => num(l.esperado), "n"], ["Veio", (l) => num(l.veio), "n"]], d.divergencias)) : null,
+    ].filter(Boolean);
+  },
+  async sessao(id, uid, depois = 0) {
+    const p = await pedir(`/painel/api/passos?sessao=${id}&depois=${depois}`);
+    return [el("p", {}, el("button", { onclick: () => abrir("jogo", uid) }, "Voltar ao jogo")), cartao("Passo a passo", null, tabela([["#", (l) => num(l.n), "n"],
+      ["Hora", (l) => new Date(l.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })], ["O que fez", (l) => acao(l.tipo)], ["Com o quê", (l) => l.alvo], ["O que mudou", (l) => mudou(l.eco), "solto"], ["Moedas", (l) => num(l.moedas), "n"], ["Tela", (l) => l.onde],
+      ["Mais", (l) => l.dados ?? "", "solto"]], p)), p.length === 500 ? el("button", { onclick: () => abrir("sessao", id, uid, p.at(-1).n) }, "Próximos passos") : null].filter(Boolean);
+  },
+};
+acesso ? abrir("geral") : porta();
+</script>
+</body>
+</html>
