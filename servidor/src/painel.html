@@ -19,6 +19,7 @@ button.link { border: 0; background: none; padding: 0; min-height: 0; color: var
 .cartao { background: var(--papel); border: 1px solid var(--linha); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
 .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .numeros .cartao { margin: 0; } .numeros b { display: block; font-size: 26px; line-height: 1.2; } .numeros span { color: var(--fraca); font-size: 13px; }
+details { margin: 6px 0; } summary { cursor: pointer; font-weight: 600; padding: 4px 0; } details p { margin: 4px 0 4px 14px; }
 .rolar { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th { text-align: left; font-weight: 500; color: var(--fraca); font-size: 13px; } th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--linha); white-space: nowrap; vertical-align: top; }
 td.n, th.n { text-align: right; } td.solto { white-space: normal; min-width: 180px; }
@@ -46,9 +47,36 @@ const num = (n) => Number(n ?? 0).toLocaleString("pt-BR", { maximumFractionDigit
 const quando = (ms) => ms ? new Date(ms).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 const tempo = (s) => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : s >= 60 ? `${Math.round(s / 60)} min` : `${Math.round(s ?? 0)} s`;
 const diaDe = (d) => `${String(d).slice(6)}/${String(d).slice(4, 6)}`;
-const ACOES = { sold: "Vendeu", harvest: "Colheu", plant: "Plantou", feed: "Deu comida", cook: "Cozinhou", collect: "Pegou pronto", build: "Construiu", bought: "Comprou", buy_plot: "Abriu canteiro", prize: "Prêmio", play: "Brincou", pet: "Fez carinho", bathe: "Deu banho", box: "Caixa do Feirante", box_closed: "Mandou a caixa", trick: "Treinou truque", fish: "Pescou", walk: "Passeou", talk: "Conversou", marco: "Marco", tela: "Tela", abriu: "Abriu o jogo", saiu: "Saiu", voltou: "Voltou", sem_motivo: "Sem motivo", give: "Deu ao Tiro", buy_animal: "Comprou animal", find: "Cavou", wish: "Atendeu desejo", buy: "Loja", cook_named: "Cozinhou", lake_place: "Abriu lugar da lagoa", fish_place: "Pescou", yard_gate: "Abriu portão do quintal", trick_show_use: "Show de truques", play_catch: "Chuva de petiscos", replant: "Trocou a planta", photo_open: "Abriu foto" };
+const ACOES = { sold: "Vendeu", harvest: "Colheu", plant: "Plantou", feed: "Deu comida", cook: "Cozinhou", collect: "Pegou pronto", build: "Construiu", bought: "Comprou", buy_plot: "Abriu canteiro", prize: "Prêmio", play: "Brincou", pet: "Fez carinho", bathe: "Deu banho", box: "Caixa do Feirante", box_closed: "Mandou a caixa", trick: "Treinou truque", fish: "Pescou", walk: "Passeou", talk: "Conversou", marco: "Marco", tela: "Tela", abriu: "Abriu o jogo", saiu: "Saiu", voltou: "Voltou", sem_motivo: "Sem motivo", give: "Deu ao Tiro", buy_animal: "Comprou animal", find: "Cavou", wish: "Atendeu desejo", buy: "Loja", cook_named: "Cozinhou", lake_place: "Abriu lugar da lagoa", fish_place: "Pescou", yard_gate: "Abriu portão do quintal", trick_show_use: "Show de truques", play_catch: "Chuva de petiscos", replant: "Trocou a planta", photo_open: "Abriu foto", jogo: "Minijogo", quest: "Missão", open: "Abriu a tela", routine_invent: "Desafio: prato inventado", routine_new_dish: "Desafio: prato novo", dishes_known: "Aprendeu prato", dish_ready: "Prato pronto", fish_hook: "Fisgou", fish_well: "Pescou bem", photos: "Ganhou foto", arrival_box: "Abriu a caixinha", home_tour: "Conheceu a casa", food_lesson_done: "Aprendeu dia e noite", growth_lesson: "Conheceu o crescimento", album_tutorial: "Conheceu o Álbum", week_pier: "Conheceu a lagoa", week_farewell: "Almoço da turma", leash_walk: "Passeou junto", friend_met: "Conheceu amigo", friend_gift: "Deu petisco ao amigo", brush: "Escovou", dig: "Cavou", water: "Regou", activity: "Buscou na Natureza", meal_stored: "Guardou na tigela", box_put: "Pôs prato na caixa", order: "Entregou encomenda" };
 const acao = (t) => ACOES[t] ?? t;
-const recurso = (r) => r === "coins" ? "moedas" : r.replace(/^own:/, "construção ").replace(/^col:/, "coleção ").replace(/^animal:/, "animal ");
+// Os nomes que a pessoa vê no jogo, tirados dos dados dele quando o servidor é montado.
+let N = { missoes: {}, fases: {}, tipos: {}, ingredientes: {}, coisas: {} };
+function coisa(id) {
+  const prato = /^dish_([a-z]+)_(.+)_(\d)$/.exec(id);
+  return prato ? `${N.tipos[prato[1]] ?? prato[1]} de ${prato[2].split("+").map((i) => (N.ingredientes[i] ?? i).toLowerCase()).join(" e ")}` + (prato[3] > 1 ? ` (${prato[3]} estrelas)` : "") : N.coisas[id] ?? id;
+}
+const recurso = (r) => r === "coins" ? "moedas" : r === "plots" ? "canteiros" : /^(own|col|animal):/.test(r) ? ({ own: "construção ", col: "coleção ", animal: "animal " })[r.split(":")[0]] + coisa(r.slice(r.indexOf(":") + 1)) : coisa(r);
+const MINIJOGOS = { bolinha: "Bolinha", chuva: "Chuva de petiscos", corrida: "Corrida", pega_no_ar: "Pega no ar", esconde: "Esconde-esconde", copinhos: "Copinhos", aula: "Aula de truques", show: "Show de truques", treino_nina: "Treino da Nina", passeio: "Passear junto", pesca: "Pesca", caixa: "Caixa do Feirante", cozinhar_junto: "Cozinhar junto" };
+const minijogo = (id) => MINIJOGOS[id] ?? id;
+const partida = (alvo) => { const [j, ...x] = String(alvo).split(":"); return minijogo(j) + (x.length ? ": " + (x[0] === "treino" ? "treino" : coisa(x.join(":"))) : ""); };
+const marco = (m) => m.startsWith("missao:") ? "Missão: " + (N.missoes[m.slice(7)] ?? m.slice(7)) : m.startsWith("capitulo:") ? "Terminou o capítulo " + m.slice(9) : m.startsWith("fase:") ? "Cresceu: " + (N.fases[m.slice(5)] ?? m.slice(5)) : m;
+const estrelas = (n) => n === null || n === undefined ? "" : n === 1 ? "1 estrela" : num(n) + " estrelas";
+// O que cada conta do jogo quer dizer. Conta nova aparece com o nome de dentro até ganhar uma linha aqui.
+const CONTAS = { harvest: "Colheitas", produce: "Coisas que ficaram prontas", feed: "Comidas dadas", sold: "Coisas vendidas", trade: "Vendas", build: "Construções", buy_animal: "Animais comprados", box_closed: "Caixas mandadas", fish: "Peixes", well_fed_day: "Patinhas do dia e noite", play_stars: "Estrelas de brincar (quintal e lagoa)", trick_lesson: "Aulas", trick_learned: "Truques aprendidos", trick_show: "Shows", wish: "Desejos", bathe: "Banhos", pet: "Carinhos", play: "Brincadeiras", dishes_known: "Pratos novos", photos: "Fotos", find: "Achados", walk: "Passeios", leash_walk: "Passeios juntos", brush: "Escovadas", yard_gate: "Portões do quintal" };
+const vezes = (linhas) => linhas.map(([n, q], i) => (i ? ", " : "") + n + " " + num(q));
+function feito(f) {
+  const de = (p) => Object.entries(f).filter(([k]) => k.startsWith(p)).sort((a, b) => b[1] - a[1]).map(([k, q]) => [coisa(k.slice(p.length)), q]);
+  return [["Colheu", de("harvest:")], ["Ficou pronto", de("produce:")], ["Tiro comeu", de("feed:")], ["Também", Object.keys(CONTAS).filter((k) => !["harvest", "produce", "feed"].includes(k) && f[k]).map((k) => [CONTAS[k], f[k]])]]
+    .filter(([, l]) => l.length).map(([t, l]) => el("p", {}, el("b", {}, t + ": "), vezes(l)));
+}
+function mais(l) {
+  if (!l.dados) return "";
+  const d = JSON.parse(l.dados);
+  if (l.tipo === "marco" && l.alvo.startsWith("missao:")) return [`capítulo ${d.cap}`, d.quem && coisa(d.quem), d.jogo !== undefined && `aberta por ${tempo(d.jogo)} de jogo`, d.aberta !== undefined && `${tempo(d.aberta)} no relógio`].filter(Boolean).join(", ");
+  if (l.tipo === "marco" && l.alvo.startsWith("capitulo:")) return [`${tempo(d.t ?? 0)} de jogo, ${num(d.moedas)} moedas. Até aqui:`, ...feito(d.feito ?? {})];
+  if (l.tipo === "jogo") return [d.desistiu && "desistiu", d.pulou && "pulou", d.nivel && `nível ${d.nivel}`, estrelas(d.estrelas), d.pontos !== undefined && `${num(d.pontos)} pontos`, d.objetivo && `objetivo "${d.objetivo}": ${num(d.feito)}`, d.recorde && "recorde", d.s !== undefined && tempo(d.s), d.qtd && `${num(d.qtd)} peixe`, d.cm && `${num(d.cm)} cm`].filter(Boolean).join(", ");
+  return Object.entries(d).map(([k, v]) => `${k} ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ");
+}
 
 let acesso = sessionStorage.getItem("acesso") ?? "";
 async function pedir(rota, metodo = "GET", corpo) {
@@ -80,7 +108,7 @@ function porta() {
     } }, email, senha, el("button", { className: "forte" }, convite ? "Criar acesso" : "Entrar"), aviso)));
 }
 
-const PAGINAS = { geral: "Geral", economia: "Economia", caminho: "Caminho", jogos: "Jogos" };
+const PAGINAS = { geral: "Geral", economia: "Economia", ritmo: "Ritmo", caminho: "Caminho", jogos: "Jogos" };
 let dias = 30;
 async function abrir(pagina, ...mais) {
   const corpo = el("div", {}, el("p", {}, "Carregando..."));
@@ -88,7 +116,7 @@ async function abrir(pagina, ...mais) {
     el("nav", {}, Object.entries(PAGINAS).map(([id, nome]) => el("button", { "aria-current": String(id === pagina), onclick: () => abrir(id) }, nome))),
     el("select", { "aria-label": "Período", onchange: (e) => { dias = Number(e.target.value); abrir(pagina, ...mais); } },
       [[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, t]) => el("option", { value: d, selected: d === dias }, t)))), corpo);
-  try { corpo.replaceChildren(...[await VER[pagina](...mais)].flat()); } catch (x) { corpo.replaceChildren(el("p", { className: "erro" }, x.message)); }
+  try { if (!N.carregado) N = { ...await pedir("/painel/api/nomes"), carregado: true }; corpo.replaceChildren(...[await VER[pagina](...mais)].flat()); } catch (x) { corpo.replaceChildren(el("p", { className: "erro" }, x.message)); }
 }
 
 const cartao = (titulo, texto, ...d) => el("section", { className: "cartao" }, el("h2", {}, titulo), texto ? el("p", {}, texto) : null, ...d);
@@ -134,9 +162,21 @@ const VER = {
   async caminho() {
     const m = await pedir("/painel/api/marcos");
     const de = (p) => m.filter((x) => x.marco.startsWith(p)).sort((a, b) => a.ativo_s - b.ativo_s);
-    const nome = (x) => x.marco.slice(x.marco.indexOf(":") + 1);
+    const nome = (x) => marco(x.marco).replace(/^(Missão|Cresceu): /, "");
     return [["capitulo:", "Fim de cada capítulo"], ["fase:", "Cada crescimento do Tiro"], ["missao:", "Cada missão"]].map(([p, t]) =>
       cartao(t, "Quantos jogos chegaram e o tempo de jogo de quem está no meio da fila.", tabela([["", nome], ["Jogos", (l) => num(l.jogos), "n"], ["Tempo de jogo", (l) => tempo(l.ativo_s), "n"]], de(p))));
+  },
+  async ritmo(uid = "") {
+    const d = await pedir(`/painel/api/ritmo?dias=${dias}&jogo=${uid}`);
+    return [
+      uid ? el("p", {}, el("button", { onclick: () => abrir("jogo", uid) }, "Voltar ao jogo")) : null,
+      cartao("Capítulos", uid ? "Só este jogo." : `O tempo é o de quem está no meio da fila; o resto é a média. ${num(d.jogos)} jogos no período.`, tabela([["Capítulo", (l) => num(l.capitulo), "n"], ["Jogos", (l) => num(l.jogos), "n"], ["Jogando", (l) => tempo(l.jogado), "n"], ["No relógio", (l) => tempo(l.passou), "n"],
+        ["Missões", (l) => num(l.missoes), "n"], ["Partidas", (l) => num(l.partidas), "n"], ["Estrelas", (l) => num(l.estrelas), "n"], ["Moedas no fim", (l) => num(l.moedas), "n"]], d.capitulos)),
+      cartao("O que se faz em cada capítulo", uid ? null : "Média por jogo.", ...d.capitulos.map((c) => el("details", { open: d.capitulos.length < 3 }, el("summary", {}, `Capítulo ${c.capitulo}`), feito(c.feito)))),
+      cartao("Minijogos", "Tentativas = em qual partida saíram as 3 estrelas pela primeira vez, entre quem conseguiu.", tabela([["Jogo", (l) => minijogo(l.minijogo)], ["Nível", (l) => l.nivel ? num(l.nivel) : "", "n"], ["Jogos", (l) => num(l.jogos), "n"], ["Partidas", (l) => num(l.partidas), "n"],
+        ["Estrelas", (l) => l.estrelas === null ? "" : num(l.estrelas), "n"], ["Tentativas", (l) => l.tres === null ? "" : num(l.tres), "n"], ["Desistiu", (l) => num(100 * l.desistiu) + "%", "n"], ["Dura", (l) => l.segundos === null ? "" : tempo(l.segundos), "n"]], d.minijogos)),
+      cartao("Missões", "Quanto tempo cada uma ficou aberta, no jogo do meio da fila.", tabela([["Cap.", (l) => num(l.cap), "n"], ["Missão", (l) => N.missoes[l.missao] ?? l.missao], ["De quem", (l) => l.quem ? coisa(l.quem) : ""], ["Jogos", (l) => num(l.jogos), "n"], ["Jogando", (l) => tempo(l.jogando), "n"], ["No relógio", (l) => tempo(l.aberta), "n"]], d.missoes)),
+    ].filter(Boolean);
   },
   async jogos() {
     return cartao("Jogos", "Um por linha, do mais recente ao mais antigo. Aqui não aparece nome nem e-mail.", tabela([
@@ -150,16 +190,18 @@ const VER = {
     return [
       el("div", { className: "numeros" }, numero(num(j.capitulo), "capítulo"), numero(num(j.moedas), "moedas"), numero(tempo(j.ativo_s), "de jogo"), numero(num(j.passos), "passos")),
       cartao("Sessões", "Toque para ver tudo o que foi feito, na ordem.", tabela([["Começou", (l) => el("button", { className: "link", onclick: () => abrir("sessao", l.id, uid) }, quando(l.comecou_em))], ["Jogou", (l) => tempo(l.ativo_s), "n"], ["Passos", (l) => num(l.ultimo_n), "n"], ["Aparelho", (l) => l.plataforma], ["Versão", (l) => l.versao]], d.sessoes)),
+      el("p", {}, el("button", { onclick: () => abrir("ritmo", uid) }, "Ver o ritmo deste jogo")),
+      cartao("Minijogos", "Da partida mais recente para a mais antiga.", tabela([["Quando", (l) => quando(l.em)], ["Jogo", (l) => partida(l.minijogo + (l.alvo ? ":" + l.alvo : ""))], ["Cap.", (l) => num(l.capitulo), "n"], ["Nível", (l) => l.nivel ? num(l.nivel) : "", "n"], ["Estrelas", (l) => l.desistiu ? "desistiu" : l.estrelas ?? "", "n"], ["Pontos", (l) => l.pontos ? num(l.pontos) : "", "n"], ["Durou", (l) => tempo(l.segundos), "n"]], d.partidas)),
       cartao("O que tem, já teve e já gastou", null, tabela([["Recurso", (l) => recurso(l.recurso)], ["Tem", (l) => num(l.tem), "n"], ["Ganhou", (l) => num(l.entrou), "n"], ["Gastou", (l) => num(l.saiu), "n"], ["Última vez", (l) => quando(l.ultimo_em)]], d.estoque)),
-      cartao("Marcos", null, tabela([["Marco", (l) => l.marco], ["Quando", (l) => quando(l.em)], ["Com quanto de jogo", (l) => tempo(l.ativo_s), "n"]], d.marcos)),
+      cartao("Marcos", null, tabela([["Marco", (l) => marco(l.marco)], ["Quando", (l) => quando(l.em)], ["Com quanto de jogo", (l) => tempo(l.ativo_s), "n"]], d.marcos)),
       d.divergencias.length ? cartao("Saldos que não bateram", "O jogo abriu com um valor que o histórico não explica.", tabela([["Quando", (l) => quando(l.em)], ["Recurso", (l) => recurso(l.recurso)], ["Esperado", (l) => num(l.esperado), "n"], ["Veio", (l) => num(l.veio), "n"]], d.divergencias)) : null,
     ].filter(Boolean);
   },
   async sessao(id, uid, depois = 0) {
     const p = await pedir(`/painel/api/passos?sessao=${id}&depois=${depois}`);
     return [el("p", {}, el("button", { onclick: () => abrir("jogo", uid) }, "Voltar ao jogo")), cartao("Passo a passo", null, tabela([["#", (l) => num(l.n), "n"],
-      ["Hora", (l) => new Date(l.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })], ["O que fez", (l) => acao(l.tipo)], ["Com o quê", (l) => l.alvo], ["O que mudou", (l) => mudou(l.eco), "solto"], ["Moedas", (l) => num(l.moedas), "n"], ["Tela", (l) => l.onde],
-      ["Mais", (l) => l.dados ?? "", "solto"]], p)), p.length === 500 ? el("button", { onclick: () => abrir("sessao", id, uid, p.at(-1).n) }, "Próximos passos") : null].filter(Boolean);
+      ["Hora", (l) => new Date(l.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })], ["O que fez", (l) => acao(l.tipo)], ["Com o quê", (l) => l.tipo === "marco" ? marco(l.alvo) : l.tipo === "jogo" ? partida(l.alvo) : l.tipo === "quest" || l.tipo === "prize" ? N.missoes[l.alvo] ?? l.alvo : coisa(l.alvo ?? "")], ["O que mudou", (l) => mudou(l.eco), "solto"], ["Moedas", (l) => num(l.moedas), "n"], ["Tela", (l) => l.onde],
+      ["Mais", mais, "solto"]], p)), p.length === 500 ? el("button", { onclick: () => abrir("sessao", id, uid, p.at(-1).n) }, "Próximos passos") : null].filter(Boolean);
   },
 };
 acesso ? abrir("geral") : porta();

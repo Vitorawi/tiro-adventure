@@ -20,11 +20,10 @@ func _run() -> void:
 	rec.clock = func() -> int: return int(state.now() * 1000.0)
 	rec.begin(0)
 	state.count_tap = rec.tap
+	state.play_tap = rec.play
 	var events := root.get_node("Events")
 	events.state_changed.connect(rec.close)
-	events.chapter_completed.connect(func(i: int) -> void: rec.note("marco", "capitulo:%d" % i))
 	events.grew.connect(func(p: String) -> void: rec.note("marco", "fase:" + p))
-	events.quest_completed.connect(func(id: String) -> void: rec.note("marco", "missao:" + id))
 	var bot = load("res://tests/helpers/week_session_route.gd").new(state, root.get_node("Database"), Callable())
 	bot.measure_sessions(profile)
 	var kinds := {}

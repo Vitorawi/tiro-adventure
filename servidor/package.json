@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "montar": "esbuild src/index.ts --bundle --format=esm --target=es2024 --loader:.html=text --external:cloudflare:* --outfile=montado/index.js",
+    "nomes": "node nomes.mjs",
+    "montar": "node nomes.mjs && esbuild src/index.ts --bundle --format=esm --target=es2024 --loader:.html=text --external:cloudflare:* --outfile=montado/index.js",
     "tipos": "tsc --noEmit",
-    "testar": "npm run montar && node --test test/*.test.mjs",
+    "testar": "npm run montar && node --test --test-force-exit test/*.test.mjs",
     "local": "wrangler dev --env dev"
   },
   "devDependencies": {

@@ -199,6 +199,8 @@ func cancel() -> void:
 	# No cartão final nada se perde: fechar por qualquer motivo guarda o prato.
 	if phase == "done":
 		_commit()
+	else:
+		_note("quit")
 	if GameState.week.tutorial.erase("cooking"):
 		Events.week_tutorial_changed.emit()
 	_close()
@@ -209,6 +211,7 @@ func skip() -> void:
 	if closing or _committed or phase == "done":
 		return
 	_committed = true
+	_note("quit", {"pulou": 1})
 	var err := str((spec.cook as Callable).call(1, false))
 	if err != "":
 		Events.toast_requested.emit(err)
@@ -319,6 +322,12 @@ func _begin() -> void:
 	_help_button.visible = true
 	_quit_button.visible = true
 	chef.enter()
+	_note("open", {"nivel": _level()})
+
+
+## Cada rodada do fogão é uma partida no histórico.
+func _note(phase_name: String, data: Dictionary = {}) -> void:
+	GameState.note_play(phase_name, "cozinhar_junto:" + str(spec.get("output", spec.get("name", ""))), data)
 
 
 func play_again() -> void:
@@ -437,6 +446,7 @@ func _finish_round() -> void:
 	run.drop_finger()
 	last_stars = run.stars()
 	best_stars = maxi(best_stars, last_stars)
+	_note("end", {"estrelas": last_stars, "pontos": roundi(run.score)})
 	_help_button.visible = false
 	_quit_button.visible = false
 	chef.react("cheer" if last_stars >= 2 else "happy")

@@ -28,6 +28,8 @@ var _owned: Dictionary = {}
 var _collection: Dictionary = {}
 var _animals: Dictionary = {}
 var _plots := 0
+## A partida de minijogo aberta: {what, at, data}.
+var _play: Dictionary = {}
 
 
 func _init(state: Node, config: Dictionary) -> void:
@@ -103,6 +105,47 @@ func close() -> void:
 	var name := _name_of(_counts)
 	_push(at, name[0], name[1], eco if not eco.is_empty() else 0, _counts if not _counts.is_empty() else 0, 0)
 	_counts = {}
+
+
+## Partidas, missões e capítulos, contados por `GameState.note_play`. Uma partida é UM passo só, ao acabar: `jogo`, com o
+## minijogo no alvo e nivel, estrelas, pontos e segundos nos dados (`desistiu` se a pessoa saiu no meio).
+func play(phase: String, what: String, data: Dictionary) -> void:
+	match phase:
+		"open":
+			_end_play({"desistiu": 1})
+			_play = {"what": what, "at": _tick(), "data": data.duplicate()}
+		"end":
+			if str(_play.get("what", "")) != what:
+				_play = {"what": what, "data": {}}  # jogos sem começo marcado (a caixa do Feirante)
+			_end_play(data)
+		"quit":
+			if str(_play.get("what", "")) == what:
+				_end_play(data.merged({"desistiu": 1}))
+		"mission":
+			note("marco", "missao:" + what, data)
+		"chapter":
+			note("marco", "capitulo:" + what, data)
+
+
+func _end_play(result: Dictionary) -> void:
+	if _play.is_empty():
+		return
+	var data: Dictionary = (_play.data as Dictionary).merged(result, true)
+	data["cap"] = _state.progress.chapter_index()
+	if _play.has("at"):
+		data["s"] = snappedf(maxi(0, _tick() - int(_play.at)) / 1000.0, 0.1)
+	note("jogo", str(_play.what), data)
+	_play = {}
+
+
+## O aplicativo ficou em segundo plano: esse tempo não é da partida.
+func shift_play(msec: int) -> void:
+	if _play.has("at"):
+		_play.at = int(_play.at) + msec
+
+
+func drop_play() -> void:
+	_play = {}
 
 
 static func _amount(value: Variant) -> int:

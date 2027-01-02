@@ -1,6 +1,8 @@
 import type { Ambiente } from "./ambiente";
 import { exigir, frear } from "./contas";
 import { selo, guardarSenha, iguais } from "./cripto";
+import nomes from "./nomes.json";
+import { ritmo } from "./ritmo";
 import { dia, inteiro, json, lerJson, Recusa, texto } from "./http";
 
 /** Consultas do painel. Só leitura, só para contas com papel "equipe". */
@@ -33,6 +35,10 @@ export async function painel(amb: Ambiente, pedido: Request, url: URL): Promise<
         `SELECT marco, max(total) AS jogos, avg(ativo_s) AS ativo_s, min(em) AS primeiro FROM (
            SELECT marco, ativo_s, em, row_number() OVER (PARTITION BY marco ORDER BY ativo_s) AS i, count(*) OVER (PARTITION BY marco) AS total
            FROM marcos) WHERE i IN ((total + 1) / 2, (total + 2) / 2) GROUP BY marco ORDER BY jogos DESC, ativo_s`));
+    case "nomes":
+      return json(nomes);
+    case "ritmo":
+      return json(await ritmo(H, jogo, Date.now() - dias * 86_400_000));
     case "economia":
       return json({
         recursos: await todos("SELECT recurso, sum(entrou) AS entrou, sum(saiu) AS saiu, sum(vezes) AS vezes FROM economia_dia WHERE dia >= ? GROUP BY recurso ORDER BY sum(vezes) DESC LIMIT 200", desde),
@@ -45,7 +51,8 @@ export async function painel(amb: Ambiente, pedido: Request, url: URL): Promise<
         jogador: (await todos("SELECT * FROM jogadores WHERE jogo = ?", jogo))[0] ?? null,
         sessoes: await todos("SELECT id, comecou_em, visto_em, terminou_em, ativo_s, ultimo_n, versao, plataforma FROM sessoes WHERE jogo = ? ORDER BY comecou_em DESC LIMIT 200", jogo),
         estoque: await todos("SELECT recurso, tem, entrou, saiu, primeiro_em, ultimo_em FROM estoque WHERE jogo = ? ORDER BY ultimo_em DESC", jogo),
-        marcos: await todos("SELECT marco, em, ativo_s FROM marcos WHERE jogo = ? ORDER BY em", jogo),
+        marcos: await todos("SELECT marco, em, ativo_s, dados FROM marcos WHERE jogo = ? ORDER BY em", jogo),
+        partidas: await todos("SELECT em, minijogo, alvo, capitulo, nivel, estrelas, pontos, segundos, desistiu FROM partidas WHERE jogo = ? ORDER BY em DESC LIMIT 300", jogo),
         divergencias: await todos("SELECT em, recurso, esperado, veio FROM divergencias WHERE jogo = ? ORDER BY em DESC LIMIT 100", jogo),
       });
     case "passos":

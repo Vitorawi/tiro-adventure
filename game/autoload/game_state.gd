@@ -25,6 +25,10 @@ var coins: int = 0
 var game_id := ""
 ## Quem quer saber dos contadores que andam (Cloud). Vazio = ninguém; não entra no save.
 var count_tap := Callable()
+## Quem quer saber de cada partida, missão e capítulo (Cloud). Vazio = ninguém; não entra no save.
+var play_tap := Callable()
+## Segundos de jogo de verdade deste jogo (com a pessoa mexendo). Quem soma é a Cloud; vai no save como campo a mais.
+var played_s := 0.0
 ## Quando saiu o último aviso de retirada parcial (não salvo): avisos seguidos viram um só.
 var _partial_notice_at := -100000
 ## Último recolhimento de coletas da Natureza (não salvo): alimenta a animação de recolher.
@@ -126,12 +130,70 @@ func _tell(key: String) -> void:
 		count_tap.call(key, 1)
 
 
+## Conta ao histórico uma partida de minijogo: `open` ao começar, `end` com o resultado, `quit` se a pessoa desistiu.
+## `what` = o jogo ("bolinha") ou o jogo e o que se jogou ("passeio:park_loop"). Minijogo novo: só chamar isto.
+func note_play(phase: String, what: String, data: Dictionary = {}) -> void:
+	if play_tap.is_valid():
+		play_tap.call(phase, what, data)
+
+
+## Os nomes das brincadeiras do quintal no histórico.
+const YARD_NAMES := {"ball": "bolinha", "catch": "chuva", "run": "corrida", "air": "pega_no_ar", "hide": "esconde"}
+
+
+func _note_yard(phase: String, kind: String, level: int, result: Dictionary = {}) -> void:
+	var data := {}
+	if level > 0:
+		data["nivel"] = level
+	if phase == "end":
+		data["pontos"] = int(result.get("score", 0))
+		if result.has("paws"):
+			data["estrelas"] = int(result.paws)
+			data["objetivo"] = str((result.get("goal", {}) as Dictionary).get("name", ""))
+			data["feito"] = int(result.get("goal_have", 0))
+			data["novas"] = maxi(0, int(result.get("stars", 0)) - int(result.get("stars_before", 0)))
+			data["recorde"] = int(bool(result.get("new_record", false)))
+			data["subiu"] = int(bool(result.get("level_up", false)))
+		if result.has("duo"):
+			data["amigo"] = str(result.duo)
+	note_play(phase, str(YARD_NAMES.get(kind, kind)), data)
+
+
+## Missão feita: quanto tempo ela ficou aberta (`aberta`, de relógio) e quanto disso foi jogando (`jogo`).
+func _note_mission(id: String, chapter: int) -> void:
+	if not play_tap.is_valid():
+		return
+	var quest: Dictionary = Database.quests[id]
+	var data := {"cap": chapter, "tipo": str(quest.get("kind", "side")), "quem": str(quest.get("npc", "")), "t": int(played_s)}
+	if quest.has("shared_with"):
+		data["junto"] = str(quest.shared_with)
+	for line: String in progress.steps:
+		var step: Dictionary = progress.steps[line]
+		if str(step.get("quest", "")) == id and step.has("at"):
+			data["aberta"] = maxi(0, int(now()) - int(step.at))
+			data["jogo"] = maxi(0, int(played_s) - int(step.get("t", 0)))
+	note_play("mission", id, data)
+
+
+## Capítulo fechado: o retrato do jogo naquele momento (a diferença entre dois capítulos é o que se fez num deles).
+func _note_chapter(chapter: int) -> void:
+	if not play_tap.is_valid():
+		return
+	var done := {}
+	for key: String in progress.stats:
+		var parts := key.split(":")
+		if parts.size() == 1 or (parts.size() == 2 and parts[0] in ["harvest", "produce", "feed"]):
+			done[key] = progress.stat(key)
+	note_play("chapter", str(chapter), {"cap": chapter, "t": int(played_s), "moedas": coins, "fase": growth.phase, "feito": done})
+
+
 static func _new_game_id() -> String:
 	return Crypto.new().generate_random_bytes(16).hex_encode()
 
 
 func reset() -> void:
 	game_id = _new_game_id()
+	played_s = 0.0
 	_week_story_clock = ""
 	_hunger_key = ""
 	_dev_belly_off = false
@@ -1045,6 +1107,7 @@ func start_trick_lesson(id: String) -> String:
 		_trick_lesson = {"id": id, "plan": TrickPlay.plan("lesson", trick_level(id) + 1, seed, {"trick": id,
 				"tricks": learned_lesson_tricks(), "teach": teach, "fresh": trick_level(id) == 0,
 				"first_ever": learned_lesson_tricks().is_empty()})}
+		note_play("open", "aula:" + id, {"nivel": trick_level(id) + 1})
 	return error
 
 
@@ -1056,6 +1119,7 @@ func trick_lesson_plan() -> Dictionary:
 func cancel_trick_lesson(id: String) -> void:
 	if _trick_lesson.get("id", "") == id:
 		_trick_lesson.clear()
+		note_play("quit", "aula:" + id)
 
 
 ## Confere o relatório e refaz a partida (usa a `Run` da tela só se for a mesma semente e estiver terminada).
@@ -1105,6 +1169,8 @@ func trick_lesson_finish(id: String, report: Dictionary, live: TrickPlay.Run = n
 		Events.trick_learned.emit(id)
 	var thresholds: Array = Database.growth.trick_levels.thresholds
 	var need := int(thresholds[mini(level, thresholds.size() - 1)])
+	note_play("end", "aula:" + id, {"nivel": previous + 1, "estrelas": stars, "pontos": points, "acertos": int(run.counts.hits),
+			"perfeitos": int(run.counts.perfect), "subiu": int(previous < level)})
 	return {"stars": stars, "points": points, "hits": int(run.counts.hits), "perfect": int(run.counts.perfect), "chain": int(run.counts.chain), "level": level, "level_up": previous < level, "learned": learned,
 			"have": mini(progress.stat("trick:" + id), need), "need": need, "results": results}
 
@@ -1172,10 +1238,13 @@ func start_trick_show(_length: int = 0) -> Dictionary:
 			teach.append(kind)
 	var plan := TrickPlay.plan("show", level, randi() % 1000000000, {"tricks": trick_show_tricks(), "teach": teach})
 	_trick_show = {"plan": plan}
+	note_play("open", "show", {"nivel": level})
 	return {"plan": plan.duplicate(true), "level": level, "first_today": _show_first_today()}
 
 
 func cancel_trick_show() -> void:
+	if not _trick_show.is_empty():
+		note_play("quit", "show")
 	_trick_show.clear()
 
 
@@ -1195,7 +1264,7 @@ func trick_show_finish(report: Dictionary, live: TrickPlay.Run = null) -> Dictio
 	var run := _trick_replay(plan, report, live)
 	if run == null:
 		return {"error": "Esse show não valeu. Tente de novo."}
-	cancel_trick_show()
+	_trick_show.clear()
 	var rules: Dictionary = Database.progression.trick_settings.show
 	var data := TrickPlay.data()
 	var level := int(plan.level)
@@ -1265,6 +1334,8 @@ func trick_show_finish(report: Dictionary, live: TrickPlay.Run = null) -> Dictio
 	for owned: String in _show_owned_ids():
 		if owned not in owned_before:
 			new_hats.append(owned)
+	note_play("end", "show", {"nivel": level, "estrelas": paws, "pontos": run.score, "recorde": int(new_record),
+			"subiu": int(trick_show_level() > level)})
 	_changed()
 	return {"score": run.score, "best": int(week.play.show_best), "new_record": new_record, "paws": paws,
 			"played_level": level, "level": trick_show_level(), "level_up": level_up, "level_coins": level_coins,
@@ -1636,6 +1707,7 @@ func hide_and_seek(item: String) -> String:
 	if error != "": return error
 	inventory.remove(item)
 	hide_pending = true
+	note_play("open", "copinhos")
 	_changed()
 	return ""
 
@@ -1648,6 +1720,7 @@ func finish_hide_and_seek(found: bool) -> int:
 	dog.apply(Database.actions.get("hide", {}), now())
 	_count("hide")
 	if found: _count("hide_found")
+	note_play("end", "copinhos", {"estrelas": int(found)})
 	var gained := _moment_source("hide")
 	_changed()
 	Events.dog_action.emit(&"hide")
@@ -1899,6 +1972,7 @@ func start_yard_round(kind: String, level: int = 0) -> Dictionary:
 		_plan_yard_rain()
 	elif kind == "run":
 		_plan_yard_run()
+	_note_yard("open", kind, int(_yard_round.get("level", 0)))
 	return _yard_round.duplicate(true)
 
 
@@ -2003,11 +2077,13 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 			"paws": paws, "level": yard_ball_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
 			"stars": yard_stage_stars("ball", level), "stars_before": stars_before,
 			"new_record": run.score > previous, "brought": run.tiro_brought, "friend_brought": run.friend_brought, "throws": run.throws}, true)
+	_note_yard("end", "ball", level, result.merged({"score": run.score}))
 	return result
 
 
 func cancel_yard_round(id: int) -> void:
 	if _yard_round.get("id") == id:
+		_note_yard("quit", str(_yard_round.kind), 0)
 		_yard_round.clear()
 
 
@@ -2627,6 +2703,7 @@ func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) ->
 			"paws": paws, "level": yard_rain_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
 			"stars": yard_stage_stars("catch", level), "stars_before": stars_before,
 			"new_record": run.score > previous, "pot": run.pot_items, "deliveries": run.deliveries}, true)
+	_note_yard("end", "catch", level, result.merged({"score": run.score}))
 	return result
 
 
@@ -2788,6 +2865,7 @@ func yard_run_finish(id: int, report: Dictionary, live: YardRun.Run = null) -> D
 			"paws": paws, "level": yard_run_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
 			"stars": yard_stage_stars("run", level), "stars_before": stars_before,
 			"new_record": run.score > previous, "game": "run", "hearts": run.hearts, "words": run.words}, true)
+	_note_yard("end", "run", level, result.merged({"score": run.score}))
 	return result
 
 
@@ -2806,7 +2884,10 @@ func yard_arcade_finish(id: int, score: int) -> Dictionary:
 	var cap := ceili(minf(elapsed, float(rules.seconds) + 5.0) * float(rules.max_per_second))
 	_yard_round.score = clampi(score, 0, cap)
 	_yard_round.turn = 1
-	return _finish_yard_round()
+	var points := int(_yard_round.score)
+	var result := _finish_yard_round()
+	_note_yard("end", kind, 0, result.merged({"score": points}))
+	return result
 
 
 func yard_find(id: int, spot: int) -> Dictionary:
@@ -2816,6 +2897,7 @@ func yard_find(id: int, spot: int) -> Dictionary:
 	if spot != int(_yard_round.hideout): return {"found": false}
 	var result := _finish_yard_round()
 	result.found = true
+	_note_yard("end", "hide", 0, result)
 	return result
 
 
@@ -5670,6 +5752,8 @@ func box_send(few: bool = false) -> Dictionary:
 		box["gift"] = _box_gift(int(view.n))
 		_count("box_full")
 	_count("box_closed")
+	note_play("end", "caixa", {"nivel": int(view.level), "estrelas": stars, "moedas": pay, "dicas": int(view.paid),
+			"faltou": int(short), "subiu": int(int(after.level) > int(view.level))})
 	# A caixa também é uma entrega: o que já contava as entregas dele continua contando.
 	for counter: String in ["cart_delivery", "trade", "orders"]:
 		_count(counter)
@@ -6860,6 +6944,8 @@ func _finish_quest(id: String, grant_reward: bool = true, instant: bool = false)
 		if current != "" and str(Database.quests[current].get("shared_with", "")) == id:
 			main_step = current
 	progress.claimed_quests[id] = true
+	if not instant:
+		_note_mission(id, chapter)
 	_just_completed.append(id)
 	if grant_reward and not quest.has("shared_with"):
 		if instant:
@@ -6888,6 +6974,8 @@ func _finish_quest(id: String, grant_reward: bool = true, instant: bool = false)
 				var steps := progress.main_quests(chapter)
 				_queue_prize({"id": box, "kind": "chapter", "chapter": chapter,
 					"npc": str(Database.quests[steps.back()].get("npc", "")), "rewards": rewards})
+			if not instant:
+				_note_chapter(chapter)
 			Events.chapter_completed.emit(chapter)
 
 
@@ -10135,6 +10223,7 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 	if not aids.is_empty():
 		plan["aids"] = aids
 	park.leash_open = {"id": id, "route": route, "seed": seed, "started_at": now(), "plan": plan.duplicate(true), "energy": energy, "story": plan.story.duplicate(true)}
+	note_play("open", "passeio:" + route, {"nivel": level, "amigo": str(plan.get("buddy", {}).get("id", ""))})
 	_changed()
 	return plan
 
@@ -10298,12 +10387,14 @@ func start_leash_training() -> Dictionary:
 	var error := leash_training_error()
 	if error != "":
 		return {"error": error}
+	note_play("open", "passeio:treino")
 	return LeashCourse.training_plan()
 
 
 ## Fim do treino: conta `leash_training` (a missão "Treino na coleira") e as dicas de pulo duplo e abaixar já foram ensinadas.
 func finish_leash_training() -> String:
 	_count("leash_training")
+	note_play("end", "passeio:treino")
 	for id: String in ["double", "duck"]:
 		progress.seen["leash_hint:" + id] = true
 	_changed()
@@ -10493,6 +10584,9 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 			"bones": int(report.get("course", {}).get("bones", 0)), "bones_total": events.filter(func(e: Dictionary) -> bool: return str(e.kind) == "bone").size() if plan.has("course") else 0, "treats": int(report.get("course", {}).get("treats", 0)),
 			"level": played_level, "level_new": level_new, "level_gift": level_gift, "level_after": leash_level(route), "level_hint": level_hint, "tutorial": tutorial}
 	park.leash_open = {}
+	note_play("end", "passeio:" + route, {"nivel": played_level, "estrelas": paws, "pontos": int(tally.score), "combo": int(tally.max_combo),
+			"cedo": int(early), "andou": snappedf(walked, 0.01), "ossos": int(result.bones), "subiu": int(leash_level(route) > played_level),
+			"recorde": int(new_record), "coragem": int(result.courage)})
 	Events.leash_walk_finished.emit(result)
 	_changed()
 	if int(result.coins) > 0:
@@ -10507,6 +10601,7 @@ func cancel_leash_walk(id: String) -> String:
 		return "Esse passeio não está aberto"
 	dog.apply({"energy": float(open.get("energy", 0))}, now())
 	park.leash_open = {}
+	note_play("quit", "passeio:" + str(open.get("route", "")))
 	_changed()
 	return ""
 
@@ -11357,6 +11452,7 @@ func lake_hook(i: int) -> String:
 	var c := {"lake": true, "seed": int(plan.seed), "n": int(plan.n), "bait": bait, "rod": str(plan.rod), "fish": id,
 			"state": "fighting", "spent": false, "chest": false, "at": now(), "i": i}
 	fishing.cast = c
+	note_play("open", "pesca:" + id, {"isca": bait, "vara": str(plan.rod), "estrelas_antes": _star_sum(lake_fish_stars(id))})
 	if bool(row.get("shiny", false)):
 		c["shiny"] = true
 		fishing.shiny["visit"] = ""  # o raro só dá uma chance
@@ -11514,8 +11610,23 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 	for float_name: String in _lake_float_ids():
 		if float_name not in floats_before:
 			out.new_floats.append(float_name)
+	note_play("end", "pesca:" + id, _lake_note(out))
 	_changed()
 	return out
+
+
+func _star_sum(stars: Array) -> int:
+	return stars.reduce(func(sum: int, on: Variant) -> int: return sum + int(bool(on)), 0)
+
+
+func _lake_note(out: Dictionary) -> Dictionary:
+	var data := {"pegou": int(bool(out.caught)), "raro": int(bool(out.get("shiny", false)))}
+	if bool(out.caught):
+		data.merge({"estrelas": _star_sum(LakeStars.earned(str(out.fish), out)) if not bool(out.legend) else 0, "novas": (out.new_stars as Array).size(),
+				"cm": snappedf(float(out.cm), 0.1), "tamanho": str(out["class"]), "qtd": int(out.qty), "recorde": int(bool(out.get("record", false)))})
+	else:
+		data["porque"] = str(out.get("why", ""))
+	return data
 
 
 ## Sair da lagoa: recolhe a linha (devolve a isca se já tinha fisgado) e zera a sequência. Um peixe que espera
@@ -11523,6 +11634,8 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 func cancel_lake() -> void:
 	var c: Dictionary = fishing.cast
 	if bool(c.get("lake", false)) and not c.has("pending_result"):
+		if str(c.get("state", "")) == "fighting":
+			note_play("quit", "pesca:" + str(c.get("fish", "")))
 		cancel_fishing()
 	_lake = {}
 	fishing.streak = 0
@@ -12969,6 +13082,7 @@ func to_dict() -> Dictionary:
 		station_data[id] = stations[id].to_dict()
 	return {
 		"game_id": game_id,
+		"played_s": int(played_s),
 		"dog": dog.to_dict(),
 		"inventory": inventory.to_dict(),
 		"stations": station_data,
@@ -13032,6 +13146,7 @@ func from_dict(data: Dictionary) -> void:
 	# Saves anteriores à expansão mantêm todos os canteiros que já possuíam (ver SaveManager._migrate).
 	unlocked_plots = clampi(int(data.get("unlocked_plots", maxi(plots.size(), int(Database.farm.get("initial_plots", 3))))), 0, int(Database.farm.corn_plot))
 	_ensure_plots()
+	played_s = float(data.get("played_s", 0.0))
 	game_id = str(data.get("game_id", ""))
 	if game_id.length() != 32:
 		game_id = _new_game_id()  # save de antes da nuvem ganha o número dele agora
@@ -13223,7 +13338,7 @@ func _sync_step() -> void:
 				if not base.has(key):
 					kept.erase(key)
 			continue
-		progress.steps[line] = {"quest": current, "base": base}
+		progress.steps[line] = {"quest": current, "base": base, "at": int(now()), "t": int(played_s)}
 
 
 ## Conclui só o passo principal atual, com as mesmas recompensas e sinais.

@@ -108,6 +108,7 @@ func _begin_round() -> void:
 	if error != "":
 		_feedback.text = error
 		return
+	GameState.note_play("open", "treino_nina:" + trick_id)
 	hits = 0
 	_round_over = false
 	_button.hide()
@@ -171,6 +172,7 @@ func _on_finished(_results: Array) -> void:
 	if _done or _round_over:
 		return
 	_round_over = true
+	GameState.note_play("end", "treino_nina:" + trick_id, {"estrelas": int(hits >= int(Database.progression.trick_settings.hits)), "acertos": hits})
 	if hits >= int(Database.progression.trick_settings.hits):
 		attempt()
 	else:

@@ -167,10 +167,45 @@ test("painel: convite vale uma vez e só a equipe entra", async () => {
   assert.equal((await aceitar("convite-1", "chefe@exemplo.test")).ok, true);
   assert.equal((await aceitar("convite-1", "outro@exemplo.test")).status, 401);
   const { acesso } = await s.chamar("POST", "/v1/conta/entrar", { email: "chefe@exemplo.test", senha: "senha-da-equipe", aparelho: s.aparelho() });
-  for (const r of ["geral", "marcos", "economia", "jogos", "jogo?jogo=x", "passos?sessao=1"])
+  for (const r of ["geral", "marcos", "economia", "jogos", "jogo?jogo=x", "passos?sessao=1", "ritmo", "ritmo?jogo=x", "nomes"])
     assert.equal((await s.chamar("GET", "/painel/api/" + r, undefined, acesso)).status, 200, r);
   assert.equal((await s.chamar("GET", "/painel/api/geral", undefined, await entrar())).status, 403);
   assert.equal((await s.chamar("GET", "/painel/api/geral")).status, 401);
+});
+
+test("ritmo: cada missão, capítulo e partida vira número no painel", async () => {
+  const agora = Date.now() - 1_000_000;
+  const passo = (n, seg, tipo, alvo, dados) => [n, seg * 1000, tipo, alvo, "pet", 0, 0, 0, dados];
+  const umJogo = async (folga) => {
+    const jogo = novo();
+    const passos = [
+      passo(1, 60, "marco", "missao:welcome", { cap: 1, tipo: "main", quem: "lais", t: 60, aberta: 60, jogo: 50 + folga }),
+      passo(2, 100, "marco", "capitulo:1", { cap: 1, t: 100, moedas: 10, fase: "newborn", feito: { harvest: 2, "harvest:carrot": 2 } }),
+      passo(3, 150, "jogo", "bolinha", { cap: 2, nivel: 1, estrelas: 1, pontos: 300, s: 35 }),
+      passo(4, 200, "jogo", "bolinha", { cap: 2, nivel: 1, estrelas: 3, pontos: 900, s: 35 }),
+      passo(5, 210, "jogo", "bolinha", { cap: 2, nivel: 1, desistiu: 1, s: 5 }),
+      passo(6, 400, "marco", "capitulo:2", { cap: 2, t: 250 + folga, moedas: 30, fase: "puppy", feito: { harvest: 7, "harvest:carrot": 5, "harvest:potato": 2 } }),
+    ];
+    const c = cartaDe(jogo, novo(), { passos, sessao: { comecou_em: agora } });
+    c.jogo.criado_em = agora;
+    assert.equal((await s.chamar("POST", "/v1/sincronizar", pacote(c), await entrar())).ate_n, 6);
+    return jogo;
+  };
+  const [a] = [await umJogo(0), await umJogo(20)];
+  const { acesso } = await s.chamar("POST", "/v1/conta/entrar", { email: "chefe@exemplo.test", senha: "senha-da-equipe", aparelho: s.aparelho() });
+  const ver = (q) => s.chamar("GET", "/painel/api/ritmo" + q, undefined, acesso);
+  const so = await ver("?jogo=" + a);
+  assert.deepEqual(so.capitulos.map((c) => [c.capitulo, c.jogado, c.passou, c.missoes, c.partidas, c.estrelas, c.feito]), [
+    [1, 100, 100, 1, 0, 0, { harvest: 2, "harvest:carrot": 2 }],
+    [2, 150, 300, 0, 3, 4, { harvest: 5, "harvest:carrot": 3, "harvest:potato": 2 }],
+  ]);
+  assert.deepEqual(so.minijogos.map((m) => [m.minijogo, m.nivel, m.partidas, m.estrelas, m.segundos, m.tres]), [["bolinha", 1, 3, 2, 35, 2]]);
+  const todos = await ver("?dias=30");
+  assert.equal(todos.capitulos.find((c) => c.capitulo === 2).jogado, 160, "o do meio da fila entre dois jogos");
+  const m = todos.missoes.find((l) => l.missao === "welcome");
+  assert.deepEqual([m.jogos, m.jogando, m.aberta, m.quem, m.cap], [2, 60, 60, "lais", 1]);
+  const d = await s.chamar("GET", "/painel/api/jogo?jogo=" + a, undefined, acesso);
+  assert.equal(d.partidas.length, 3);
 });
 
 test("teto do dia: segura o histórico, nunca o jogo salvo", async () => {

@@ -260,6 +260,8 @@ func _close() -> void:
 
 
 func _exit_tree() -> void:
+	if not finished and _training:
+		GameState.note_play("quit", "passeio:treino")
 	if not finished and not plan.is_empty() and not _training:
 		GameState.cancel_leash_walk(str(plan.get("id", "")))
 	_release_host()

@@ -18,7 +18,7 @@ export async function limpar(amb: Ambiente, agora = Date.now()): Promise<Record<
   for (const { jogo } of apagados) {
     await H.batch([
       H.prepare("DELETE FROM passos WHERE sessao IN (SELECT id FROM sessoes WHERE jogo = ?)").bind(jogo),
-      ...["sessoes", "jogadores", "estoque", "jogadores_dia", "marcos", "divergencias", "apagar"]
+      ...["sessoes", "jogadores", "estoque", "jogadores_dia", "marcos", "partidas", "divergencias", "apagar"]
         .map((t) => H.prepare(`DELETE FROM ${t} WHERE jogo = ?`).bind(jogo)),
     ]);
   }

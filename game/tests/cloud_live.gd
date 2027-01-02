@@ -13,6 +13,9 @@ func _run() -> void:
 	var cloud := root.get_node("Cloud")
 	for name: String in DirAccess.get_files_at("user://test_cloud_live/cloud/"):
 		DirAccess.remove_absolute("user://test_cloud_live/cloud/" + name)
+	for slot: int in saver.call("list_slots").map(func(s: Dictionary) -> int: return int(s.slot)):
+		if slot != 1:
+			saver.call("delete_slot", slot) # sobras de rodadas antigas encheriam os lugares
 	saver.call("delete_save")
 	cloud.start(url, {"first_send": 9999, "save_every": 0})
 	state.inventory.add("carrot", 9)

@@ -77,11 +77,10 @@ func start(url: String, changes: Dictionary = {}) -> void:
 		_outbox.write_card(card)
 	recorder = StepRecorder.new(GameState, _config)
 	GameState.count_tap = recorder.tap
+	GameState.play_tap = _on_play
 	Events.state_changed.connect(_on_state_changed)
 	Events.game_loaded.connect(_on_game_loaded)
-	Events.chapter_completed.connect(func(index: int) -> void: milestone("capitulo:%d" % index, true))
 	Events.grew.connect(func(phase: String) -> void: milestone("fase:" + phase, true))
-	Events.quest_completed.connect(func(id: String) -> void: milestone("missao:" + id))
 	var timer := Timer.new()
 	timer.name = "Beat"
 	timer.wait_time = 1.0
@@ -100,12 +99,12 @@ func stop() -> void:
 	_close_session()
 	on = false
 	GameState.count_tap = Callable()
+	GameState.play_tap = Callable()
 	Events.state_changed.disconnect(_on_state_changed)
 	Events.game_loaded.disconnect(_on_game_loaded)
-	for name: String in ["chapter_completed", "grew", "quest_completed"]:
-		for link: Dictionary in Events.get_signal_connection_list(name):
-			if (link.callable as Callable).get_object() == self:
-				Events.disconnect(name, link.callable)
+	for link: Dictionary in Events.get_signal_connection_list("grew"):
+		if (link.callable as Callable).get_object() == self:
+			Events.disconnect("grew", link.callable)
 	get_node("Beat").queue_free()
 	set_process_input(false)
 
@@ -155,6 +154,7 @@ func _close_session() -> void:
 ## Trocou de save, começou de novo ou trouxe o jogo da nuvem: outra sessão. O estado já é o novo, então a antiga fecha
 ## com o que tinha, sem comparar um jogo com o outro.
 func _on_game_loaded() -> void:
+	recorder.drop_play()
 	_close_session()
 	_open_session()
 
@@ -171,10 +171,22 @@ func _on_state_changed() -> void:
 
 ## Primeira vez de algo importante (o servidor guarda só a primeira).
 func milestone(id: String, send_soon: bool = false) -> void:
-	recorder.note("marco", id, {"a": int(_active)})
+	recorder.note("marco", id, {"a": int(_active), "t": int(GameState.played_s)})
 	if send_soon:
-		_save_due = 0.0
-		_next_send = minf(_next_send, _now() + 5.0)
+		_send_soon()
+
+
+func _send_soon() -> void:
+	_save_due = 0.0
+	_next_send = minf(_next_send, _now() + 5.0)
+
+
+func _on_play(phase: String, what: String, data: Dictionary) -> void:
+	if phase == "mission" or phase == "chapter":
+		data["a"] = int(_active)
+	recorder.play(phase, what, data)
+	if phase == "chapter":
+		_send_soon()
 
 
 func _input(event: InputEvent) -> void:
@@ -192,6 +204,7 @@ func _beat() -> void:
 	var perf := PerfRecorder.begin()
 	if Time.get_ticks_msec() - _last_touch < int(float(_config.idle_after) * 1000.0):
 		_active += 1.0
+		GameState.played_s += 1.0
 		var fps := int(Engine.get_frames_per_second())
 		if fps > 0:
 			_fps_min = mini(_fps_min, fps)
@@ -278,6 +291,7 @@ func _notification(what: int) -> void:
 				return
 			# O relógio de dentro pode parar com o app dormindo: vale o maior dos dois.
 			var gone := Time.get_unix_time_from_system() - _started_unix - (_away_at - recorder._started) / 1000.0
+			recorder.shift_play(Time.get_ticks_msec() - _away_at)
 			_away_at = 0
 			_last_touch = Time.get_ticks_msec()
 			if gone > float(_config.session_gap):

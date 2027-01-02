@@ -156,7 +156,7 @@ function lerPasso(v: unknown, comecou: number): Passo | null {
     moedas: typeof v[5] === "number" ? inteiro(v[5]) : null,
     eco: mudancas(v[6]),
     conta: mudancas(v[7]),
-    dados: Object.keys(dados).length > 0 && JSON.stringify(dados).length < 4_000 ? dados : null,
+    dados: Object.keys(dados).length > 0 && JSON.stringify(dados).length < 12_000 ? dados : null,
   };
 }
 
@@ -209,10 +209,17 @@ async function gravarHistorico(amb: Ambiente, jogo: string, canal: string, dados
   // Somas do pacote, para gravar uma linha por recurso em vez de uma por passo.
   const estoque = new Map<string, { entrou: number; saiu: number; em: number }>();
   const economia = new Map<string, { d: number; m: string; r: string; e: number; s: number; v: number }>();
-  const marcos: { m: string; em: number; a: number }[] = [];
+  const marcos: { m: string; em: number; a: number; d: string }[] = [];
+  const partidas: unknown[][] = [];
   for (const p of passos) {
     const em = naData(p);
-    if (p.tipo === "marco") marcos.push({ m: p.alvo, em, a: ativoAntes + inteiro(p.dados?.a, 0, ativo) });
+    if (p.tipo === "marco") marcos.push({ m: p.alvo, em, a: ativoAntes + inteiro(p.dados?.a, 0, ativo), d: JSON.stringify(p.dados ?? {}) });
+    if (p.tipo === "jogo") {
+      const d = p.dados ?? {};
+      const [jogou, ...resto] = p.alvo.split(":");
+      const n = (v: unknown) => (typeof v === "number" ? v : null);
+      partidas.push([p.n, em, jogou, resto.join(":"), n(d.cap) ?? 0, n(d.nivel), n(d.estrelas), n(d.pontos), n(d.s), d.desistiu || d.pulou ? 1 : 0]);
+    }
     for (const [r, q] of Object.entries(p.eco ?? {})) {
       const t = estoque.get(r) ?? { entrou: 0, saiu: 0, em };
       const chave = `${dia(em)}\n${p.tipo}\n${r}`;
@@ -277,11 +284,19 @@ async function gravarHistorico(amb: Ambiente, jogo: string, canal: string, dados
   if (marcos.length > 0)
     gravar.push(
       H.prepare(
-        `INSERT OR IGNORE INTO marcos (jogo, marco, em, ativo_s, sessao, canal)
-         SELECT ?2, value ->> 0, value ->> 1, value ->> 2, ${sessaoId}, ?4 FROM json_each(?3)`,
-      ).bind(sessaoUid, jogo, JSON.stringify(marcos.map((m) => [m.m, m.em, m.a])), canal),
+        `INSERT OR IGNORE INTO marcos (jogo, marco, em, ativo_s, sessao, canal, dados)
+         SELECT ?2, value ->> 0, value ->> 1, value ->> 2, ${sessaoId}, ?4, value ->> 3 FROM json_each(?3)`,
+      ).bind(sessaoUid, jogo, JSON.stringify(marcos.map((m) => [m.m, m.em, m.a, m.d])), canal),
     );
-  const linhas = 4 + passos.length + estoque.size + economia.size + marcos.length + 2;
+  if (partidas.length > 0)
+    gravar.push(
+      H.prepare(
+        `INSERT INTO partidas (jogo, sessao, n, em, minijogo, alvo, capitulo, nivel, estrelas, pontos, segundos, desistiu, canal, versao)
+         SELECT ?2, ${sessaoId}, value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4, value ->> 5, value ->> 6, value ->> 7,
+           value ->> 8, value ->> 9, ?4, ?5 FROM json_each(?3)`,
+      ).bind(sessaoUid, jogo, JSON.stringify(partidas), canal, versao),
+    );
+  const linhas = 4 + passos.length + estoque.size + economia.size + marcos.length + partidas.length + 2;
   gravar.push(
     H.prepare("INSERT INTO uso (dia, pedidos, linhas) VALUES (?1, 1, ?2) ON CONFLICT (dia) DO UPDATE SET pedidos = pedidos + 1, linhas = linhas + ?2")
       .bind(hoje, linhas),
