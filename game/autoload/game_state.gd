@@ -5240,16 +5240,49 @@ func box_tip(looking: String = "") -> Dictionary:
 	if not box_open():
 		return {}
 	var box: Dictionary = week.box
-	var tip := BoxRules.next_tip(_box_order(), _box_inside(), box.tips, box.get("seen", {}), int(box.order.day), looking)
+	return _told(BoxRules.next_tip(_box_order(), _box_inside(), box.tips, box.get("seen", {}), int(box.order.day), looking))
+
+
+## A mesma dica, pedida no alto do Inventar: conta também o que está na geladeira, no fogo e na panela, e fala só do
+## prato da vez. {} = não há o que contar (e não cobra).
+func box_tip_cooking(type: String, pot: Array) -> Dictionary:
+	if not box_open() or type not in _box_order().types or box_made().has(type):
+		return {}
+	var box: Dictionary = week.box
+	var order := _box_order()
+	var seen: Dictionary = box.get("seen", {})
+	var inside := {}
+	for other: String in box_made():
+		inside[other] = box_made()[other].it
+	if BoxRules.plan(order, inside, box.tips, seen, int(order.day)) == null:
+		inside = _box_inside()  # um prato da geladeira não pode atrapalhar a dica: só o que está na caixa manda
+	var told: Dictionary = box.tips.duplicate(true)
+	var with_pot := told.duplicate(true)
+	with_pot[type] = (told.get(type, []) as Array).duplicate()
+	for id: Variant in pot:
+		if str(id) not in with_pot[type]:
+			with_pot[type].append(str(id))
+	var fits := BoxRules.plan(order, inside, with_pot, seen, int(order.day)) != null
+	var tip := BoxRules.next_tip(order, inside, with_pot if fits else told, seen, int(order.day), type)
+	return _told(tip) if not tip.has("i") or str(tip.t) == type else {}
+
+
+func _told(tip: Dictionary) -> Dictionary:
 	if not tip.has("i"):
 		return tip
+	var box: Dictionary = week.box
 	if not box.tips.has(tip.t):
 		box.tips[tip.t] = []
 	box.tips[tip.t].append(tip.i)
-	box.paid = int(box.paid) + 1
+	box.paid = int(box.paid) + (0 if _first_tip() else 1)
 	_count("box_tip")
 	_changed()
 	return tip
+
+
+## A primeira dica da primeira caixa é de graça: é com ela que a pessoa aprende.
+func _first_tip() -> bool:
+	return progress.stat("box_tip") == 0 and progress.stat("box_closed") == 0
 
 
 ## Com este prato dentro, a caixa ainda fecha com três pratos novos?
@@ -5352,6 +5385,8 @@ func box_fit(type: String, ingredients: Array) -> Dictionary:
 
 
 func box_tip_price() -> int:
+	if _first_tip():
+		return 0
 	var worth := BoxRules.worth(int(week.box.get("paid", 0)), 0)
 	return int(Database.merchant_box.tip_cost) if worth > 1 else 0
 
@@ -5360,7 +5395,7 @@ func box_send_error(few: bool = false) -> String:
 	if not box_open():
 		return "A caixa ainda não chegou"
 	var inside := _box_inside()
-	if inside.size() == 3 or (few and inside.size() == 2 and BoxRules.stuck(_box_order(), inside, int(week.box.order.day)) != ""):
+	if inside.size() == 3 or (few and inside.size() == 2):
 		return ""
 	return "Faltam pratos na caixa"
 

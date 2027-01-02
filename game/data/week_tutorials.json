@@ -709,11 +709,11 @@
       "box": true,
       "late": true,
       "title": "Como funciona a caixa",
-      "text": "Três pratos, um de cada tipo, só com o que está na bandeja. Prato novo e sem dica guarda as 6 estrelas.",
+      "text": "Faça o máximo de pratos só com o que está na bandeja, um de cada tipo. Três pratos novos valem 6 estrelas, dois valem 4. Repetido tira 2 e cada dica tira 1. A dica fica acesa no alto do Inventar.",
       "steps": [
         {
-          "target": "@box_demo_places",
-          "say": "Encha a caixa {of}: 3 pratos!",
+          "target": "@box_demo_goal",
+          "say": "Faça o máximo de pratos só com isto!",
           "advance": "tap",
           "box": {
             "phase": "fill"
@@ -721,7 +721,7 @@
         },
         {
           "target": "@box_demo_cook",
-          "say": "Cozinhe só com o que está aqui.",
+          "say": "Cada prato gasta o que está aqui.",
           "advance": "tap",
           "box": {
             "phase": "fill"
@@ -729,7 +729,15 @@
         },
         {
           "target": "@box_demo_close",
-          "say": "Feche e ganhe 6 estrelas!",
+          "say": "Os 3 pratos valem 6 estrelas!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
+        },
+        {
+          "target": "@box_demo_two",
+          "say": "Só 2? Pode mandar, mas vale 4.",
           "advance": "tap",
           "box": {
             "phase": "fill"
@@ -750,6 +758,14 @@
           "box": {
             "phase": "fill"
           }
+        },
+        {
+          "target": "@box_demo_follow",
+          "say": "Ela vai com você para o Inventar!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill"
+          }
         }
       ],
       "once": true,
@@ -764,7 +780,7 @@
       "npc": "merchant",
       "box": true,
       "late": true,
-      "text": "A dica mostra um ingrediente que dá certo. Cada uma tira 1 estrela da caixa.",
+      "text": "A dica mostra um ingrediente que dá certo e fica acesa no alto do Inventar. Cada uma tira 1 estrela da caixa; a primeira de todas é grátis.",
       "steps": [
         {
           "target": "@box_tip",
@@ -836,7 +852,7 @@
       "day": 3,
       "title": "A caixa do Feirante",
       "format": "hand",
-      "text": "Ponha 3 pratos na caixa, cada um de um tipo, usando só os ingredientes que ele deixou. Prato novo vale mais. Com 6 estrelas a caixa traz um presente!",
+      "text": "Faça o máximo de pratos só com os ingredientes que ele deixou, um de cada tipo. Com 3 pratos novos a caixa vale 6 estrelas e traz um presente. Com 2 também vai, e vale 4. Travou? Toque na lâmpada para pedir uma dica.",
       "steps": [
         {
           "target": "@inv_back",
@@ -887,6 +903,39 @@
           }
         },
         {
+          "target": "@inv_lamp",
+          "say": "Travou? Peça uma dica! A 1ª é grátis.",
+          "box": {
+            "made": 1,
+            "tipped": false
+          }
+        },
+        {
+          "target": "@inv_tip",
+          "say": "Ela acende aqui: isto vai no prato.",
+          "advance": "tap",
+          "box": {
+            "made": 1,
+            "tipped": true
+          }
+        },
+        {
+          "target": "@inv_lit",
+          "say": "Jogue na panela o que acendeu!",
+          "box": {
+            "made": 1,
+            "tipped": true
+          }
+        },
+        {
+          "target": "@inv_next",
+          "say": "Agora complete o prato!",
+          "box": {
+            "made": 1,
+            "tipped": true
+          }
+        },
+        {
           "target": "@inv_order",
           "say": "Falta {missing}. Use o que sobrou!",
           "box": {
@@ -901,8 +950,8 @@
           }
         },
         {
-          "target": "@box_demo_places",
-          "say": "Encha a caixa {of}: 3 pratos!",
+          "target": "@box_demo_goal",
+          "say": "Faça o máximo de pratos só com isto!",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -911,7 +960,7 @@
         },
         {
           "target": "@box_demo_cook",
-          "say": "Cozinhe só com o que está aqui.",
+          "say": "Cada prato gasta o que está aqui.",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -920,7 +969,16 @@
         },
         {
           "target": "@box_demo_close",
-          "say": "Feche e ganhe 6 estrelas!",
+          "say": "Os 3 pratos valem 6 estrelas!",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_demo_two",
+          "say": "Só 2? Pode mandar, mas vale 4.",
           "advance": "tap",
           "box": {
             "phase": "fill",
@@ -1023,7 +1081,16 @@
         },
         {
           "target": "@box_demo_tip",
-          "say": "Travou? A dica custa 1 estrela.",
+          "say": "Agora cada dica custa 1 estrela.",
+          "advance": "tap",
+          "box": {
+            "phase": "fill",
+            "filled": 0
+          }
+        },
+        {
+          "target": "@box_demo_follow",
+          "say": "Ela vai com você para o Inventar!",
           "advance": "tap",
           "box": {
             "phase": "fill",

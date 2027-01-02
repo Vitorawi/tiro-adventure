@@ -1,10 +1,10 @@
 class_name BoxDemo
 extends Control
 ## A mãozinha joga sozinha na caixa do Feirante, em laço, enquanto ele explica: peças de mentira por cima da tela de
-## verdade. Nada do jogo muda. Cada cena é uma função do tempo (`_places`, `_cook`, `_shut`, `_old`, `_tip`), então repete sem sobras.
+## verdade. Nada do jogo muda. Cada cena é uma função do tempo (`_goal`, `_cook`, `_shut`, `_two`, `_old`, `_tip`, `_follow`), então repete sem sobras.
 ## Quem liga é o guia (`BoxBoard.guide_point("@box_demo_<cena>")`); ao sair, `stop()` devolve tudo ao lugar.
 
-const LONG := {"places": 5.4, "cook": 6.2, "close": 5.2, "old": 4.0, "tip": 4.2}
+const LONG := {"goal": 6.4, "cook": 6.2, "close": 5.2, "two": 5.0, "old": 4.0, "tip": 4.2, "follow": 5.4}
 const BOWL := "res://assets/sprites/ui/recipe_book/rb_bowl_%s.png"
 const HAND := Vector2(46, 82)
 const TIP := Vector2(27, 3)
@@ -51,7 +51,14 @@ func play(id: String) -> void:
 		"tip":
 			_bits["lamp"] = _bit(BoxBoard.art("lamp.png"), 34.0)
 			_bits["ing0"] = _bit(BoxBoard.ingredient_art(str(_food(0)[0])), 42.0)
-	if scene in ["old", "tip"]:
+		"two":
+			_bits["lid"] = _board._pic(self, BoxBoard.art("lid.png"), Rect2(Vector2.ZERO, BoxBoard.LID), "Lid")
+		"follow":
+			_bits["note"] = _note()
+			_bits["pot"] = _bit(load("res://assets/sprites/ui/kitchen/tab_invent.png") as Texture2D, 104.0)
+			_bits["lamp"] = _bit(BoxBoard.art("lamp.png"), 34.0)
+			_bits["ing0"] = _bit(BoxBoard.ingredient_art(str(_food(0)[0])), 40.0)
+	if scene in ["old", "tip", "two"]:
 		for k in 2:
 			_bits["star%d" % k] = _bit(load(BoxBoard.STAR_ON) as Texture2D, 29.0)
 	if scene == "old":
@@ -59,7 +66,7 @@ func play(id: String) -> void:
 	_hand = _board._pic(self, load("res://assets/sprites/ui/cook_together/hand.png") as Texture2D, Rect2(Vector2.ZERO, HAND), "DemoHand")
 	_hand.pivot_offset = TIP
 	_hide_real(true)
-	_show(3.9 if Motion.reduced and scene != "cook" else 5.2 if Motion.reduced else 0.0)
+	_show(3.9 if Motion.reduced and scene not in ["cook", "goal"] else 5.2 if Motion.reduced else 0.0)
 
 
 func stop() -> void:
@@ -129,19 +136,30 @@ func _show(t: float) -> void:
 	_hand.visible = false
 	modulate.a = 1.0
 	match scene:
-		"places": _places(t)
+		"goal": _goal(t)
 		"cook": _cook(t)
 		"close": _shut(t)
+		"two": _two(t)
 		"old": _old(t)
 		"tip": _tip(t)
+		"follow": _follow(t)
 
 
 # --- Cenas --------------------------------------------------------------------------------
 
-## Três pratos, um em cada lugar, levados pela mão.
-func _places(t: float) -> void:
+## O desafio: só com o que está na bandeja (a mão passa por ela), sair com três pratos.
+func _goal(t: float) -> void:
+	var from := _board._tray.position + Vector2(44, 52)
+	var to := _board._tray.position + Vector2(308, 52)
+	var p := _ease(t, 0.5, 1.0)
+	_point(from.lerp(to, p), clampf((t - 0.2) * 5.0, 0.0, 1.0) * (1.0 - clampf((t - 1.6) * 5.0, 0.0, 1.0)))
+	var k := 0
+	for id: String in _board._tray_icons:
+		for icon: Control in _board._tray_icons[id].icons:
+			icon.scale = Vector2.ONE * (1.0 + 0.3 * _bump(t, 0.55 + k * 0.11))
+			k += 1
 	for i in 3:
-		_carry("dish%d" % i, i, t, 0.35 + i * 1.35, Vector2(180, _low() + 40.0))
+		_carry("dish%d" % i, i, t, 1.75 + i * 1.1, Vector2(180, _low() + 40.0))
 
 
 ## Ingrediente da bandeja -> panela -> prato -> lugar. O que foi usado some da bandeja.
@@ -188,6 +206,20 @@ func _shut(t: float) -> void:
 		_board._sparkle(gift, 9, 78.0)
 
 
+## Dois pratos também vão: duas estrelas apagam e a tampa fecha do mesmo jeito.
+func _two(t: float) -> void:
+	for i in 2:
+		_land(i, t, 0.1 + i * 0.15)
+	_drop_stars(t, 0.9, 2)
+	var lid := _bits.lid as Control
+	lid.visible = t > 1.9
+	lid.modulate.a = clampf((t - 1.9) * 5.0, 0.0, 1.0)
+	lid.position = _board._crate.position + Vector2(2, BoxBoard.LID_ON) - Vector2(0, 84.0 * (1.0 - _ease(t, 2.1, 0.75)))
+	_point(lid.position + Vector2(212, 52), clampf((t - 1.9) * 4.0, 0.0, 1.0) * (1.0 - clampf((t - 3.1) * 4.0, 0.0, 1.0)))
+	for k in _board._value_stars.size() - 2:  # as quatro que ficam
+		_board._value_stars[k].scale = Vector2.ONE * (1.0 + 0.45 * _bump(t, 3.0 + k * 0.13))
+
+
 ## Prato que já foi numa caixa: duas estrelas apagam.
 func _old(t: float) -> void:
 	_carry("dish0", 0, t, 0.35, Vector2(180, _low() + 40.0))
@@ -210,6 +242,26 @@ func _tip(t: float) -> void:
 		_put("ing0", slot, _pop(t, 2.05) * (1.0 + 0.08 * sin(t * 6.0)))
 	if _now(t, 2.1):
 		_board._sparkle(slot, 8, 50.0)
+
+
+## A dica vai junto para a cozinha: acende no papel do alto do Inventar e diz o que jogar na panela.
+func _follow(t: float) -> void:
+	var at := Vector2(180, _low() + 18.0)
+	var pot := Vector2(180, _low() + 104.0)
+	_put("note", at, _pop(t, 0.0))
+	_put("pot", pot, _pop(t, 0.1) * (1.0 + 0.12 * _bump(t, 3.75)))
+	var button := _board._deal.position + _board._tip.position + _board._tip.size * Vector2(0.4, 0.62)
+	var seat := at + Vector2(-84.0, 8.0)
+	if t > 0.6 and t < 1.5:
+		_put("lamp", _arc(button, seat, _ease(t, 0.6, 0.8), 20.0), 1.2)
+	(_bits.note.get_node("Glow") as Control).modulate.a = clampf((t - 1.4) * 5.0, 0.0, 1.0) * (0.8 + 0.2 * sin(t * 6.0))
+	if _now(t, 1.45):
+		_board._sparkle(seat, 7, 42.0)
+	if t >= 2.5 and t < 3.9:
+		_put("ing0", _arc(seat, pot - Vector2(0, 20), _ease(t, 2.9, 0.8), 30.0), lerpf(1.15, 0.7, _ease(t, 3.4, 0.35)))
+	_hold(t, 2.75, seat, pot - Vector2(0, 20), 0.8, 30.0)
+	if _now(t, 3.8):
+		_board._sparkle(pot - Vector2(0, 20), 8, 56.0)
 
 
 # --- Peças --------------------------------------------------------------------------------
@@ -269,6 +321,27 @@ func _bit(texture: Texture2D, side: float) -> TextureRect:
 	piece.pivot_offset = Vector2(side, side) / 2.0
 	piece.visible = false
 	return piece
+
+
+## O papel do pedido, como ele aparece no alto do Inventar.
+func _note() -> Control:
+	var note := Control.new()
+	note.name = "DemoNote"
+	note.size = Vector2(250, 62)
+	note.pivot_offset = note.size / 2.0
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(note)
+	HomeUi.patch(note, Rect2(Vector2.ZERO, note.size), Color8(255, 232, 170), 14).name = "Paper"
+	HomeUi.text(note, "No alto do Inventar", Rect2(0, 1, 250, 20), 13, BoxBoard.INK, BoxBoard.INK, 0, "Say")
+	_board._pic(note, BoxBoard.art("disc_on.png"), Rect2(18, 16, 46, 46), "Glow")
+	var k := 0
+	var first := str(_food(0)[0])
+	var foods: Array = [first] + (_board._tray_icons.keys() as Array).filter(func(id: String) -> bool: return id != first)
+	for id: String in foods.slice(0, 4):
+		_board._pic(note, BoxBoard.ingredient_art(id), Rect2(24 + k * 56, 22, 34, 34), "Food_%d" % k).modulate.a = 1.0 if k == 0 else 0.55
+		k += 1
+	note.visible = false
+	return note
 
 
 func _put(id: String, center: Vector2, zoom: float = 1.0, turn: float = 0.0, alpha: float = 1.0) -> void:

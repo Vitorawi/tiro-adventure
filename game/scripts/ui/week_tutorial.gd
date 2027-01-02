@@ -439,6 +439,7 @@ func _locate_box(lesson: Dictionary) -> Dictionary:
 		box.after = GameState.progress.stat("box_closed") > 0
 		box.closed = GameState.progress.stat("box_closed")
 	box.made = GameState.box_made().size()
+	box.tipped = GameState.progress.stat("box_tip") > 0
 	var sign := var_to_str(box)
 	if sign != _box_sign:
 		_box_sign = sign
@@ -528,7 +529,7 @@ func _layout_week(target: Rect2) -> void:
 	# No quarto (botões de cuidado e pratos da roda) quem chama é a peça e a mãozinha, sem contorno.
 	_layout_focus(Rect2() if tile != "" or _box_points() or _anchor_name.begins_with("Care_") or _anchor_name in NO_OUTLINE else target, screen)
 	_guide_care(tile)
-	if _reading() and _anchor_name in ["@inv_types", "@inv_goods"]:
+	if _reading() and _anchor_name in ["@inv_types", "@inv_goods", "@inv_tip"]:
 		_show_gesture(target)  # o bilhete é pequeno: a mãozinha mostra de que linha ele fala
 	elif _reading() and _shown.format != "balloon":
 		_hand.rest()  # leitura: sem gesto para mostrar

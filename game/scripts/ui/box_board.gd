@@ -570,7 +570,14 @@ func _build_tray() -> void:
 	var ways := int(_view.ways)
 	var seal := _plaque(_tray, "1 jeito de fechar" if ways == 1 else "%d jeitos de fechar" % ways, Rect2(206, -12, 134, 25), 13)
 	seal.name = "Ways"
-	_few = _paint(_tray, "Mandar com 2", Rect2(196, -22, 146, 40), "orange", 17, "SendTwo", _shut.bind(true))
+	_few = _paint(_tray, "Mandar só 2", Rect2(172, -22, 170, 40), "orange", 17, "SendTwo", _shut.bind(true))
+	var say := _few.get_node("Text") as Label
+	say.size.x = 118.0
+	say.position.x = 4.0
+	var worth := _group(Control.new(), _few, "Worth", Rect2(122, 7, 40, 23))  # quanto a caixa vale assim
+	HomeUi.patch(worth, Rect2(0, 0, 40, 23), CREAM, 11).name = "Back"
+	_text(worth, "4", Rect2(3, 0, 15, 22), 15, INK).name = "Stars"
+	_pic(worth, load(STAR_ON) as Texture2D, Rect2(18, 3, 17, 17), "Star")
 	_few.visible = false
 
 
@@ -731,7 +738,9 @@ func _sync_tray() -> void:
 			icon.modulate = Color(0, 0, 0, 0.17) if used else Color.WHITE
 			if not _anim.busy([icon.get_instance_id(), "pop"]):
 				icon.scale = Vector2.ONE * (0.9 if used else 1.0)
-	var with_two: bool = str(_view.stuck) != "" and (_view.inside as Dictionary).size() == 2
+	# Com dois dentro dá para mandar assim mesmo; se já há um terceiro pronto que cabe, não faz sentido oferecer.
+	var with_two: bool = (_view.inside as Dictionary).size() == 2 and not GameState.box_made().values().any(func(dish: Dictionary) -> bool: return dish.where == "bag")
+	(_few.get_node("Worth/Stars") as Label).text = str(maxi(1, int(_view.worth) - int(Database.merchant_box.old_cost)))
 	if with_two != _few.visible:
 		_few.visible = with_two
 		(_tray.get_node("Ways") as Control).visible = not with_two
@@ -1358,15 +1367,16 @@ func _start_veil() -> void:
 		if "@box_demo_close" in heard:
 			return
 		_veiled.append_array(["value", "shelf"])
-		if "@box_demo_cook" not in heard:
+		if "@box_demo_goal" not in heard:
 			_veiled.append("tray")
 
 
 func _unveil_for(target: String, animated: bool = true) -> void:
 	match target:
-		"@box_demo_places": pass
-		"@box_demo_cook": _unveil("tray", animated)
-		"@box_demo_close": _unveil("value", animated)
+		"@box_demo_goal", "@box_demo_cook": _unveil("tray", animated)
+		"@box_demo_close":
+			_unveil("tray", animated)
+			_unveil("value", animated)
 		_: _unveil_all(animated)
 
 
@@ -1403,8 +1413,10 @@ func _keep_veil() -> void:
 		({"value": _value, "tray": _tray, "shelf": _shelf_box}[piece] as Control).visible = false
 	var stuck := str(_view.get("stuck", "")) != ""
 	if phase == "fill":
-		_tip.visible = stuck or _demo.scene == "tip"  # a Dica só entra quando faz falta
+		_tip.visible = stuck or _demo.scene in ["tip", "follow"]  # a Dica só entra quando faz falta
 	(_tray.get_node("Ways") as Control).visible = false
+	if _demo.scene != "":
+		_few.visible = false
 
 
 func _floor_up(nodes: Array = [_tray, _shelf_box]) -> void:
@@ -1462,7 +1474,7 @@ func _line() -> String:
 	var stuck := str(_view.stuck)
 	if stuck != "":
 		if inside.size() == 2:
-			return "Não sobrou para %s. Troque um, ou mando com 2?" % the(stuck, "type")
+			return "Não sobrou para %s. Troque um, ou levo só 2?" % the(stuck, "type")
 		return "Assim não sobra para %s. Tire um!" % the(stuck, "type")
 	if not inside.is_empty():
 		var missing: Array = []
@@ -1794,7 +1806,7 @@ func tutorial_rect(id: String) -> Rect2:
 		"@box_ready":
 			if fill:
 				spot = _ready_rect()
-		"@box_demo_places", "@box_demo_cook", "@box_demo_close", "@box_demo_old", "@box_demo_tip":
+		"@box_demo_goal", "@box_demo_cook", "@box_demo_close", "@box_demo_two", "@box_demo_old", "@box_demo_tip", "@box_demo_follow":
 			if fill:
 				spot = Rect2(_crate.position, CRATE)
 		"@box_who":

@@ -252,6 +252,12 @@ func _prepare() -> void:
 	state.week.box["n"] = 3
 	state.week.box["stars"] = int(rules.call("stars_at", 5)) if scene == "one" else 7
 	var order: Dictionary = state.call("_box_order")
+	if scene == "two":  # dois dentro: o botão de mandar só com eles
+		for dish: Dictionary in (rules.call("plan", order, {}, {}, {}, int(order.day)) as Array).slice(0, 2):
+			var made: String = load("res://scripts/state/dish_rules.gd").call("make_id", dish.t, dish.it, 1)
+			db.call("ensure_dish", made)
+			state.inventory.add(made, 1)
+			state.week.box.get_or_add("inside", {})[dish.t] = made
 	if scene not in ["stuck", "known"]: return
 	for type: String in order.types:
 		for found: Dictionary in rules.call("possible", type, order.limits, int(order.day)):
@@ -275,7 +281,7 @@ func _late() -> void:
 	var id := str(guide.get("active"))
 	print("%s: %.1f s, %s/%d, balão: %s, caixa %s" % [scene, clock, id, guide.get("step"), board().get("_said"), board().call("guide_state")])
 	if scene in ["help", "more"]:  # passa por todas as demonstrações, com fotos no meio de cada uma
-		for k in 5 if scene == "help" else 2:
+		for k in 7 if scene == "help" else 3:
 			for part in 6:
 				await shot("%s_%s_%d" % [scene, str(guide.get("_anchor_name")).trim_prefix("@box_demo_"), part])
 				await wait(0.75)
@@ -308,7 +314,7 @@ func _kitchen(id: String, step: int) -> float:
 		await tap(Vector2(180, 560))
 		await wait(0.4)
 		return 2.0
-	if stage.target == "@inv_order":
+	if stage.target in ["@inv_order"]:
 		return 1.3 + await _read_note()
 	await tap((guide.call("_target", str(stage.target)) as Rect2).get_center())
 	if stage.target == "@inv_fire":
@@ -328,9 +334,13 @@ func _read_note() -> float:
 	var made: Dictionary = state.call("box_made")
 	for one: String in made: inside[one] = made[one].it
 	var spent := 0.0
-	for dish: Dictionary in rules.call("plan", order, inside, {}, state.week.box.get("seen", {}), int(order.day)):
+	for dish: Dictionary in rules.call("plan", order, inside, state.week.box.tips, state.week.box.get("seen", {}), int(order.day)):
 		if dish.t != type: continue
+		var had: Array = (panel.get("picks") as Array).duplicate()
 		for ingredient: String in dish.it:
+			if ingredient in had:  # a dica já foi para a panela
+				had.erase(ingredient)
+				continue
 			var item := str(load("res://scripts/state/dish_rules.gd").call("main_item", ingredient))
 			var pager: Control = panel.get("_pager")
 			if int(pager.call("page_of", item)) != int(pager.get("page")):
