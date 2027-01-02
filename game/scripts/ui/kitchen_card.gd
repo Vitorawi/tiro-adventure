@@ -114,7 +114,7 @@ func dress(content: Dictionary) -> void:
 	_face.texture = who
 	var taste := str(content.get("taste", ""))
 	_taste.visible = taste != ""
-	_taste.texture = load(HomeUi.DIR + "taste_%s.png" % taste) as Texture2D if taste != "" else null
+	_taste.texture = load(DogArt.taste(taste)) as Texture2D if taste != "" else null
 	set_meta("taste", taste)
 	_spark.visible = bool(content.get("good", false))
 

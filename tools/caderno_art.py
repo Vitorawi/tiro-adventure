@@ -41,8 +41,9 @@ BICHOS = [(ARTE / "fase1/fonte/folha_5.png", 4, 4, {"animal_chicken_white": (1, 
                                                     "animal_cow_white": (0, 3), "animal_cow_brown": (1, 3), "animal_cow_spotted": (2, 3)}),
           (ARTE / "praca_e_mata/fonte/P4.png", 4, 4, {"friend_pipoca": (3, 0), "friend_fred": (3, 1), "friend_mel": (3, 2), "friend_bolota": (3, 3)}),
           (ARTE / "amigos_novos/fonte/A1.png", 4, 4, {"friend_pacoca": (3, 0), "friend_nuvem": (3, 2)})]
-# As patas de cada uma das oito poses do leitor na folha: é por elas que as poses se alinham.
-PATAS = [(81, 556), (592, 556), (1103, 556), (1614, 556), (81, 1068), (591, 1068), (1104, 1068), (1618, 1068)]
+# O leitor (docs/plans/sprites_tiro): onde cada pose começa (beirada esquerda) e o chão das patas, alinhados pelo cachecol e pelas patas.
+PATAS = [(148, 483), (896, 483), (1627, 485), (162, 990), (903, 990), (1630, 991), (150, 1476), (896, 1476)]
+# A nona pose da folha não é do livro: é a medalha de farejar da cozinha (tools/cozinha_habilidades_art.py).
 
 
 def cabe(im: Image.Image, lado: int) -> Image.Image:
@@ -154,16 +155,15 @@ def livro() -> None:
 
 def leitor() -> None:
     """O Tiro que lê: oito poses alinhadas pelas patas, para trocar sem pular."""
-    folha = np.array(Image.open(FONTE / "tiro_leitor.webp").convert("RGBA"))
-    rotulos, _n = ndimage.label(folha[:, :, 3] > 24)
-    fita = Image.new("RGBA", (580 * 8, 480))
+    folha = Image.open(FONTE / "tiro_leitor.webp").convert("RGBA")
+    px = np.array(folha)
+    rotulos, _n = ndimage.label(px[:, :, 3] > 24)
+    fita = Image.new("RGBA", (620 * 8, 513))
     for k, (x, y) in enumerate(PATAS):
-        partes = np.unique(rotulos[y - 60:y - 6, x + 20:x + 350])
-        limpo = folha.copy()
-        limpo[~np.isin(rotulos, partes[partes > 0])] = 0
-        x0, y0 = max(0, x - 102), max(0, y - 472)
-        pose = Image.fromarray(limpo).crop((x0, y0, min(folha.shape[1], x + 478), y))
-        fita.paste(pose, (k * 580 + x0 - (x - 102), 480 - pose.height))
+        partes = np.unique(rotulos[y - 80:y - 10, x + 90:x + 380])
+        limpo = px.copy()
+        limpo[~ndimage.binary_dilation(np.isin(rotulos, partes[partes > 0]), iterations=3)] = 0
+        fita.alpha_composite(Image.fromarray(limpo).crop((x - 62, max(0, y - 510), x + 558, y + 3)), (k * 620, max(0, 510 - y)))
     fita.resize((330 * 8, 273), Image.LANCZOS).save(UI.parent / "dogs/tiro/puppy/home/reader.png", optimize=True)
 
 

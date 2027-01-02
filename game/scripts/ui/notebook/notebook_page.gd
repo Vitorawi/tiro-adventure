@@ -514,7 +514,7 @@ static func day_picture(entry: Dictionary) -> Texture2D:
 		"rare": return NotebookModel.icon("mission:gift")
 		"photo": return NotebookModel.icon("mission:photo")
 		"taste": return NotebookModel.icon("mission:plate")
-	return NotebookKit.art("part_tiro.png")
+	return NotebookKit.art("dog:face")
 
 
 static func day_when(entry: Dictionary) -> String:
