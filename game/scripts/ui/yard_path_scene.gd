@@ -16,6 +16,7 @@ var home := {}                   # o trecho (`YardPath.PARTS`)
 var clock := 0.0
 var _art: Texture2D
 var _picture: TextureRect
+var _leaf: Array[Texture2D] = []
 
 
 ## `last`: o trecho de cima, que não se desmancha por cima de ninguém. `join` = quanto do alto some.
@@ -27,6 +28,8 @@ func setup(kind: String, scale_by: float, piece: Dictionary, last: bool, join: f
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if part != "land":
 		_art = load(DIR + "bichos.png")
+		if home.has("leaves"):
+			_leaf = [load(DIR + "leaf_0.png"), load(DIR + "leaf_1.png")]
 		return
 	_picture = SeedBox.pic(self, load(DIR + str(piece.picture)), Rect2(size.x / 2.0 - 350.0 * k, 0, 700.0 * k, 1400.0 * k), "Painting")
 	_picture.stretch_mode = TextureRect.STRETCH_SCALE
@@ -99,6 +102,10 @@ func _draw_duck(at: Vector2, span: float, t: float) -> void:
 
 
 func _draw_air() -> void:
+	if home.has("leaves"):
+		_draw_leaves()
+	if home.has("glow"):
+		_draw_glow()
 	for i in home.flies.size():
 		var cell := int(home.flies[i][1])
 		var bee := cell == 4
@@ -108,30 +115,54 @@ func _draw_air() -> void:
 		_sprite(cell + wing, at + Vector2(0, 0.0 if bee else wing * -2.0), (84.0 if bee else 96.0) * k, cos(t) < 0.0, sin(t * 1.3) * 0.2)
 
 
-## A névoa dourada onde o caminho ainda não foi feito.
+## Outono: folhas soltas descendo de lado, poucas e devagar.
+func _draw_leaves() -> void:
+	for i in 7:
+		var t := clock * (0.045 + 0.008 * float(i % 3)) + float(i) * 0.37
+		var way := fposmod(t, 1.0)
+		var at := spot(Vector2(fposmod(float(i) * 223.0 + floorf(t) * 131.0, 700.0) + sin(t * 21.0) * 46.0, lerpf(190.0, 1330.0, way)))
+		var show_by := smoothstep(0.0, 0.06, way) * (1.0 - smoothstep(0.92, 1.0, way))
+		var leaf: Texture2D = _leaf[i % 2]
+		var side := leaf.get_size() * (0.72 + 0.16 * float(i % 3)) * k
+		draw_set_transform(at, sin(t * 21.0 + 0.8) * 0.9)
+		draw_texture_rect(leaf, Rect2(-side / 2.0, side), false, Color(1, 1, 1, show_by))
+	draw_set_transform(Vector2.ZERO)
+
+
+## Noite: vaga-lumes que acendem e apagam, cada um no seu tempo.
+func _draw_glow() -> void:
+	for i in 12:
+		var t := clock * 0.5 + float(i) * 1.7
+		var at := spot(Vector2(fposmod(float(i) * 197.0, 640.0) + 30.0 + sin(t) * 26.0, 210.0 + fposmod(float(i) * 331.0, 1080.0) + cos(t * 1.3) * 20.0))
+		var on := clampf(sin(t * 1.9) * 1.4, 0.0, 1.0)
+		for ring: Vector2 in [Vector2(17, 0.10), Vector2(9, 0.25), Vector2(3.6, 1.0)]:
+			draw_circle(at, ring.x * k * 1.3, Color(1.0, 0.95, 0.55, ring.y * on), true, -1.0, true)
+
+
+## A névoa onde o caminho ainda não foi feito.
 class Haze extends Control:
-	const TOP := Color("f7efc4")
+	var sky := Color("f7efc4")     # a cor do alto do último trecho pintado
 	var solid := 0.5
 	var clock := 0.0
 	var puff: Texture2D
 
 	func _draw() -> void:
 		var line := size.y * solid + 3.0
-		draw_rect(Rect2(0, 0, size.x, line), TOP)
+		draw_rect(Rect2(0, 0, size.x, line), sky)
 		# Some em três degraus, para não aparecer a beirada da pintura.
 		var last := line
 		var alpha := 1.0
 		for step: Vector2 in [Vector2(0.3, 0.72), Vector2(0.62, 0.3), Vector2(1.0, 0.0)]:
 			var next := lerpf(line, size.y, step.x)
 			draw_polygon(PackedVector2Array([Vector2(0, last), Vector2(size.x, last), Vector2(size.x, next), Vector2(0, next)]),
-					PackedColorArray([Color(TOP, alpha), Color(TOP, alpha), Color(TOP, step.y), Color(TOP, step.y)]))
+					PackedColorArray([Color(sky, alpha), Color(sky, alpha), Color(sky, step.y), Color(sky, step.y)]))
 			last = next
 			alpha = step.y
 		for i in 7:
 			var wide := 130.0 + 34.0 * float(i % 3)
 			var x := fposmod(float(i) * 71.0 + clock * (3.0 + float(i % 2) * 2.0), size.x + wide) - wide / 2.0
 			var y := line - 20.0 + 11.0 * float(i % 3) + 3.0 * sin(clock * 0.6 + i)
-			draw_texture_rect(puff, Rect2(x - wide / 2.0, y - wide * 0.22, wide, wide * 0.44), false, Color(1.0, 0.96, 0.8, 0.75))
+			draw_texture_rect(puff, Rect2(x - wide / 2.0, y - wide * 0.22, wide, wide * 0.44), false, Color(sky.lerp(Color(1.0, 0.98, 0.9), 0.3 if sky.v < 0.6 else 0.6), 0.5 if sky.v < 0.6 else 0.75))
 
 
 ## A porteira de duas folhas: `open` 0 fechada, 1 aberta. `hinge` são os dois mourões, na medida do nó.

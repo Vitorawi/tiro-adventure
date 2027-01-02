@@ -73,8 +73,9 @@ func _path() -> void:
 	for level in range(1, 11):
 		stars["ball:%d" % level] = 3 if level % 3 else 2
 		stars["catch:%d" % level] = 2 if level % 2 else 3
-	for id: String in ["catch:8", "ball:9", "catch:9", "ball:10", "catch:10"]: stars.erase(id)
-	state.week.play.merge({"path_stars": stars, "ball_level": 8, "rain_level": 8, "path_gates": 3}, true)
+		stars["run:%d" % level] = 3 if level % 2 else 2
+	for id: String in ["run:9", "ball:10", "catch:10", "run:10"]: stars.erase(id)
+	state.week.play.merge({"path_stars": stars, "ball_level": 9, "rain_level": 9, "run_level": 8, "path_gates": 5}, true)
 	if movie:
 		await _path_film()
 		return
@@ -89,10 +90,13 @@ func _path() -> void:
 	var track: Control = menu.get("_track")
 	var room: float = (menu.get("_view") as Control).size.y
 	var total: float = menu.get("_total")
-	for i in 7:
-		track.position.y = -(total - room) * (1.0 - i / 6.0)
+	for i in 10:
+		track.position.y = -(total - room) * (1.0 - i / 9.0)
 		await wait(0.2)
 		await snap("caminho_%d" % (i + 1))
+	(menu.find_child("ProgressTab", true, false) as BaseButton).pressed.emit()
+	await wait(1.6)
+	await snap("caminho_progresso")
 	menu.call("close", true)
 	host.queue_free()
 	await process_frame

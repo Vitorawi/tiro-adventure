@@ -4,13 +4,13 @@ extends Control
 ## usar (bolinhas, cestinhos e fantasias). Colorido = já é dele; sombra = falta. Só mostra: quem escolhe o que usar é o
 ## começo de cada brincadeira (`YardStart`).
 
-const PLACES := ["place_yard", "garden_flowers", "place_river", "place_orchard"]
+const PLACES := ["place_yard", "garden_flowers", "place_river", "place_orchard", "place_autumn", "place_night"]
 const GAMES: Array[Dictionary] = [
 	{"id": "ball", "name": "Bolinhas"},
 	{"id": "catch", "name": "Cestinhos"},
 	{"id": "show", "name": "Fantasias do Show"},
 ]
-const PAINTED := 4                # cantos já pintados no caminho
+const PAINTED := 6                # cantos já pintados no caminho
 const SIDE := 14.0
 const TOP := 28.0
 const GAP := 9.0
@@ -36,9 +36,9 @@ func fill(path: Dictionary, animate: bool = false) -> void:
 	add_child(back)
 	var wide := size.x - SIDE * 2.0
 	var shown: Array = []
-	var place := Vector2((wide - GAP) / 2.0, PLACE_HIGH)
-	for i in 4:
-		shown.append(_place(path, i, Rect2(Vector2(SIDE + (i % 2) * (place.x + GAP), TOP + floorf(i / 2.0) * (place.y + GAP)), place)))
+	var place := Vector2((wide - GAP * 2.0) / 3.0, PLACE_HIGH)
+	for i in PLACES.size():
+		shown.append(_place(path, i, Rect2(Vector2(SIDE + (i % 3) * (place.x + GAP), TOP + floorf(i / 3.0) * (place.y + GAP)), place)))
 	var y := TOP + PLACE_HIGH * 2.0 + GAP * 2.0
 	_shelf = YardPath._paper(self, Rect2(SIDE, y, wide, size.y - y - 16.0), 20, 2, "Shelf")
 	_shelf.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -53,22 +53,22 @@ func fill(path: Dictionary, animate: bool = false) -> void:
 func _place(path: Dictionary, index: int, rect: Rect2) -> Control:
 	var painted := index < PAINTED
 	var card := YardPath._paper(self, rect, 16, 2, "Place_%d" % index)
-	var icon := SeedBox.pic(card, YardPath._art(str(PLACES[index])), Rect2(7, 10, 46, 46), "Icon")
+	var icon := SeedBox.pic(card, YardPath._art(str(PLACES[index])), Rect2(4, 28, 32, 32), "Icon")
 	var gate: Dictionary = path.gates[index]
-	var title := HomeUi.text(card, str(gate.name), Rect2(57, 11 if painted else 14, rect.size.x - 62, 20), 14, YardPath.INK, YardPath.INK, 0, "PlaceName")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var title := HomeUi.text(card, str(gate.name), Rect2(2, 7, rect.size.x - 4, 20), 14, YardPath.INK, YardPath.INK, 0, "PlaceName")
+	title.clip_text = true
 	if not painted:
 		icon.modulate = Color(1, 1, 1, 0.45)
 		card.self_modulate = Color(1, 1, 1, 0.6)
-		var soon := HomeUi.text(card, "Em breve", Rect2(57, 33, rect.size.x - 62, 18), 13, Color("8a6236"), YardPath.INK, 0, "Soon")
+		var soon := HomeUi.text(card, "Em breve", Rect2(40, 35, rect.size.x - 42, 18), 12, Color("8a6236"), YardPath.INK, 0, "Soon")
 		soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		return card
 	var have := 0
 	var from := 0 if index == 0 else int(path.gates[index - 1].after) + 1
 	for i in range(from, int(gate.after) + 1):
 		have += int(path.stages[i].stars)
-	SeedBox.pic(card, YardPath._art("star"), Rect2(56, 32, 24, 23), "Star")
-	var count := HomeUi.text(card, "%d/%d" % [have, (int(gate.after) - from + 1) * 3], Rect2(84, 32, rect.size.x - 90, 22), 17, YardPath.INK, YardPath.INK, 0, "PlaceStars")
+	SeedBox.pic(card, YardPath._art("star"), Rect2(36, 36, 16, 15), "Star")
+	var count := HomeUi.text(card, "%d/%d" % [have, (int(gate.after) - from + 1) * 3], Rect2(51, 33, rect.size.x - 54, 22), 13, YardPath.INK, YardPath.INK, 0, "PlaceStars")
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return card
 

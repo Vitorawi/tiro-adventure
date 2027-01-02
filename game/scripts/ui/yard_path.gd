@@ -51,7 +51,18 @@ const PARTS: Array[Dictionary] = [
 		"sway": [Vector4(45, 260, 105, 125), Vector4(660, 520, 95, 125), Vector4(660, 920, 100, 110), Vector4(371, 108, 65, -24)],
 		"pond": Vector4(0, 0, 1, 1),
 		"rabbits": [[Vector2(120, 1080), Vector2(190, 1010)], [Vector2(530, 300), Vector2(590, 240)]], "frogs": [], "ducks": [],
-		"flies": [[Vector2(560, 700), 0], [Vector2(150, 470), 4], [Vector2(170, 900), 2]]}]
+		"flies": [[Vector2(560, 700), 0], [Vector2(150, 470), 4], [Vector2(170, 900), 2]]},
+	{"picture": "trecho5.webp", "way": WAY_MIRROR,
+		"stages": [Vector2(392, 1180), Vector2(284, 972), Vector2(440, 770), Vector2(278, 556), Vector2(440, 366)],
+		"sway": [Vector4(70, 380, 120, 130), Vector4(660, 60, 100, 90), Vector4(650, 940, 80, 80), Vector4(60, 1180, 95, 100)],
+		"pond": Vector4(0, 0, 1, 1),
+		"rabbits": [[Vector2(540, 1120), Vector2(600, 1060)]], "frogs": [], "ducks": [], "leaves": true,
+		"flies": [[Vector2(570, 620), 2]]},
+	{"picture": "trecho6.webp", "way": WAY_MIRROR, "sky": Color("1b2f63"),
+		"stages": [Vector2(392, 1180), Vector2(284, 972), Vector2(440, 770), Vector2(278, 556), Vector2(440, 366)],
+		"sway": [Vector4(60, 480, 95, 90), Vector4(70, 1200, 95, 110)],
+		"pond": Vector4(85, 990, 110, 95),
+		"rabbits": [[Vector2(560, 560), Vector2(600, 500)]], "frogs": [Vector2(215, 1085)], "ducks": [], "glow": true, "flies": []}]
 const GATE := Vector2(371, 158)   # a mesma em todos os trechos
 const POSTS := 54.0
 const PICS := "res://assets/sprites/ui/missions/"
@@ -408,6 +419,7 @@ func _layer(kind_of: String) -> void:
 		_haze.name = "Haze"
 		_haze.size = Vector2(_track.size.x, MIST + 96.0 * _k)
 		_haze.solid = MIST / _haze.size.y
+		_haze.sky = PARTS[PARTS.size() - 1].get("sky", _haze.sky)
 		_haze.puff = load("res://assets/sprites/ui/map/luz.png")
 		_haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_track.add_child(_haze)

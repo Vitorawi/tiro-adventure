@@ -42,9 +42,9 @@ func _run() -> void:
 	load("res://scripts/ui/home_pace.gd").set("enabled", false)
 	_fresh()
 
-	# 1. O caminho: 20 fases alternadas, só a primeira aberta, 4 porteiras.
+	# 1. O caminho: 30 fases alternadas, só a primeira aberta, 6 porteiras.
 	var path: Dictionary = state.call("yard_path")
-	check((path.stages as Array).size() == 20 and (path.gates as Array).size() == 4, "20 fases e 4 porteiras")
+	check((path.stages as Array).size() == 30 and (path.gates as Array).size() == 6, "30 fases e 6 porteiras")
 	check(str(path.stages[0].kind) == "ball" and str(path.stages[1].kind) == "catch" and int(path.stages[5].level) == 3, "Bolinha e Chuva alternadas, nível a nível")
 	check(bool(path.stages[0].open) and not bool(path.stages[1].open) and int(path.stars) == 0, "só a primeira fase aberta")
 	check(str(state.call("start_yard_round", "catch", 1).get("error", "")) != "", "não começa fase fechada")
@@ -188,16 +188,16 @@ func _story() -> void:
 	old.week.play.erase("path_gates")
 	state.call("from_dict", old)
 	check(state.get("progress").claimed_quests.has("week_gate") and str(state.get("progress").current_main_quest()) == "teeth_3_ring", "quem já fez o show segue em frente")
-	# Todo pedido da história e do crescer cabe no caminho pintado (20 fases, 4 portões).
+	# Todo pedido da história e do crescer cabe no caminho pintado (30 fases, 6 portões).
 	var db: Node = root.get_node("Database")
 	for quest: Dictionary in db.quests.values():
 		for goal: Dictionary in quest.goals:
 			if str(goal.get("key", "")).begins_with("path_"):
-				check(int(goal.target) <= {"path_stage": 20, "path_stars": 60, "path_gate": 4}[str(goal.key)], "pedido cabe no trecho pintado: " + str(goal.label))
+				check(int(goal.target) <= {"path_stage": 30, "path_stars": 90, "path_gate": 6}[str(goal.key)], "pedido cabe no trecho pintado: " + str(goal.label))
 	for phase: Dictionary in db.growth.phases:
 		for req: Dictionary in phase.get("requirements", []):
 			if str(req.get("counter", "")) == "play_stars":
-				check(int(req.qty) <= 60 and bool(req.total), "o crescer pede estrelas que já dá para ganhar")
+				check(int(req.qty) <= 90 and bool(req.total), "o crescer pede estrelas que já dá para ganhar")
 
 
 func _fresh_play(menu: Control) -> Node:
