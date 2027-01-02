@@ -3871,6 +3871,8 @@ func collect(station_id: String, slot: int = -1) -> Dictionary:
 			_count("week_oat_biscuit", got)
 		if dish.get("type") == "sopinha":
 			_count("week_soup", got)
+		if dish.get("type") == "mingau":
+			_count("week_mingau", got)
 		if first:
 			_count("production_jobs")  # um lote = 1, mesmo que saiam 2 ou 3 unidades
 			if int(job.get("dish", {}).get("stars", 1)) >= 2:
@@ -8765,6 +8767,18 @@ func _note_fed_dish(item_id: String) -> void:
 	_link_key_quests(dish, item_id, "feed")
 
 
+
+## Fazer já cumpre a missão, mas crescer pede que ele prove: lembra uma vez por ingrediente, sem virar obrigação.
+func _offer_key_dish(group_id: String, dish: Dictionary) -> void:
+	if not DishRules.is_meal(str(dish.type)) or progress.seen.has("key_dish:" + group_id):
+		return
+	for row: Dictionary in growth_info().requirements:
+		if str(row.type) == "dish_key" and str(row.group) == group_id and not row.done:
+			progress.seen["key_dish:" + group_id] = true
+			Events.key_dish_ready.emit(group_id)
+			return
+
+
 ## O prato-chave e a missão são a mesma coisa: um prato com peixe vale também como a papinha de peixe da missão.
 ## `event` = "feed" (comeu) ou "produce" (recolheu). Só refeições.
 func _link_key_quests(dish: Dictionary, item_id: String, event: String) -> void:
@@ -8774,6 +8788,8 @@ func _link_key_quests(dish: Dictionary, item_id: String, event: String) -> void:
 	for group_id: String in Database.growth.get("key_groups", {}):
 		if _dish_in_group(dish.ingredients, Database.growth.key_groups[group_id]):
 			_count("dish_made:" + group_id)
+			if event == "produce":
+				_offer_key_dish(group_id, dish)
 	if not DishRules.is_meal(str(dish.type)):
 		return
 	for group_id: String in Database.growth.get("key_groups", {}):

@@ -194,7 +194,7 @@ func run() -> void:
 	await reopen()
 	await create_timer(0.45).timeout
 	check(not main.get("_celebration").visible and state.week_card_candidates().is_empty(), "Retorno após faltar registra o Bom dia atual, sem cartão")
-	check(state.progress.chapter_index() == 6 and state.quest_unlocked("week_bridge"), "Faltar dias preserva o capítulo atrasado")
+	check(state.progress.chapter_index() == 6 and state.quest_unlocked("week_fish"), "Faltar dias preserva o capítulo atrasado")
 	check(state.week.day_record(3).get("missed", false), "Ontem ficou sem patinha, sem castigo")
 	await snap("02_bom_dia_fraco")
 	var stored := "week_lunchbox"

@@ -79,7 +79,7 @@ func _depots() -> void:
 	check(not quests.has("bloblo_silo"), "a missão bloblo_silo saiu da linha da vovó")
 	var step: Dictionary = quests.get("week_silo", {})
 	check(not step.is_empty() and step.kind == "main" and int(step.chapter) == 2, "week_silo é passo da história no capítulo 2")
-	check(step.goals[0].type == "owned" and step.goals[0].key == "silo" and (step.rewards as Dictionary).is_empty(), "week_silo: montar o silo, sem prêmio")
+	check(step.goals[0].type == "owned" and step.goals[0].key == "silo" and int(step.rewards.coins) == 10, "week_silo: montar o silo, prêmio pequeno")
 	check(int(quests.week_plots.order) < int(step.order) and int(step.order) < int(quests.lais_photo.order), "week_silo vem depois de week_plots e antes de lais_photo")
 	check(int(upgrades.silo.cost) == 30 and not upgrades.silo.has("materials") and upgrades.silo.requirements.quests == ["week_plots"], "silo: 30 moedas, sem material, depois de week_plots")
 	var silo_2: Dictionary = upgrades.silo_2

@@ -106,7 +106,7 @@ func _data() -> void:
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
 			mains += 1
-	check(mains == 121, "121 missões principais (Praça e mata): %d" % mains)
+	check(mains == 120, "120 missões principais (Praça e mata): %d" % mains)
 	for id: String in GROWTH_QUESTS:
 		var quest: Dictionary = db.quests[id]
 		var rule: Array = GROWTH_QUESTS[id]
@@ -227,7 +227,7 @@ func _pairs() -> void:
 ## Saves de exemplo nos capítulos 2, 5, 8 e 11 entram na fase certa com a próxima missão certa.
 func _samples() -> void:
 	var cases := [
-		[6, "puppy", "week_bridge"],
+		[6, "puppy", "week_fish"],
 		[13, "teething", "park_goal"],
 		[16, "teething", "farm_cow_barn"],
 		[18, "explorer", "lais_village"],

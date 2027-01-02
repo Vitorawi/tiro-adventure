@@ -475,7 +475,6 @@ func chapter_two() -> void:
 	action("banca")
 	ok(state.sell("carrot", 4, "farm"), "Venda de quatro cenouras")
 	buy("week_pumpkin_seed")
-	buy("week_oat")
 	claim("week_market")
 	action("horta")
 	funds(60)  # as moedas das missões da semana caem pela metade: o robô vende colheita para os canteiros
@@ -538,7 +537,6 @@ func chapter_five() -> void:
 
 func chapter_six() -> void:
 	state.note_week_pier()
-	claim("week_bridge")
 	catch_fish()
 	catch_fish()
 	claim("week_fish")
@@ -569,11 +567,13 @@ func chapter_seven() -> void:
 func chapter_eight() -> void:
 	action("livro")
 	state.note_screen_opened("recipes")
+	recipe("puppy_mash", 2, true)
 	claim("week_book")
 	path(5)
 	claim("week_rope")
 	lesson("paw")
-	lesson("sit")
+	while int(state.progress.stat("trick:sit")) < 8:
+		lesson("sit")
 	claim("week_paw")
 
 
@@ -582,8 +582,7 @@ func chapter_nine() -> void:
 	claim("week_box_3")
 	state.call("_dev_lake", "lake_place:toca", 1)
 	claim("week_den")
-	funds(30)
-	buy("cart_shampoo")
+	take()
 	action("cuidado")
 	ok("" if state.bathe(true) else "banho", "Banho com xampu")
 	claim("week_bath")
@@ -591,9 +590,8 @@ func chapter_nine() -> void:
 
 func chapter_ten() -> void:
 	lesson("lie_down")
-	lesson("sit")
 	claim("week_down")
-	path(5, 8)
+	path(5, 12)
 	verify.call(not state.open_yard_gate(0).has("error"), "Abre o portão do quintal")
 	claim("week_gate")
 	serve(recipe("puppy_mash"))

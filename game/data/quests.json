@@ -2866,7 +2866,9 @@
         "label": "Montar o silo"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 10
+    },
     "kind": "main",
     "chapter": 2,
     "order": 4,
@@ -2960,7 +2962,12 @@
         "label": "Dar o mordedor"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "carrot": 2,
+        "potato": 2
+      }
+    },
     "kind": "main",
     "chapter": 11,
     "order": 10,
@@ -3124,7 +3131,11 @@
         "label": "Fazer o carinho que pede"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "potato": 2
+      }
+    },
     "kind": "main",
     "chapter": 3,
     "order": 10,
@@ -3135,7 +3146,7 @@
   "week_market": {
     "npc": "bloblo",
     "name": "A banca da vovó",
-    "dialogue": "Venda quatro cenouras e leve semente de abóbora e aveia.",
+    "dialogue": "Venda quatro cenouras e leve uma semente de abóbora. A aveia é presente meu!",
     "bye": "Olha só, moedinhas!",
     "goals": [
       {
@@ -3149,16 +3160,13 @@
         "key": "buy:week_pumpkin_seed",
         "target": 1,
         "label": "Comprar semente de abóbora"
-      },
-      {
-        "type": "stat",
-        "key": "buy:week_oat",
-        "target": 1,
-        "label": "Comprar aveia"
       }
     ],
     "rewards": {
-      "coins": 20
+      "coins": 20,
+      "items": {
+        "oat": 2
+      }
     },
     "kind": "main",
     "chapter": 2,
@@ -3175,10 +3183,6 @@
       "buy:week_pumpkin_seed": {
         "world": "farm",
         "place": "shop:week_pumpkin_seed"
-      },
-      "buy:week_oat": {
-        "world": "farm",
-        "place": "shop:week_oat"
       }
     }
   },
@@ -3225,7 +3229,12 @@
         "label": "Comprar a geladeira"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "carrot": 2,
+        "potato": 1
+      }
+    },
     "kind": "main",
     "chapter": 2,
     "order": 6,
@@ -3292,23 +3301,28 @@
   },
   "week_book": {
     "npc": "bloblo",
-    "name": "O Livro de receitas",
-    "dialogue": "Tudo o que você cozinha fica no meu Livro de receitas. Dê uma olhada!",
-    "bye": "Agora é todo seu!",
+    "name": "Prato caprichado",
+    "dialogue": "Meu Livro guarda tudo o que você faz. Agora capriche: toque em Junto e ganhe 2 estrelas!",
+    "bye": "Que capricho! Vai pro Livro.",
     "goals": [
       {
         "type": "stat",
-        "key": "open:recipes",
+        "key": "dish_stars:2",
         "target": 1,
-        "label": "Abrir o Livro de receitas"
+        "label": "Prato de 2 estrelas"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "oat_biscuit": 1
+      }
+    },
     "kind": "main",
     "chapter": 8,
     "order": 10,
     "go": {
-      "notebook": "recipes"
+      "world": "house",
+      "place": "stove"
     }
   },
   "week_coop": {
@@ -3324,7 +3338,9 @@
         "label": "Montar o galinheiro"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 10
+    },
     "kind": "main",
     "chapter": 4,
     "order": 10,
@@ -3399,7 +3415,11 @@
         "label": "Fazer 3 biscoitos de aveia"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "oat_biscuit": 1
+      }
+    },
     "kind": "main",
     "chapter": 5,
     "order": 10,
@@ -3423,7 +3443,11 @@
         "label": "Ganhar 3 estrelas no Senta"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "oat_biscuit": 2
+      }
+    },
     "kind": "main",
     "chapter": 5,
     "order": 20,
@@ -3446,7 +3470,11 @@
         "art": "yard/ball/duck"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "oat": 2
+      }
+    },
     "kind": "main",
     "chapter": 5,
     "order": 5,
@@ -3469,7 +3497,7 @@
       }
     ],
     "rewards": {},
-    "kind": "main",
+    "kind": "retired",
     "chapter": 6,
     "order": 10,
     "go": {
@@ -3480,7 +3508,7 @@
   "week_fish": {
     "npc": "bloblo",
     "name": "O primeiro peixe",
-    "dialogue": "Pesque dois peixes. Um deles já pode ir para a panela.",
+    "dialogue": "A lagoa fica depois da ponte. Use a minha vara de bambu e pesque dois peixes!",
     "bye": "Que peixão bonito!",
     "goals": [
       {
@@ -3490,7 +3518,12 @@
         "label": "Pescar 2 peixes"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "potato": 2,
+        "bait_worm": 2
+      }
+    },
     "kind": "main",
     "chapter": 6,
     "order": 20,
@@ -3512,7 +3545,11 @@
         "label": "Fazer um prato com peixe"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "bait_worm": 2
+      }
+    },
     "kind": "main",
     "chapter": 6,
     "order": 21,
@@ -3535,7 +3572,11 @@
         "fresh": true
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "bait_worm": 3
+      }
+    },
     "kind": "main",
     "chapter": 6,
     "order": 22,
@@ -3563,7 +3604,11 @@
         "label": "Pescar 1 peixe dos juncos"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "oat": 2
+      }
+    },
     "kind": "main",
     "chapter": 6,
     "order": 25,
@@ -3605,18 +3650,22 @@
   },
   "week_fruit_dish": {
     "npc": "bloblo",
-    "name": "Um prato com fruta",
+    "name": "O primeiro mingau",
     "dialogue": "Fruta com aveia dá mingau. Coloque banana e aveia na panela e faça um.",
-    "bye": "Que mingau cheiroso!",
+    "bye": "Cheiroso! Dê ao Tiro também.",
     "goals": [
       {
-        "type": "week_dish",
-        "key": "fruit",
+        "type": "stat",
+        "key": "week_mingau",
         "target": 1,
-        "label": "Fazer um prato com fruta"
+        "label": "Fazer mingau com fruta"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "rice": 2
+      }
+    },
     "kind": "main",
     "chapter": 7,
     "order": 20,
@@ -3628,7 +3677,7 @@
   "week_paw": {
     "npc": "bloblo",
     "name": "Dá a pata",
-    "dialogue": "Agora, Dá a pata! Junte 3 estrelas nas aulas. Cada aula gasta um biscoito.",
+    "dialogue": "Agora, Dá a pata! E treine mais o Senta: com 8 estrelas ele chega ao nível 2.",
     "bye": "Toca aqui, Tiro!",
     "goals": [
       {
@@ -3636,12 +3685,28 @@
         "key": "trick:paw",
         "target": 3,
         "label": "3 estrelas no Dá a pata"
+      },
+      {
+        "type": "stat",
+        "key": "trick:sit",
+        "target": 8,
+        "label": "Senta: 8 estrelas"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "oat_biscuit": 2
+      }
+    },
     "kind": "main",
     "chapter": 8,
     "order": 30,
+    "goal_go": {
+      "trick:sit": {
+        "world": "farm",
+        "place": "week_training"
+      }
+    },
     "go": {
       "world": "farm",
       "place": "week_training"
@@ -3661,7 +3726,11 @@
         "art": "yard/ball/tramp"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "oat_biscuit": 1
+      }
+    },
     "kind": "main",
     "chapter": 8,
     "order": 20,
@@ -3684,7 +3753,12 @@
         "label": "Falar com o Feirante"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "carrot": 2,
+        "potato": 1
+      }
+    },
     "kind": "main",
     "chapter": 3,
     "order": 20,
@@ -3707,7 +3781,9 @@
         "label": "Mandar a primeira caixa"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 10
+    },
     "kind": "main",
     "chapter": 3,
     "order": 30,
@@ -3737,7 +3813,9 @@
         "label": "Chegar ao nível 2"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 15
+    },
     "kind": "main",
     "chapter": 7,
     "order": 30,
@@ -3751,7 +3829,7 @@
     "npc": "merchant",
     "name": "Caixa nível 3",
     "dialogue": "Chegou caixa nova! Suba para o nível 3. No 4, eu tenho um presente para o Tiro.",
-    "bye": "Nível 3! Falta um para o presente.",
+    "bye": "Nível 3! Leve um xampu para ele.",
     "goals": [
       {
         "type": "stat",
@@ -3767,7 +3845,11 @@
         "label": "Chegar ao nível 3"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "puppy_shampoo": 1
+      }
+    },
     "kind": "main",
     "chapter": 9,
     "order": 10,
@@ -3796,7 +3878,9 @@
         "label": "Abrir a Toca"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 15
+    },
     "kind": "main",
     "chapter": 9,
     "order": 15,
@@ -3808,7 +3892,7 @@
   "week_bath": {
     "npc": "lais",
     "name": "Banho de filhote",
-    "dialogue": "O Feirante trouxe xampu de filhote. Vamos caprichar na espuma?",
+    "dialogue": "O Feirante deu um xampu de filhote! Vamos caprichar na espuma?",
     "bye": "Que pelo macio!",
     "goals": [
       {
@@ -3854,7 +3938,9 @@
         "label": "3 estrelas no Deita"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 10
+    },
     "kind": "main",
     "chapter": 10,
     "order": 10,
@@ -3867,7 +3953,7 @@
     "npc": "bloblo",
     "name": "Um prato com ovo",
     "dialogue": "Agora tem ovo! Coloque ovo na panela com batata: dá uma papinha ótima.",
-    "bye": "Que cheirinho bom!",
+    "bye": "Que cheirinho! Ele quer provar.",
     "goals": [
       {
         "type": "week_dish",
@@ -3876,7 +3962,11 @@
         "label": "Fazer um prato com ovo"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "items": {
+        "corn": 2
+      }
+    },
     "kind": "main",
     "chapter": 4,
     "order": 30,
@@ -3888,14 +3978,14 @@
   "week_gate": {
     "npc": "lais",
     "name": "Abra o portão",
-    "dialogue": "O portão do quintal só abre com 8 estrelas. Faltou alguma? É só jogar a fase de novo!",
+    "dialogue": "O portão do quintal só abre com 12 estrelas. Faltou alguma? É só jogar a fase de novo!",
     "bye": "Abriu! Tem até baú!",
     "goals": [
       {
         "type": "stat",
         "key": "path_stars",
-        "target": 8,
-        "label": "Juntar 8 estrelas"
+        "target": 12,
+        "label": "Juntar 12 estrelas"
       },
       {
         "type": "stat",
@@ -3904,7 +3994,9 @@
         "label": "Abrir o portão"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 10
+    },
     "kind": "main",
     "chapter": 10,
     "order": 20,
@@ -3926,7 +4018,12 @@
         "label": "Fazer um show de truques"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 30,
+      "items": {
+        "oat_biscuit": 3
+      }
+    },
     "kind": "main",
     "chapter": 10,
     "order": 30,

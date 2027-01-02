@@ -60,9 +60,6 @@
     "requirements": {
       "quests": [
         "farm_first_cow"
-      ],
-      "owned": [
-        "farm"
       ]
     }
   },

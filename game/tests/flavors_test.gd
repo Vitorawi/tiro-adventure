@@ -44,7 +44,7 @@ func _run() -> void:
 	for id: String in ["strawberry_pop", "strawberry_juice", "mashed_potato", "sweet_potato_chips"]:
 		var recipe: Dictionary = db.get("recipes")[id]
 		for input: String in recipe.inputs:
-			state.get("inventory").add(input, int(recipe.inputs[input]))
+			state.get("inventory").counts[input] = int(recipe.inputs[input])
 		check(state.call("cook", id) == "", id + ": produção inicia")
 		for input: String in recipe.inputs:
 			check(state.get("inventory").count(input) == 0, id + ": ingrediente consumido uma única vez")

@@ -41,7 +41,8 @@ func run() -> void:
 			continue
 		check(quest != "" and db.quests.has(quest), "a lição %s está presa a um passo da história (%s)" % [id, quest])
 		if quest != "" and db.quests.has(quest) and db.quests[quest].get("kind") == "main":
-			check(int(db.quests[quest].get("chapter", 0)) == int(lesson.day), "a lição %s fica no capítulo do passo %s" % [id, quest])
+			# "after_quest" também vale para o último passo do capítulo anterior (o Livro abre com o capítulo).
+			check(int(db.quests[quest].get("chapter", 0)) in [int(lesson.day)] + ([int(lesson.day) - 1] if lesson.has("after_quest") else []), "a lição %s fica no capítulo do passo %s" % [id, quest])
 	for gone: String in ["eggs", "snack", "tricks", "growth", "soup", "key_dish", "meal_trick", "pair", "paw", "down", "clue", "checklist", "name", "bath"]:
 		check(not ids.has(gone), "lição que repetia saiu: " + gone)
 	check(db.week_tutorials.size() <= 72, "lições enxutas (39 da semana + 33 da Praça e mata: os capítulos 12 a 14 ficaram só com as lições que explicam telas novas; mais as seis do 15, as seis do 16 e as quatro do 17): %d" % db.week_tutorials.size())

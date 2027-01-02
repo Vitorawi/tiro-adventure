@@ -79,7 +79,7 @@ static func current() -> Dictionary:
 	if list.is_empty():
 		return {}
 	if list[0].kind == "story":
-		if str(list[0].steps[list[0].now].goal.get("type", "")) == "growth" and GameState.only_paws_left():
+		if str(list[0].steps[list[0].now].goal.get("type", "")).begins_with("growth") and GameState.only_paws_left():
 			for key: String in ["challenge", "today"]:
 				for entry: Dictionary in list:
 					if entry.key == key:
@@ -227,7 +227,12 @@ static func _quest(id: String, kind: String) -> Dictionary:
 		var text := str(goal.get("label", quest.name))
 		if goal.has("prep") and Places.goal_needs_prep(id, goal):
 			text = str(goal.prep)
-		steps.append(_step(steps.size(), text, GameState.goal_value(goal), int(goal.get("target", 1)), goal))
+		var missing := _growth_missing(goal) if str(goal.get("type", "")) == "growth" else {}
+		if missing.is_empty():
+			steps.append(_step(steps.size(), text, GameState.goal_value(goal), int(goal.get("target", 1)), goal))
+		else:
+			steps.append(_step(steps.size(), str(missing.get("ask", missing.label)), int(missing.have), int(missing.need),
+				{"type": "growth_req", "key": str(missing.id), "req": missing}, {"meal": true} if str(missing.get("counter", "")) == "well_fed_day" else TaskHelp.describe("growth_req", str(missing.id)).target))
 	var npc := str(quest.get("npc", ""))
 	var entry := _entry("quest:" + id, kind, npc if npc != "" else "tiro", str(quest.name), steps, quest.get("rewards", {}), 0)
 	entry["quest"] = id
@@ -239,6 +244,24 @@ static func _quest(id: String, kind: String) -> Dictionary:
 	entry["give"] = (delivers and GameState.quest_objectives_error(id) == "") \
 		or (str(goal.get("type", "")) == "week_delivered" and str(goal.get("key", "")) in GameState.deliverable_gifts())
 	return entry
+
+
+## "Virar Dentinhos" diz o que falta, um pedido por vez: o que dá para fazer agora primeiro; as patinhas só na hora de comer
+## ou quando só faltam elas. Vazio = tudo pronto (o passo volta a ser crescer) ou não é a próxima fase.
+static func _growth_missing(goal: Dictionary) -> Dictionary:
+	var info := GameState.growth_info()
+	if info.next.is_empty() or str(info.next.get("id", "")) != str(goal.key):
+		return {}
+	var pending: Array = info.requirements.filter(func(row: Dictionary) -> bool: return not row.done and str(row.type) != "given")
+	if pending.is_empty():
+		return {}
+	var paws: Array = pending.filter(func(row: Dictionary) -> bool: return str(row.get("counter", "")) == "well_fed_day")
+	if not paws.is_empty() and (MealUi.asking_period() != "" or pending.size() == paws.size()):
+		return paws[0]
+	for row: Dictionary in pending:
+		if row not in paws and str(row.type) != "deliver":
+			return row
+	return pending[0]
 
 
 static func _today() -> Dictionary:

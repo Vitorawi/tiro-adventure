@@ -31,7 +31,7 @@ func _finish_chapter_twelve() -> void:
 	state.call("dev_skip_leash_hints")
 	for npc_id: String in db.get("npcs"):
 		_progress().seen["npc_intro:" + npc_id] = true
-	for upgrade: String in ["farm", "stove", "chicken_coop", "workbench", "warehouse"]:
+	for upgrade: String in ["stove", "chicken_coop", "workbench", "warehouse"]:
 		state.call("dev_grant_upgrade", upgrade)
 	state.call("give_rod", "bamboo_rod")
 	state.call("give_rod", "reel_rod")
@@ -72,6 +72,8 @@ func _story() -> void:
 	check(_progress().claimed_quests.has("farm_cow_barn") and _main() == "farm_first_cow", "o curral entregou sozinho; próximo: a primeira vaca (%s)" % _main())
 
 	# 2. A primeira vaca: Ir abre o curral vazio -> Comprar vaca -> loja -> escolher. Sem moedas o guia explica.
+	state.get("inventory").counts.erase("first_leash")  # a coleira do atalho não entra na frente da história
+	state.call("_changed")
 	await create_timer(1.0).timeout
 	await _pill_go("cow_buy")
 	var guide := await _wait_any("cow_buy", [0])

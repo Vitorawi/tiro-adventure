@@ -2844,7 +2844,10 @@
     },
     {
       "name": "O pomar",
-      "opens": {"text": "Livro de receitas!", "icon": "res://assets/sprites/ui/missions/book.png"},
+      "opens": {"text": "Livro de receitas!", "icon": "res://assets/sprites/ui/missions/book.png",
+        "go": {
+          "notebook": "recipes"
+        }},
       "description": "Colha frutas, faça um mingau e suba o nível da caixa.",
       "target": "",
       "rewards": {}
@@ -2852,7 +2855,7 @@
     {
       "name": "Sempre aprendendo",
       "opens": {"text": "Xampu de filhote!", "icon": "res://assets/sprites/ui/missions/shampoo.png"},
-      "description": "Veja o Livro de receitas, chegue ao trampolim e ensine o Dá a pata.",
+      "description": "Faça um prato caprichado para o Livro de receitas, chegue ao trampolim e ensine o Dá a pata.",
       "target": "",
       "rewards": {}
     },

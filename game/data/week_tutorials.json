@@ -469,7 +469,7 @@
     {
       "id": "recipe_book",
       "day": 8,
-      "after_quest": "week_book",
+      "after_quest": "week_box_2",
       "title": "Livro de receitas",
       "format": "hand",
       "npc": "bloblo",

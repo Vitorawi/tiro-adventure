@@ -173,7 +173,7 @@ func _run() -> void:
 	await come_back(0, {})
 	await hear(guide(), "retry", 1)
 	check(path().get("_balloon") != null, "tocar na fase abre o balão")
-	# 3. Com as primeiras estrelas: a fase 2 abriu, dá para repetir e o portão pede 8.
+	# 3. Com as primeiras estrelas: a fase 2 abriu, dá para repetir e o portão pede 12.
 	await come_back(0, {"ball:1": 2})
 	await hear(guide(), "stars", 4)
 	check(path().get("_balloon") != null, "o fim da conversa abre o balão da fase 2")
@@ -183,7 +183,7 @@ func _run() -> void:
 	await come_back(2, {"ball:1": 2, "catch:1": 2, "ball:2": 1})
 	await quiet("sem novidade, ninguém fala")
 	# 5. O portão.
-	await come_back(3, {"ball:1": 2, "catch:1": 2, "ball:2": 2, "catch:2": 2})
+	await come_back(3, {"ball:1": 3, "catch:1": 3, "ball:2": 3, "catch:2": 3})
 	await hear(guide(), "gate", 1, 0.2)
 	await hear(guide(), "garden", 2)
 	check(int(state.call("yard_gates_open")) == 1, "o portão abriu de verdade")

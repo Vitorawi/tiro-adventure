@@ -74,7 +74,7 @@ func _run() -> void:
 # 0 — as missões da pesca existem nos dados, com as ordens combinadas.
 func _test_content() -> void:
 	var quests: Dictionary = root.get_node("Database").get("quests")
-	for id: String in ["week_bridge", "week_fish", "bloblo_three_fish"]:
+	for id: String in ["week_fish", "bloblo_three_fish"]:
 		check(quests.has(id), "0: missão %s" % id)
 	check(not quests.has("bloblo_rod") and not quests.has("bloblo_first_fish") and not quests.has("bloblo_worms"), "0: a vara, a primeira fisgada e as minhocas saíram da linha da vovó (a vara chega com o capítulo 6)")
 	check(int(quests.bloblo_three_fish.order) > int(quests.bloblo_eggs.order) and quests.bloblo_three_fish.requirements.chapter == 6, "0: os três peixes da vovó esperam o capítulo 6")
@@ -87,7 +87,7 @@ func _test_quests_and_rod() -> void:
 	var progress: RefCounted = state.get("progress")
 	var active: Dictionary = progress.call("active_steps")
 	check(not active.values().has("bloblo_rod"), "1: a vara da vovó não é missão paralela (%s)" % str(active))
-	check(str(progress.call("current_main_quest")) == "week_bridge", "1: a principal é week_bridge (%s)" % str(progress.call("current_main_quest")))
+	check(str(progress.call("current_main_quest")) == "week_fish", "1: a principal é week_fish (%s)" % str(progress.call("current_main_quest")))
 	check(state.call("current_rod") == "bamboo_rod", "1: a vara de bambu chega com a lagoa")
 	check(_inv().count("bait_worm") == 5, "1: 5 minhocas")
 	check(not bool(_fishing().tutorial.done), "1: o tutorial ainda não terminou")

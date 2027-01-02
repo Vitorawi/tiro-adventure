@@ -112,7 +112,7 @@ func _wanted(quest: String) -> Array:
 			return ["CloseBox"]
 		if quest == "week_gate" and last == "Gate_0":
 			return ["CloseBox"]
-		if quest == "week_gate" and int(state.progress.stat("path_stars")) >= 8:
+		if quest == "week_gate" and int(state.progress.stat("path_stars")) >= 12:
 			return ["Gate_0", "CloseBox"]
 		var path: Dictionary = state.yard_path()
 		var names := ["StagePlay"]

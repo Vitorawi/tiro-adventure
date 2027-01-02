@@ -162,6 +162,7 @@
     "stat:plant:pumpkin": "missions/pumpkin",
     "week_plots": "missions/sprout",
     "stat:week_soup": "home/food_vegetable_soup",
+    "stat:week_mingau": "missions/banana",
     "stat:buy_animal:chicken_coop": "missions/hen",
     "stat:buy_animal:cow_barn": "missions/cow",
     "week_dish:egg": "missions/egg",

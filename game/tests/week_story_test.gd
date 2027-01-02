@@ -26,7 +26,7 @@ func run() -> void:
 	var chapters := 0
 	for i in range(1, 12):
 		chapters += state.progress.main_quests(i).size()
-	check(chapters == 50, "Onze capítulos com cinquenta passos (o capítulo 1 junta o Ato 1 e o Ato 2)")
+	check(chapters == 49, "Onze capítulos com quarenta e nove passos (o capítulo 1 junta o Ato 1 e o Ato 2)")
 	for world: String in ["village", "park", "nature"]:
 		check(state.requirement_error(db.worlds[world].requirements) != "", world + " fechada")
 	route.run()
@@ -39,7 +39,7 @@ func run() -> void:
 	check(state.requirement_error(db.worlds.park.requirements) != "" and state.requirement_error(db.worlds.nature.requirements) != "", "Praça e Natureza esperam o Passear junto")
 	route.restore(route.after_day_two)
 	route.at(4, 11)
-	check(state.progress.chapter_index() == 6 and state.quest_unlocked("week_bridge"), "Voltar depois de faltar retoma a lagoa")
+	check(state.progress.chapter_index() == 6 and state.quest_unlocked("week_fish"), "Voltar depois de faltar retoma a lagoa")
 	check(not state.progress.seen.has("week_surprise:3"), "A surpresa espera o capítulo")
 	route.lake(4)
 	check(state.quest_unlocked("week_orchard"), "O capítulo seguinte abre sem esperar o dia")
