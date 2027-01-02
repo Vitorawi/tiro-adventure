@@ -26,6 +26,7 @@ const SOFT_OUT := [0.2, 0.8, 0.3, 1.0]
 const BACK := [0.3, 1.3, 0.5, 1.0]
 const AWAY := [0.5, 0.0, 0.8, 0.6]
 const HOP := [0.4, 0.05, 0.3, 1.0]
+const SHARED_TOP := 130.0  # altura do tampo na cena da caixa
 const GOOD := 52.0  # lado do desenho na escala 1
 ## Lugares dentro da cesta, conforme quantos são: x a partir do meio, base (y) e lado do desenho. Poucos ficam grandes.
 const SPOTS := {
@@ -114,6 +115,7 @@ var _world_bar: CanvasItem
 var _world_bar_was := false
 var _in_shell := false
 var _box: BoxBoard  # a caixa de encomenda (só na carroça)
+var _shared := false  # Encomenda, Comprar e Madeira na mesma cena: o Feirante, o fundo e o alto são os da caixa
 var _cooking := false  # foi inventar um prato: a cozinha está por cima, e a carroça espera
 
 
@@ -254,6 +256,8 @@ func close(immediate: bool = false) -> void:
 	_anim.run(&"bar", 260, func(p: float) -> void: _bar.position.y = _bar_y() + BAR_DROP * p, AWAY)
 	_anim.run(&"awning", 260, func(p: float) -> void: _awning.position.y = _awning_y() - 130.0 * p, AWAY)
 	_anim.to(_balloon, ^"modulate:a", 0.0, 110)
+	if _shared:
+		_anim.run(&"leave", 240, func(p: float) -> void: _box.modulate.a = 1.0 - p, HomeAnim.EASE_IN, 60.0)
 	if _sale_note != null:
 		_sale_note.leave()
 		_sale_note = null
@@ -404,21 +408,25 @@ func _build() -> void:
 	_say(_opening_line())
 
 
-## Na carroça, a Encomenda é a caixa; Comprar e Madeira usam o balcão de sempre. Os dois nunca aparecem juntos.
+## Na carroça, a cena é uma só: a da caixa. Comprar e Madeira trocam a caixa pelo balcão, na frente do mesmo Feirante.
 func _show_board() -> void:
 	var boxed := mode == "box"
-	if boxed and _box == null:
+	_shared = place == "cart" and (boxed or GameState.box_open())
+	if _shared and _box == null:
 		_box = BoxBoard.new()
+		_box.shop = not boxed
 		_box.name = "BoxBoard"
 		_canvas.add_child(_box)
-		_canvas.move_child(_box, _bar.get_index())
+		_canvas.move_child(_box, _desk.get_index())
 		_box.kitchen_asked.connect(_open_kitchen)
 		_box.bar_asked.connect(_slide_bar)
-	if _box != null:
-		_box.visible = boxed
-	for node: Control in [_place, _person, _desk, _awning, _balloon]:
-		node.visible = not boxed
-	_hold_hud(boxed and not closing)
+		_box.back_asked.connect(set_mode.bind("box"))
+	if _shared:
+		_box.set_shop(not boxed)
+	for node: Control in [_place, _person, _awning, _balloon, _front, _shade]:
+		node.visible = not _shared
+	_desk.visible = not boxed
+	_hold_hud(_shared and not closing)
 
 
 ## A caixa tem as moedas dela no alto, e as estrelas do nível ocupam o lugar do HUD.
@@ -613,9 +621,10 @@ func set_mode(id: String, pack: String = "") -> void:
 	_mark_tabs()
 	_show_board()
 	_fill(true)
-	if mode == "box":
-		_layout()
-	else:
+	_layout()
+	if mode != "box":
+		if _shared and not Motion.reduced:
+			_anim.run(&"desk", 380, func(p: float) -> void: _desk.position.y = lerpf(_v.y - _y + 60.0, 0.0, p), RISE)
 		_pager.enter(0.04)
 		_dress_plate(true)
 		_show_goods(120.0)
@@ -637,6 +646,11 @@ func _layout() -> void:
 	_canvas.size = _v
 	var extra := _v.y - TALL
 	_y = DESK + clampf(extra, -80.0, 44.0)
+	if _box != null:
+		_box.position.x = (_v.x - WIDE) / 2.0
+		_box.fit(_v.y)
+	if _shared:
+		_y = _box.desk_y()
 	var spare := maxf(0.0, extra - 44.0)  # telas muito altas: a sobra abre os espaços
 	_place.size = _v
 	_place.pivot_offset = Vector2(_v.x / 2.0, _y)
@@ -649,8 +663,10 @@ func _layout() -> void:
 	_person.position.y = _person_y()
 	_person.pivot_offset = Vector2(_person.size.x / 2.0, tall)
 	var wide := _v.x + 24.0
-	_top.position = Vector2(-12, _y)
-	_top.size = Vector2(wide, wide * 0.24)
+	# Na carroça o tampo é mais fundo: a cesta fica à frente do Feirante, nunca em cima dele.
+	var deep := maxf(wide, SHARED_TOP / 0.24) if _shared else wide
+	_top.position = Vector2((_v.x - deep) / 2.0, _y)
+	_top.size = Vector2(deep, deep * 0.24)
 	var edge := _y + _top.size.y
 	_shade.position = Vector2(-12, edge - 1.0)
 	_shade.size = Vector2(wide, wide * 49.0 / 900.0)
@@ -677,9 +693,6 @@ func _layout() -> void:
 	_ghosts.position = Vector2((_v.x - PageCard.SIZE.x * 3.0 - CardPager.GAP * 2.0) / 2.0, _pager.position.y + CardPager.TOP + 44.0)
 	_bar.size = Vector2(_v.x, 104)
 	_bar.position = Vector2(0, _bar_y() + BAR_DROP * _bar_down)
-	if _box != null:
-		_box.position.x = (_v.x - WIDE) / 2.0
-		_box.fit(_v.y)
 	_bar_art.size = _bar.size
 	ScreenBar.place(_tabs.values().map(func(one: Dictionary) -> ScreenTab: return one.tab), _v.x)
 	var cloth := maxf(435.0, _v.x + 40.0)
@@ -744,6 +757,8 @@ func _arrive() -> void:
 		_arrived = true
 		_pause_screens(true)
 		_show_goods(0.0))
+	if _shared:
+		_anim.run(&"scene", 200, func(p: float) -> void: _box.modulate.a = p)
 	_anim.run(&"place", 480, func(p: float) -> void:
 		_place.scale = Vector2.ONE * lerpf(1.22, 1.0, p)
 		_place.modulate.a = minf(1.0, p * 1.6), SOFT_OUT)
@@ -773,6 +788,9 @@ func _say(text: String, delay: float = 0.0) -> void:
 	if text == "" or text == _said:
 		return
 	_said = text
+	if _shared:
+		_box.shop_say(text)
+		return
 	_place_balloon()
 	if _arrived or not _in_shell:
 		_pop_balloon(delay)
@@ -830,6 +848,9 @@ func _pop_balloon(delay: float) -> void:
 
 ## A pessoa dá um pulinho de alegria (negócio fechado) ou um aceno pequeno (escolheu algo).
 func _cheer(big: bool) -> void:
+	if _shared:
+		_box.cheer(big)
+		return
 	var high := 16.0 if big else 5.0
 	_anim.run(&"cheer", 460 if big else 240, func(p: float) -> void:
 		_person.position.y = _person_y() - high * sin(PI * p)
@@ -1682,7 +1703,14 @@ func _global(point: Vector2) -> Vector2:
 
 ## A mão de quem vende: de lá saem e para lá vão as moedas.
 func _hand() -> Vector2:
+	if _shared:
+		return _box.position + _box.hand()
 	return _person.position + _person.size * Vector2(0.6, 0.72)
+
+
+## Onde as moedas são contadas: no HUD, ou no alto da cena da caixa.
+func _coins_at() -> Vector2:
+	return _box.coins_target() if _shared else _hud().coins_target()
 
 
 func _sell() -> void:
@@ -1730,11 +1758,13 @@ func _pay(total: int, hud: Hud) -> void:
 			return
 		if closing or not is_inside_tree():
 			hud.release_coins(total)
+			if _shared:
+				_box.land_coins()
 			return
 		_cheer(true)
 		var fx := MissionFx.of(self)
-		fx.hearts(3, _global(_person.position + _person.size * Vector2(0.5, 0.1)), 70.0)
-		fx.coins(total, _global(_hand()), hud.coins_target(), 1.0, hud.release_coins, hud.flash_coins)
+		fx.hearts(3, _global(_box.position + _box.head() if _shared else _person.position + _person.size * Vector2(0.5, 0.1)), 70.0)
+		fx.coins(total, _global(_hand()), _coins_at(), 1.0, hud.release_coins, _box.land_coins if _shared else hud.flash_coins)
 	if wait > 0.0:
 		get_tree().create_timer(wait).timeout.connect(show)
 	else:
@@ -1758,7 +1788,7 @@ func _buy() -> void:
 	Haptics.success()
 	var hud := _hud()
 	if hud != null and is_inside_tree():
-		MissionFx.of(self).coins(cost, hud.coins_target(), _global(_hand()), 0.55, Callable(), _cheer.bind(true))
+		MissionFx.of(self).coins(cost, _coins_at(), _global(_hand()), 0.55, Callable(), _cheer.bind(true))
 	_carry_home()
 	_qty = 1
 	if data.has("ready"):
@@ -1818,11 +1848,15 @@ func _deliver() -> void:
 	var hud := _hud()
 	if hud != null:
 		hud.hold_coins(paid)
+		if _shared:
+			_box.coins_held = true
 	_quiet = true
 	var error := GameState.fulfill_order(_order, {}, day)
 	_quiet = false
 	if error != "":
 		if hud != null: hud.release_all()
+		if _shared:
+			_box.land_coins()
 		_explain(error)
 		return
 	Haptics.success()

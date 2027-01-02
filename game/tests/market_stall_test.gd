@@ -288,6 +288,17 @@ func _cart() -> void:
 	await tap("NotebookTab_buy")
 	await wait(0.6)
 	check(find("BuyGrid") != null, "a carroça também vende")
+	var scene := find("BoxBoard")
+	check(scene.is_visible_in_tree() and (scene.get("_man") as Control).is_visible_in_tree(), "Comprar mantém o Feirante e o fundo da Encomenda")
+	check(not (scene.get("_job") as Control).is_visible_in_tree() and not (stall().get("_person") as Control).visible, "só a caixa sai de cena")
+	var coins: int = state.coins
+	await tap("Buy_cart_squeaky_ball" if find("Buy_cart_squeaky_ball") != null else str(find("BuyGrid").find_children("Buy_*", "", true, false)[0].name))
+	await tap("BuyItem")
+	await wait(2.0)
+	check(state.coins < coins and (scene.get("_coins_text") as Label).text == str(state.coins), "as moedas do alto acompanham a compra")
+	await tap("BoxHelp")
+	await wait(0.8)
+	check(str(stall().get("mode")) == "box" and (scene.get("_job") as Control).is_visible_in_tree(), "o ? leva à explicação da caixa")
 
 
 func _leaving() -> void:

@@ -31,6 +31,7 @@ const MASCULINE := ["arroz", "ovo", "milho", "peixe", "leite", "peixe_grande"]
 ## As telas que a caixa pede a quem a segura: abrir a cozinha no Inventar (tipo) e descer/subir a barra de baixo.
 signal kitchen_asked(type: String)
 signal bar_asked(shown: bool)
+signal back_asked()  # o "?" tocado na aba Comprar: a explicação mora na Encomenda
 
 var phase := "arrive"  # arrive, fill, full, send, gift, result
 
@@ -289,6 +290,13 @@ func _dust(at: Vector2, side: int) -> void:
 
 # --- Montagem -------------------------------------------------------------------------
 
+## Aba Comprar (ou Madeira): ele, o fundo e o alto seguem; só a caixa e o que se faz com ela saem de cena.
+var shop := false
+var coins_held := false  # as moedas ainda estão voando: o contador espera por elas
+var _job := Control.new()
+var _opened := false
+
+
 func _init() -> void:
 	name = "BoxBoard"
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -301,14 +309,15 @@ func _ready() -> void:
 	_build_man()
 	_build_top()
 	_build_level_card()
-	_group(_crate, self, "Crate", Rect2(0, 0, WIDE, CRATE.y))
+	_group(_job, self, "Job")
+	_group(_crate, _job, "Crate", Rect2(0, 0, WIDE, CRATE.y))
 	_crate_art = _pic(_crate, art("box_0.png"), Rect2(Vector2(2, 0), CRATE), "Box")
-	_group(_value, self, "Value", Rect2(59, 0, 242, 36))
-	_group(_deal, self, "Deal")
+	_group(_value, _job, "Value", Rect2(59, 0, 242, 36))
+	_group(_deal, _job, "Deal")
 	_build_deal()
-	_group(_tray, self, "Tray", Rect2(7, 0, 346, 77))
+	_group(_tray, _job, "Tray", Rect2(7, 0, 346, 77))
 	_build_shelf()
-	_group(_ok, self, "CloseRow")
+	_group(_ok, _job, "CloseRow")
 	_close = _paint(_ok, "Fechar a caixa!", Rect2(42, 0, 276, 66), "green", 26, "CloseBoxButton", _shut.bind(false))
 	_text(_ok, "Toque num prato para tirar", Rect2(40, 74, 280, 22), 15, CREAM, 5)
 	_ok.visible = false
@@ -321,7 +330,96 @@ func _ready() -> void:
 	_ready_once = true
 	Events.state_changed.connect(_on_state)
 	_place()
-	_open_box(true)
+	if shop:
+		_read_box()
+		_dress_shop()
+	else:
+		_opened = true
+		_open_box(true)
+
+
+func _read_box() -> void:
+	_view = GameState.box_view()
+	if _view.is_empty():
+		return
+	_level_now = {"level": int(_view.level), "have": int(_view.have), "need": int(_view.need), "total": int(_view.total)}
+	_coins_shown = -1
+	_sync_coins()
+	_build_level()
+
+
+# --- Aba Comprar ------------------------------------------------------------------------
+
+## Entra e sai da loja. A tela é a mesma: quem troca é só o que está na frente dele.
+func set_shop(on: bool) -> void:
+	if shop == on:
+		return
+	shop = on
+	if not _ready_once:
+		return
+	if shop:
+		_drop_ghost(false)
+		_finger = {}
+		guide_hush()
+		_close_level()
+		_dress_shop()
+		return
+	_dress_shop()
+	_sync_coins()
+	if not _opened:
+		_opened = true
+		_open_box(true)
+		return
+	_act(_job, "back", 220, func(node: Control, p: float) -> void: node.modulate.a = p)
+	if phase in ["fill", "full"]:
+		_sync(true)
+		_talk()
+
+
+func _dress_shop() -> void:
+	_job.visible = not shop
+	_stage.visible = not shop
+	_demo.visible = not shop
+	if shop:
+		_set_pose("point", 1400)
+		remove_from_group(&"box_board")  # a lição da caixa espera ele voltar para ela
+	else:
+		add_to_group(&"box_board")
+
+
+## Onde o balcão encosta nele: o mesmo lugar em que a caixa encosta.
+func desk_y() -> float:
+	return float(_gap.crate) + 4.0
+
+
+func shop_say(text: String) -> void:
+	if is_node_ready():
+		_speak(text)
+	else:
+		ready.connect(_speak.bind(text), CONNECT_ONE_SHOT)
+
+
+func cheer(big: bool) -> void:
+	if big:
+		_set_pose("party", 1500)
+	_hop(14.0 if big else 4.0)
+
+
+func hand() -> Vector2:
+	return _man.position + MAN * Vector2(0.62, 0.72)
+
+
+func head() -> Vector2:
+	return _man.position + MAN * Vector2(0.5, 0.1)
+
+
+func coins_target() -> Vector2:
+	return get_global_transform() * (_coins.position + Vector2(18, 15))
+
+
+func land_coins() -> void:
+	coins_held = false
+	_sync_coins()
 
 
 func _build_man() -> void:
@@ -434,7 +532,7 @@ func _build_deal() -> void:
 
 
 func _build_shelf() -> void:
-	_group(_shelf_box, self, "Shelf", Rect2(0, 0, WIDE, 188))
+	_group(_shelf_box, _job, "Shelf", Rect2(0, 0, WIDE, 188))
 	_text(_shelf_box, "Seus pratos prontos", Rect2(104, 0, 250, 20), 16, CREAM, 5)
 	_lane.clip_contents = true
 	_group(_lane, _shelf_box, "Lane", LANE)
@@ -458,6 +556,8 @@ func _build_help() -> void:
 func _ask_help() -> void:
 	Haptics.tap()
 	_pop(_help)
+	if shop:
+		back_asked.emit()
 	if phase in ["arrive", "fill"]:
 		GameState.week.tutorial["box_help"] = {"asked": true}
 	elif phase == "full":
@@ -528,10 +628,7 @@ func _open_box(first: bool) -> void:
 	if _view.is_empty():
 		visible = false
 		return
-	_level_now = {"level": int(_view.level), "have": int(_view.have), "need": int(_view.need), "total": int(_view.total)}
-	_coins_shown = -1
-	_sync_coins()
-	_build_level()
+	_read_box()
 	_clear(_stage)
 	_build_crate()
 	_build_tray()
@@ -703,7 +800,7 @@ func _reward_text(rewards: Dictionary) -> String:
 
 
 func _sync_coins() -> void:
-	if _coins_shown == GameState.coins:
+	if _coins_shown == GameState.coins or coins_held:
 		return
 	if _coins_shown < 0:
 		_coins_shown = GameState.coins
@@ -738,7 +835,7 @@ func _on_state() -> void:
 	if _mute or not is_inside_tree():
 		return
 	_sync_coins()
-	if phase in ["fill", "full"]:
+	if phase in ["fill", "full"] and not shop:
 		_sync(true)
 
 
@@ -1445,8 +1542,8 @@ func _unveil(piece: String, animated: bool) -> void:
 
 ## Quem manda na vista das peças enquanto a primeira caixa não fecha.
 func _keep_veil() -> void:
-	if not _first_box():
-		_level.visible = true
+	if shop or not _first_box():
+		_level.visible = not _first_box()
 		return
 	_level.visible = phase in ["send", "gift", "result"]
 	if not _veiled.is_empty() and (phase == "full" or _guided == "" and phase == "fill" and _clock - _veil_at > 3.0):
@@ -1546,8 +1643,12 @@ func _talk() -> void:
 
 ## Frase no balão dele. Com a lição falando, as de sempre esperam (`loud` passa na frente).
 func say(text: String, loud: bool = false) -> void:
-	if _guided != "" and not loud:
+	if shop or _guided != "" and not loud:
 		return
+	_speak(text)
+
+
+func _speak(text: String) -> void:
 	_said = text
 	_place_balloon()
 	_anim.run(&"balloon", 260, func(p: float) -> void:
@@ -1577,6 +1678,8 @@ func _place_balloon() -> void:
 # --- Dedo --------------------------------------------------------------------------------------
 
 func _gui_input(event: InputEvent) -> void:
+	if shop:
+		return
 	var button := event as InputEventMouseButton
 	if button != null:
 		if button.button_index == MOUSE_BUTTON_LEFT:
@@ -1799,7 +1902,7 @@ func _process(delta: float) -> void:
 		_gift_button.rotation = sin(_clock * 7.0) * 0.05 * maxf(0.0, sin(_clock * 1.8))
 	if _finger.is_empty():
 		_coast(delta)
-	if _pointed != "" and _clock > _wave_at:
+	if _pointed != "" and not shop and _clock > _wave_at:
 		_wave()
 
 
