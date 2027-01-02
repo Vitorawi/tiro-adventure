@@ -179,7 +179,7 @@ static func step_art(req: Dictionary) -> Texture2D:
 		"dish_stars": file = "missions/star"
 		"invented_dish": file = "missions/invent"
 		"dish_key": file = str({"egg": "missions/egg", "fish": "missions/fish", "fruit": "missions/apple", "milk": "missions/milk"}.get(str(req.group), "missions/plate"))
-		"trick_level": file = "trick/menu_" + str(req.trick)
+		"trick_level": return DogArt.trick_icon(str(req.trick))
 		"courage": file = "courage/courage_medal_3"
 		"friends": file = "leash/friend_pipoca_sit"
 		"moments": file = str({"brave": "missions/heart", "smart": "missions/ball", "coat": "missions/bath"}.get(str(req.pillar), "missions/heart"))

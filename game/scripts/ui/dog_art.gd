@@ -149,6 +149,12 @@ static func cast(scene: String) -> Dictionary:
 	return out
 
 
+## Figura de um truque ("sit", "paw"...) para pedidos, prêmios, Caderno e crescer: a pose da cena "icon".
+static func trick_icon(id: String) -> Texture2D:
+	var cast_list := cast("icon")
+	return pose(str(cast_list[id])) if cast_list.has(id) else null
+
+
 ## Põe as poses dele na tabela de desenhos de um joguinho: caminho inteiro em `file`, pontos e `k` (escala da pose).
 static func dress(scene: String, images: Dictionary) -> void:
 	var rule: Dictionary = scenes()[scene]

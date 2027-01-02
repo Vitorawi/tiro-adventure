@@ -156,7 +156,7 @@ OPENS = {
     "fred": lambda: pick("praca_e_mata/fonte/P4.png", 0.904, 0.38),
     "bancada": lambda: rgba(ART / "sitio_vovo/isometrico/scenario/pecas/bancada_hr.png"),
     "curral": lambda: rgba(ART / "sitio_vovo/figma2/cural.png"),
-    "rola": lambda: game("ui/trick/menu_roll.png"),
+    "rola": lambda: game("dogs/tiro/puppy/game/roll_3.png"),
     "vila": lambda: game("ui/home/map_village.png"),
     "praca": lambda: game("ui/home/map_park.png"),
 }
