@@ -206,6 +206,7 @@ test("ritmo: cada missão, capítulo e partida vira número no painel", async ()
   assert.deepEqual([m.jogos, m.jogando, m.aberta, m.quem, m.cap], [2, 60, 60, "lais", 1]);
   const d = await s.chamar("GET", "/painel/api/jogo?jogo=" + a, undefined, acesso);
   assert.equal(d.partidas.length, 3);
+  assert.deepEqual(d.marcos.filter((l) => l.marco.startsWith("capitulo:")).map((l) => l.ativo_s), [100, 250], "o fim do capítulo guarda o tempo de jogo de verdade");
 });
 
 test("teto do dia: segura o histórico, nunca o jogo salvo", async () => {

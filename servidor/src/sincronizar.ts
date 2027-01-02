@@ -213,7 +213,7 @@ async function gravarHistorico(amb: Ambiente, jogo: string, canal: string, dados
   const partidas: unknown[][] = [];
   for (const p of passos) {
     const em = naData(p);
-    if (p.tipo === "marco") marcos.push({ m: p.alvo, em, a: ativoAntes + inteiro(p.dados?.a, 0, ativo), d: JSON.stringify(p.dados ?? {}) });
+    if (p.tipo === "marco") marcos.push({ m: p.alvo, em, a: p.dados?.t === undefined ? ativoAntes + inteiro(p.dados?.a, 0, ativo) : inteiro(p.dados.t, 0, 86_400 * 3650), d: JSON.stringify(p.dados ?? {}) });
     if (p.tipo === "jogo") {
       const d = p.dados ?? {};
       const [jogou, ...resto] = p.alvo.split(":");

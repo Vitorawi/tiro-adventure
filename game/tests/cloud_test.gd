@@ -31,6 +31,7 @@ func _run() -> void:
 	cloud.start("http://127.0.0.1:9", {"first_send": 9999, "keep_every": 9999})
 	check(cloud.on and str(cloud.card.device).length() == 32, "ligou com a ficha do aparelho")
 	_steps()
+	_rhythm()
 	_disk()
 	await _offline()
 	_swap()
@@ -69,6 +70,33 @@ func _steps() -> void:
 			for key: String in s[6]:
 				sum[key] = int(sum.get(key, 0)) + int(s[6][key])
 	check(int(sum.coins) == state.coins and int(sum.carrot) == state.inventory.count("carrot"), "o livro bate com o jogo")
+
+func _rhythm() -> void:
+	var rec: Object = cloud.recorder
+	var clock: Callable = rec.clock
+	var t := [100000]
+	rec.clock = func() -> int: return t[0]
+	state.note_play("open", "bolinha", {"nivel": 3})
+	t[0] += 35000
+	state.note_play("end", "bolinha", {"estrelas": 2, "pontos": 640})
+	var round := last_step()
+	check(round[2] == "jogo" and round[3] == "bolinha" and round[8].nivel == 3 and round[8].estrelas == 2 and is_equal_approx(round[8].s, 35.0) and round[8].cap >= 1, "a partida vira um passo com nível, estrelas e tempo: %s" % str(round))
+	var n: int = rec.n
+	state.note_play("quit", "bolinha")
+	check(rec.n == n, "sair depois do fim não conta outra partida")
+	state.note_play("open", "pesca")
+	state.note_play("quit", "pesca")
+	check(last_step()[8].get("desistiu") == 1, "sair no meio fica marcado")
+	rec.clock = clock
+	# A missão diz de quem é, em que capítulo e quanto tempo ficou aberta; o capítulo, tudo o que já se fez.
+	state.progress.steps["main"] = {"quest": "welcome", "base": {}, "at": int(state.call("now")) - 90, "t": state.played_s - 60.0}
+	state.call("_note_mission", "welcome", 1)
+	var mission := last_step()
+	check(mission[3] == "missao:welcome" and mission[8].cap == 1 and mission[8].quem == "lais" and mission[8].aberta in [90, 91] and mission[8].jogo in [60, 61], "missão com tempo: %s" % str(mission))
+	state.progress.stats["harvest:carrot"] = 7
+	state.call("_note_chapter", 1)
+	var chapter := last_step()
+	check(chapter[3] == "capitulo:1" and chapter[8].feito.get("harvest:carrot") == 7 and chapter[8].moedas == state.coins, "capítulo com o que se colheu: %s" % str(chapter))
 
 func _disk() -> void:
 	cloud._keep()

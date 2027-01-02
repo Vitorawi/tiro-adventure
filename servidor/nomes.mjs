@@ -14,6 +14,7 @@ const saida = {
   fases: Object.fromEntries(ler("growth").phases.map((f) => [f.id, f.name])),
   tipos: nomes(pratos.types),
   ingredientes: nomes(pratos.ingredients),
+  pratos: Object.fromEntries(pratos.named.map((d) => [d.id, d.name])),
   coisas,
 };
 writeFileSync(new URL("src/nomes.json", import.meta.url), JSON.stringify(saida, null, 0) + "\n");

@@ -22,14 +22,16 @@ button.link { border: 0; background: none; padding: 0; min-height: 0; color: var
 details { margin: 6px 0; } summary { cursor: pointer; font-weight: 600; padding: 4px 0; } details p { margin: 4px 0 4px 14px; }
 .rolar { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th { text-align: left; font-weight: 500; color: var(--fraca); font-size: 13px; } th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--linha); white-space: nowrap; vertical-align: top; }
-td.n, th.n { text-align: right; } td.solto { white-space: normal; min-width: 180px; }
+td.n, th.n { text-align: right; } td.solto { white-space: normal; min-width: 120px; }
 .barra { display: grid; grid-template-columns: minmax(90px, 30%) 1fr 78px; gap: 10px; align-items: center; padding: 3px 0; }
 .barra > span:last-child { text-align: right; font-variant-numeric: tabular-nums; } .barra i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--a); }
 .barra i.sai { background: var(--b); } .barra .par { display: grid; gap: 2px; } .par i { height: 9px; }
+.passo { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--linha); font-variant-numeric: tabular-nums; } .passo > span, .como { color: var(--fraca); font-size: 13px; }
 .legenda { display: flex; gap: 14px; color: var(--fraca); font-size: 13px; margin-bottom: 8px; } .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--a); margin-right: 6px; } .legenda .sai { background: var(--b); }
 .mais { color: var(--a); } .menos { color: var(--b); } .erro { color: var(--erro); } form { display: grid; gap: 10px; max-width: 320px; }
 .dias { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--linha); } .dias div { flex: 1; max-width: 26px; height: 100%; display: flex; align-items: flex-end; } .dias i { width: 100%; background: var(--a); border-radius: 4px 4px 0 0; } .dias div:hover i { opacity: .75; }
 #dica { min-height: 21px; color: var(--fraca); font-size: 13px; margin-top: 6px; }
+@media (max-width: 560px) { main { padding: 12px 10px 50px; } .cartao { padding: 14px 12px; } nav button { padding: 8px 10px; font-size: 14px; } th, td { font-size: 14px; padding-right: 9px; } nav { gap: 5px; } }
 </style>
 </head>
 <body><main id="tela"></main>
@@ -53,6 +55,7 @@ const acao = (t) => ACOES[t] ?? t;
 let N = { missoes: {}, fases: {}, tipos: {}, ingredientes: {}, coisas: {} };
 function coisa(id) {
   const prato = /^dish_([a-z]+)_(.+)_(\d)$/.exec(id);
+  if (N.pratos?.[id]) return N.pratos[id];
   return prato ? `${N.tipos[prato[1]] ?? prato[1]} de ${prato[2].split("+").map((i) => (N.ingredientes[i] ?? i).toLowerCase()).join(" e ")}` + (prato[3] > 1 ? ` (${prato[3]} estrelas)` : "") : N.coisas[id] ?? id;
 }
 const recurso = (r) => r === "coins" ? "moedas" : r === "plots" ? "canteiros" : /^(own|col|animal):/.test(r) ? ({ own: "construção ", col: "coleção ", animal: "animal " })[r.split(":")[0]] + coisa(r.slice(r.indexOf(":") + 1)) : coisa(r);
@@ -60,6 +63,17 @@ const MINIJOGOS = { bolinha: "Bolinha", chuva: "Chuva de petiscos", corrida: "Co
 const minijogo = (id) => MINIJOGOS[id] ?? id;
 const partida = (alvo) => { const [j, ...x] = String(alvo).split(":"); return minijogo(j) + (x.length ? ": " + (x[0] === "treino" ? "treino" : coisa(x.join(":"))) : ""); };
 const marco = (m) => m.startsWith("missao:") ? "Missão: " + (N.missoes[m.slice(7)] ?? m.slice(7)) : m.startsWith("capitulo:") ? "Terminou o capítulo " + m.slice(9) : m.startsWith("fase:") ? "Cresceu: " + (N.fases[m.slice(5)] ?? m.slice(5)) : m;
+// De onde veio o prêmio: a mesma chave que o jogo guarda no recibo.
+const PREMIOS = { week_bait: "Iscas do dia", today: "As três de hoje", week_daily: "Diária", week_challenge: "Desafio da vovó", week_line: "Rotina da semana", week_morning: "Bom dia", daily: "Presente do dia", star_paw: "Patinha por estrelas", customer: "Cliente", project: "Obra", mastery: "Maestria", album: "Álbum", almanac: "Almanaque", box: "Caixa do Feirante", box_gift: "Presente da caixa", chef: "Habilidade do cozinheiro", fish_chest: "Baú da lagoa", lake_bubbles: "Bolhas da lagoa", lake_crown: "Coroa da lagoa", lake_place: "Canto da lagoa", leash: "Passeio", leash_level: "Nível do passeio", silk: "Pelagem de seda", trick_show: "Show de truques", trick_show_perfect: "Show perfeito", week_daily_seal: "Selo do dia", week_seed: "Semente do dia", yard_gate: "Portão do quintal", growth: "Crescimento" };
+function premio(id) {
+  const [t, ...x] = String(id).split(":"), resto = x.join(":");
+  if (t === "quest") return N.missoes[resto] ?? resto;
+  if (t === "chapter") return "Capítulo " + resto;
+  return PREMIOS[t] ? PREMIOS[t] + (/^\d{1,2}$/.test(resto) ? " " + resto : "") : id;
+}
+const LUGARES = { beirinha: "Beirinha", juncos: "Juncos", toca: "Toca", farm: "Sítio", village: "Vila", park: "Praça", nature: "Natureza", house: "Casa", growth: "Crescimento", recipes: "Livro de receitas", tasks: "Missões", bag: "Mochila", album: "Álbum" };
+const alvo = (l) => l.tipo === "marco" ? marco(l.alvo) : l.tipo === "jogo" ? partida(l.alvo) : l.tipo === "prize" ? premio(l.alvo) : l.tipo === "quest" ? N.missoes[l.alvo] ?? l.alvo
+  : l.tipo === "sold" ? coisa(String(l.alvo).split(":").pop()) : LUGARES[l.alvo] ?? coisa(l.alvo ?? "");
 const estrelas = (n) => n === null || n === undefined ? "" : n === 1 ? "1 estrela" : num(n) + " estrelas";
 // O que cada conta do jogo quer dizer. Conta nova aparece com o nome de dentro até ganhar uma linha aqui.
 const CONTAS = { harvest: "Colheitas", produce: "Coisas que ficaram prontas", feed: "Comidas dadas", sold: "Coisas vendidas", trade: "Vendas", build: "Construções", buy_animal: "Animais comprados", box_closed: "Caixas mandadas", fish: "Peixes", well_fed_day: "Patinhas do dia e noite", play_stars: "Estrelas de brincar (quintal e lagoa)", trick_lesson: "Aulas", trick_learned: "Truques aprendidos", trick_show: "Shows", wish: "Desejos", bathe: "Banhos", pet: "Carinhos", play: "Brincadeiras", dishes_known: "Pratos novos", photos: "Fotos", find: "Achados", walk: "Passeios", leash_walk: "Passeios juntos", brush: "Escovadas", yard_gate: "Portões do quintal" };
@@ -73,7 +87,7 @@ function mais(l) {
   if (!l.dados) return "";
   const d = JSON.parse(l.dados);
   if (l.tipo === "marco" && l.alvo.startsWith("missao:")) return [`capítulo ${d.cap}`, d.quem && coisa(d.quem), d.jogo !== undefined && `aberta por ${tempo(d.jogo)} de jogo`, d.aberta !== undefined && `${tempo(d.aberta)} no relógio`].filter(Boolean).join(", ");
-  if (l.tipo === "marco" && l.alvo.startsWith("capitulo:")) return [`${tempo(d.t ?? 0)} de jogo, ${num(d.moedas)} moedas. Até aqui:`, ...feito(d.feito ?? {})];
+  if (l.tipo === "marco" && l.alvo.startsWith("capitulo:")) return [`${tempo(d.t ?? 0)} de jogo, ${num(d.moedas)} moedas`, el("details", {}, el("summary", {}, "Tudo até aqui"), feito(d.feito ?? {}))];
   if (l.tipo === "jogo") return [d.desistiu && "desistiu", d.pulou && "pulou", d.nivel && `nível ${d.nivel}`, estrelas(d.estrelas), d.pontos !== undefined && `${num(d.pontos)} pontos`, d.objetivo && `objetivo "${d.objetivo}": ${num(d.feito)}`, d.recorde && "recorde", d.s !== undefined && tempo(d.s), d.qtd && `${num(d.qtd)} peixe`, d.cm && `${num(d.cm)} cm`].filter(Boolean).join(", ");
   return Object.entries(d).map(([k, v]) => `${k} ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ");
 }
@@ -122,6 +136,7 @@ async function abrir(pagina, ...mais) {
 const cartao = (titulo, texto, ...d) => el("section", { className: "cartao" }, el("h2", {}, titulo), texto ? el("p", {}, texto) : null, ...d);
 const numero = (n, t) => el("div", { className: "cartao" }, el("b", {}, n), el("span", {}, t));
 function tabela(colunas, linhas) {
+  colunas = colunas.filter(Boolean);
   if (!linhas.length) return el("p", {}, "Nada por aqui ainda.");
   return el("div", { className: "rolar" }, el("table", {}, el("thead", {}, el("tr", {}, colunas.map(([t, , c]) => el("th", { className: c ?? "" }, t)))),
     el("tbody", {}, linhas.map((l) => el("tr", {}, colunas.map(([, f, c]) => el("td", { className: c ?? "" }, f(l) ?? "")))))));
@@ -161,21 +176,20 @@ const VER = {
   },
   async caminho() {
     const m = await pedir("/painel/api/marcos");
-    const de = (p) => m.filter((x) => x.marco.startsWith(p)).sort((a, b) => a.ativo_s - b.ativo_s);
+    const de = (p) => m.filter((x) => x.marco.startsWith(p)).sort((a, b) => a.ativo_s - b.ativo_s || a.marco.localeCompare(b.marco, "pt", { numeric: true }));
     const nome = (x) => marco(x.marco).replace(/^(Missão|Cresceu): /, "");
     return [["capitulo:", "Fim de cada capítulo"], ["fase:", "Cada crescimento do Tiro"], ["missao:", "Cada missão"]].map(([p, t]) =>
-      cartao(t, "Quantos jogos chegaram e o tempo de jogo de quem está no meio da fila.", tabela([["", nome], ["Jogos", (l) => num(l.jogos), "n"], ["Tempo de jogo", (l) => tempo(l.ativo_s), "n"]], de(p))));
+      cartao(t, "Quantos jogos chegaram e o tempo de jogo de quem está no meio da fila.", tabela([["", nome, "solto"], ["Jogos", (l) => num(l.jogos), "n"], ["Tempo de jogo", (l) => tempo(l.ativo_s), "n"]], de(p))));
   },
   async ritmo(uid = "") {
     const d = await pedir(`/painel/api/ritmo?dias=${dias}&jogo=${uid}`);
     return [
       uid ? el("p", {}, el("button", { onclick: () => abrir("jogo", uid) }, "Voltar ao jogo")) : null,
-      cartao("Capítulos", uid ? "Só este jogo." : `O tempo é o de quem está no meio da fila; o resto é a média. ${num(d.jogos)} jogos no período.`, tabela([["Capítulo", (l) => num(l.capitulo), "n"], ["Jogos", (l) => num(l.jogos), "n"], ["Jogando", (l) => tempo(l.jogado), "n"], ["No relógio", (l) => tempo(l.passou), "n"],
-        ["Missões", (l) => num(l.missoes), "n"], ["Partidas", (l) => num(l.partidas), "n"], ["Estrelas", (l) => num(l.estrelas), "n"], ["Moedas no fim", (l) => num(l.moedas), "n"]], d.capitulos)),
+      cartao("Capítulos", uid ? "Só este jogo." : `O tempo é o de quem está no meio da fila; o resto é a média. Moedas em caixa no fim. Jogos no período: ${num(d.jogos)}.`, tabela([["Cap.", (l) => num(l.capitulo), "n"], ["Jogando", (l) => tempo(l.jogado), "n"], ["Missões", (l) => num(l.missoes), "n"], ["Partidas", (l) => num(l.partidas), "n"], ["Estrelas", (l) => num(l.estrelas), "n"],
+        ["Moedas", (l) => num(l.moedas), "n"], ["No relógio", (l) => tempo(l.passou), "n"], !uid && ["Jogos", (l) => num(l.jogos), "n"]], d.capitulos)),
       cartao("O que se faz em cada capítulo", uid ? null : "Média por jogo.", ...d.capitulos.map((c) => el("details", { open: d.capitulos.length < 3 }, el("summary", {}, `Capítulo ${c.capitulo}`), feito(c.feito)))),
-      cartao("Minijogos", "Tentativas = em qual partida saíram as 3 estrelas pela primeira vez, entre quem conseguiu.", tabela([["Jogo", (l) => minijogo(l.minijogo)], ["Nível", (l) => l.nivel ? num(l.nivel) : "", "n"], ["Jogos", (l) => num(l.jogos), "n"], ["Partidas", (l) => num(l.partidas), "n"],
-        ["Estrelas", (l) => l.estrelas === null ? "" : num(l.estrelas), "n"], ["Tentativas", (l) => l.tres === null ? "" : num(l.tres), "n"], ["Desistiu", (l) => num(100 * l.desistiu) + "%", "n"], ["Dura", (l) => l.segundos === null ? "" : tempo(l.segundos), "n"]], d.minijogos)),
-      cartao("Missões", "Quanto tempo cada uma ficou aberta, no jogo do meio da fila.", tabela([["Cap.", (l) => num(l.cap), "n"], ["Missão", (l) => N.missoes[l.missao] ?? l.missao], ["De quem", (l) => l.quem ? coisa(l.quem) : ""], ["Jogos", (l) => num(l.jogos), "n"], ["Jogando", (l) => tempo(l.jogando), "n"], ["No relógio", (l) => tempo(l.aberta), "n"]], d.missoes)),
+      cartao("Minijogos", "O número ao lado do nome é o nível. Tentativas = em qual partida saíram as 3 estrelas pela primeira vez, entre quem conseguiu.", tabela([["Jogo", (l) => minijogo(l.minijogo) + (l.nivel ? " " + num(l.nivel) : ""), "solto"], ["Estrelas", (l) => l.estrelas === null ? "" : num(l.estrelas), "n"], ["Partidas", (l) => num(l.partidas), "n"], !uid && ["Jogos", (l) => num(l.jogos), "n"], ["Tentativas", (l) => l.tres === null ? "" : num(l.tres), "n"], ["Desistiu", (l) => num(100 * l.desistiu) + "%", "n"], ["Dura", (l) => l.segundos === null ? "" : tempo(l.segundos), "n"]], d.minijogos)),
+      cartao("Missões", "Quanto tempo cada uma ficou aberta, no jogo do meio da fila.", tabela([["Cap.", (l) => num(l.cap), "n"], ["Missão", (l) => N.missoes[l.missao] ?? l.missao, "solto"], ["Jogando", (l) => tempo(l.jogando), "n"], ["No relógio", (l) => tempo(l.aberta), "n"], ["De quem", (l) => l.quem ? coisa(l.quem) : ""], !uid && ["Jogos", (l) => num(l.jogos), "n"]], d.missoes)),
     ].filter(Boolean);
   },
   async jogos() {
@@ -191,17 +205,18 @@ const VER = {
       el("div", { className: "numeros" }, numero(num(j.capitulo), "capítulo"), numero(num(j.moedas), "moedas"), numero(tempo(j.ativo_s), "de jogo"), numero(num(j.passos), "passos")),
       cartao("Sessões", "Toque para ver tudo o que foi feito, na ordem.", tabela([["Começou", (l) => el("button", { className: "link", onclick: () => abrir("sessao", l.id, uid) }, quando(l.comecou_em))], ["Jogou", (l) => tempo(l.ativo_s), "n"], ["Passos", (l) => num(l.ultimo_n), "n"], ["Aparelho", (l) => l.plataforma], ["Versão", (l) => l.versao]], d.sessoes)),
       el("p", {}, el("button", { onclick: () => abrir("ritmo", uid) }, "Ver o ritmo deste jogo")),
-      cartao("Minijogos", "Da partida mais recente para a mais antiga.", tabela([["Quando", (l) => quando(l.em)], ["Jogo", (l) => partida(l.minijogo + (l.alvo ? ":" + l.alvo : ""))], ["Cap.", (l) => num(l.capitulo), "n"], ["Nível", (l) => l.nivel ? num(l.nivel) : "", "n"], ["Estrelas", (l) => l.desistiu ? "desistiu" : l.estrelas ?? "", "n"], ["Pontos", (l) => l.pontos ? num(l.pontos) : "", "n"], ["Durou", (l) => tempo(l.segundos), "n"]], d.partidas)),
+      cartao("Minijogos", "Da partida mais recente para a mais antiga.", tabela([["Jogo", (l) => partida(l.minijogo + (l.alvo ? ":" + l.alvo : "")) + (l.nivel ? ", nível " + num(l.nivel) : ""), "solto"], ["Estrelas", (l) => l.desistiu ? "desistiu" : l.estrelas ?? "", "n"], ["Pontos", (l) => l.pontos ? num(l.pontos) : "", "n"], ["Durou", (l) => tempo(l.segundos), "n"], ["Cap.", (l) => num(l.capitulo), "n"], ["Quando", (l) => quando(l.em)]], d.partidas)),
       cartao("O que tem, já teve e já gastou", null, tabela([["Recurso", (l) => recurso(l.recurso)], ["Tem", (l) => num(l.tem), "n"], ["Ganhou", (l) => num(l.entrou), "n"], ["Gastou", (l) => num(l.saiu), "n"], ["Última vez", (l) => quando(l.ultimo_em)]], d.estoque)),
-      cartao("Marcos", null, tabela([["Marco", (l) => marco(l.marco)], ["Quando", (l) => quando(l.em)], ["Com quanto de jogo", (l) => tempo(l.ativo_s), "n"]], d.marcos)),
+      cartao("Marcos", null, tabela([["Marco", (l) => marco(l.marco), "solto"], ["Com quanto de jogo", (l) => tempo(l.ativo_s), "n"], ["Quando", (l) => quando(l.em)]], d.marcos)),
       d.divergencias.length ? cartao("Saldos que não bateram", "O jogo abriu com um valor que o histórico não explica.", tabela([["Quando", (l) => quando(l.em)], ["Recurso", (l) => recurso(l.recurso)], ["Esperado", (l) => num(l.esperado), "n"], ["Veio", (l) => num(l.veio), "n"]], d.divergencias)) : null,
     ].filter(Boolean);
   },
   async sessao(id, uid, depois = 0) {
     const p = await pedir(`/painel/api/passos?sessao=${id}&depois=${depois}`);
-    return [el("p", {}, el("button", { onclick: () => abrir("jogo", uid) }, "Voltar ao jogo")), cartao("Passo a passo", null, tabela([["#", (l) => num(l.n), "n"],
-      ["Hora", (l) => new Date(l.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })], ["O que fez", (l) => acao(l.tipo)], ["Com o quê", (l) => l.tipo === "marco" ? marco(l.alvo) : l.tipo === "jogo" ? partida(l.alvo) : l.tipo === "quest" || l.tipo === "prize" ? N.missoes[l.alvo] ?? l.alvo : coisa(l.alvo ?? "")], ["O que mudou", (l) => mudou(l.eco), "solto"], ["Moedas", (l) => num(l.moedas), "n"], ["Tela", (l) => l.onde],
-      ["Mais", mais, "solto"]], p)), p.length === 500 ? el("button", { onclick: () => abrir("sessao", id, uid, p.at(-1).n) }, "Próximos passos") : null].filter(Boolean);
+    return [el("p", {}, el("button", { onclick: () => abrir("jogo", uid) }, "Voltar ao jogo")), cartao("Passo a passo", "Hora, o que fez, o que entrou e saiu, e quantas moedas ficaram.", el("div", {}, p.map((l) => el("div", { className: "passo" },
+      el("span", {}, new Date(l.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })),
+      el("div", {}, el("b", {}, acao(l.tipo)), " ", alvo(l), l.eco ? el("div", {}, mudou(l.eco)) : null, l.dados ? el("div", { className: "como" }, mais(l)) : null),
+      el("span", { title: LUGARES[l.onde] ?? l.onde }, num(l.moedas)))))), p.length === 500 ? el("button", { onclick: () => abrir("sessao", id, uid, p.at(-1).n) }, "Próximos passos") : null].filter(Boolean);
   },
 };
 acesso ? abrir("geral") : porta();
