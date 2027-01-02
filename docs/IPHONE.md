@@ -36,13 +36,16 @@ testar no aparelho como app de verdade e, mais tarde, para publicar na App Store
    `ASC_KEY_ID` (os dois na página da chave) e `ASC_KEY_P8` (o texto inteiro do arquivo, com BEGIN e END).
    Nunca pôr esses valores no código nem numa conversa: o repositório é público.
 5. No app, aba TestFlight, criar um grupo em Internal Testing com a distribuição automática ligada e se colocar nele.
-   Desde a 0.1.12 o envio também pode ir para um grupo de teste externo (`testFlightInternalTestingOnly` falso em `tools/ios/enviar.sh`). Até a 0.1.11, só interno. Quem convida é o Vitor; a primeira versão externa passa pela revisão da Apple.
+   **Regra do Vitor (02/01/2027):** o teste interno é sempre o canal `dev` e o externo é sempre o `prod`, sem o painel DEV,
+   da mesma versão e do mesmo código. A opção `dois` monta e envia os dois juntos (números `N.T.2` = dev, `N.T.1` = prod).
+   `tools/ios/enviar.sh` marca o `dev` como "só interno", então ele nunca cai num grupo externo. Quem convida é o Vitor, e a
+   primeira versão externa passa pela revisão da Apple. Até a 0.1.11 só existe o interno.
    No iPhone, instalar o app TestFlight e entrar com a mesma conta.
 
 ## Enviar uma versão
 
-GitHub, Actions, **iPhone (TestFlight)**, Run workflow. `dev` tem as ferramentas de teste e o gravador de desempenho;
-`prod` é o jogo normal. O botão só aparece com o arquivo na `main`. Sem os segredos, a rodada só confere se o app monta.
+GitHub, Actions, **iPhone (TestFlight)**, Run workflow. `dois` (o padrão) envia o interno e o externo; `dev` tem as
+ferramentas de teste e o gravador de desempenho; `prod` é o jogo normal. O botão só aparece com o arquivo na `main`. Sem os segredos, a rodada só confere se o app monta.
 Depois de enviado, a Apple ainda processa o app antes de ele aparecer no TestFlight. Cada versão vale 90 dias.
 
 **Primeiro envio:** 27/12/2026, versão 0.1.0 (4.1), aceita pela Apple e "Em testes" em menos de dez minutos.

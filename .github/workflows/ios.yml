@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       canal:
-        description: "Versão do jogo (dev tem as ferramentas de teste)"
+        description: "dev = teste interno, com o painel DEV; prod = teste externo, sem ele; dois = os dois do mesmo código"
         type: choice
-        options: [dev, prod]
-        default: dev
+        options: [dois, dev, prod]
+        default: dois
       enviar:
         description: "Enviar ao TestFlight"
         type: boolean
@@ -29,14 +29,15 @@ jobs:
   # O Mac comum monta e envia. O simulado fica num Mac Intel, porque o Godot só traz o motor do iPhone simulado
   # para Intel; ele roda ao lado e não segura o envio.
   iphone:
-    name: ${{ matrix.maquina == 'macos-26' && 'Montar e enviar' || 'iPhone simulado' }}
+    name: ${{ matrix.maquina == 'macos-26' && 'Montar e enviar' || 'iPhone simulado' }} (${{ matrix.canal }})
     strategy:
       fail-fast: false
       matrix:
         maquina: ${{ fromJSON(inputs.simulador && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
+        canal: ${{ fromJSON(inputs.canal == 'dois' && '["dev","prod"]' || inputs.canal == 'prod' && '["prod"]' || '["dev"]') }}
     runs-on: ${{ matrix.maquina }}
     concurrency:
-      group: ios-${{ matrix.maquina }}
+      group: ios-${{ matrix.maquina }}-${{ matrix.canal }}
       cancel-in-progress: false
     timeout-minutes: 60
     steps:
@@ -69,8 +70,9 @@ jobs:
       - name: Gerar o projeto do Xcode
         timeout-minutes: 15 # leva de 3 a 8; às vezes o Godot trava importando no Mac Intel
         env:
-          CANAL: ${{ inputs.canal || 'dev' }}
-          NUMERO: ${{ github.run_number }}.${{ github.run_attempt }}
+          CANAL: ${{ matrix.canal }}
+          # A Apple não aceita número repetido. O interno fica com o maior, para ser o mais novo no grupo interno.
+          NUMERO: ${{ github.run_number }}.${{ github.run_attempt }}.${{ matrix.canal == 'dev' && 2 || 1 }}
         run: |
           MODELOS="$HOME/Library/Application Support/Godot/export_templates/${GODOT/-/.}"
           mkdir -p "$MODELOS" && cp ~/godot/ios.zip ~/godot/version.txt "$MODELOS/"
@@ -115,7 +117,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-${{ matrix.maquina }}
+          name: iphone-${{ matrix.maquina }}-${{ matrix.canal }}
           path: |
             build/ios-fotos/
             build/registro/
