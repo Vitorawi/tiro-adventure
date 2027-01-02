@@ -3,7 +3,8 @@ extends RefCounted
 ## O Tiro no deque e a vara dele: um boneco só para a lagoa e para a briga, então a passagem de uma para a outra é contínua.
 ## Dois jeitos: "holder" (a vara descansa na forquilha, atrás e acima dele) e "mouth" (ele morde o cabo e ela sai para a frente).
 ## Nada aqui decide regra: quem chama diz a pose, a carga da vara e dá os empurrões (`kick`, `hop`).
-## Porte de `tools/lab_briga/tiro.js`. Medidas em u; y para baixo.
+## O desenho dele nunca é esticado, torcido nem girado: a pose troca inteira, o rabo são oito desenhos e os olhos fecham
+## com um desenho próprio. Porte de `tools/lab_briga/tiro.js`. Medidas em u; y para baixo.
 
 ## `lip` de cada pose = borda de cima dos dentes: dali para cima o focinho é desenhado por cima da vara, então ela fica
 ## dentro da boca. Ele e os outros pontos (foot, mouth, tail) vêm da ficha do cachorro (`data/dog_tiro_*.json`).
@@ -17,6 +18,7 @@ const HOLD := {"back": 21.0, "a": -56.0, "p": 1.05}
 const BITE := {"back": 13.0, "len": 118.0, "p": 1.5}
 const STEPS := 26
 const HOP := 0.3
+const BLINK := 0.12  ## quanto os olhos ficam fechados
 ## Parado ele não congela: olha para nós, olha a água, olha para cima, cada hora uma coisa.
 const IDLE := [{"pose": "wag", "tail": [10.0, 11.0, 2.0], "time": 3.0}, {"pose": "watch", "tail": [3.4, 6.0, 0.0], "time": 2.6},
 		{"pose": "curious", "tail": [5.0, 7.0, 0.0], "time": 2.0}]
@@ -32,26 +34,16 @@ var hold := "holder"
 var rod := "bamboo_rod"
 var hop_t := 9.0
 
-var _prev := ""
-var _mix := 1.0
-var _swap := 0.09
-var _ax := 0.0  ## a boca, a partir dos pés
-var _ay := 0.0
-var _avx := 0.0
-var _avy := 0.0
 var _xv := 0.0
 var _hop_h := 10.0
-var _sq := 0.0
-var _sq_v := 0.0
-var _lean := 0.0
-var _lean_v := 0.0
 var _tail := 0.0
 var _tail_a := 6.0
 var _tail_up := 0.0
 var _grab := 0.0  ## 0 = na forquilha, 1 = na boca
 var _load := 0.0
 var _load_v := 0.0
-var _breath := 0.0
+var _clock := 0.0
+var _blink := 2.0  ## quanto falta para piscar; abaixo de zero, está de olho fechado
 var _shake := 0.0
 var _idle_at := 0
 var _idle_left := 2.0
@@ -66,31 +58,19 @@ var _thin := 0.66
 
 
 func reset(p_hold := "holder", p_pose := "watch") -> void:
-	var n := _natural(p_pose)
 	pose = p_pose
 	hold = p_hold
-	_prev = ""
-	_mix = 1.0
-	_swap = 0.09
-	_ax = n.x
-	_ay = n.y
-	_avx = 0.0
-	_avy = 0.0
 	x = PULL_X if hold == "mouth" else SIT_X
 	_xv = 0.0
 	hop_t = 9.0
 	_hop_h = 10.0
-	_sq = 0.0
-	_sq_v = 0.0
-	_lean = 0.0
-	_lean_v = 0.0
 	_tail = 0.0
 	_tail_a = 6.0
 	_tail_up = 0.0
 	_grab = 1.0 if hold == "mouth" else 0.0
 	_load = 0.0
 	_load_v = 0.0
-	_breath = 0.0
+	_blink = 2.0
 	_shake = 0.0
 	_curve()
 
@@ -130,64 +110,39 @@ static func spring(value: float, speed: float, goal: float, stiff: float, damp: 
 
 # --- Movimento ------------------------------------------------------------------------------------------------------
 
-## Um quadro. `w`: {pose, hold, rod, load, lean, x, dx, dy, tail: [ritmo, graus, erguido], shake, swap, soft}.
+## Um quadro. `w`: {pose, hold, rod, load, x, tail: [ritmo, abano, erguido], shake}.
 func update(delta: float, w: Dictionary) -> void:
 	var to_pose := str(w.pose)
 	var to_hold := str(w.hold)
 	rod = str(w.get("rod", rod))
 	if reduced:
-		var still := _natural(to_pose)
 		hold = to_hold
 		pose = to_pose
-		_prev = ""
-		_mix = 1.0
-		_ax = still.x
-		_ay = still.y
 		x = float(w.get("x", PULL_X if hold == "mouth" else SIT_X))
 		_grab = 1.0 if hold == "mouth" else 0.0
 		_load = float(w.get("load", 0.0))
-		_sq = 0.0
-		_lean = 0.0
 		hop_t = 9.0
 		_tail = 0.0
 		_shake = 0.0
-		_breath = 0.0
+		_blink = 2.0
 		_curve()
 		return
-	if to_pose != pose:  # troca de pose: some por baixo da nova, com um aperto de mola
-		_prev = pose
-		pose = to_pose
-		_mix = 0.0
-		_swap = float(w.get("swap", 0.05))
-		_sq_v -= 0.5 if bool(w.get("soft", false)) else 1.7
-	_mix = minf(1.0, _mix + delta / _swap)
-	if _mix >= 1.0:
-		_prev = ""
+	pose = to_pose
 	if to_hold != hold:
 		hold = to_hold
 		hop(13.0 if hold == "mouth" else 9.0)
 	_grab = move_toward(_grab, 1.0 if hold == "mouth" else 0.0, delta / 0.24)
-	var n := _natural(pose)
-	var s := spring(_ax, _avx, n.x + float(w.get("dx", 0.0)), 430.0, 26.0, delta)
-	_ax = s.x
-	_avx = s.y
-	s = spring(_ay, _avy, n.y + float(w.get("dy", 0.0)), 430.0, 26.0, delta)
-	_ay = s.x
-	_avy = s.y
-	s = spring(x, _xv, float(w.get("x", PULL_X if hold == "mouth" else SIT_X)), 190.0, 22.0, delta)
+	var s := spring(x, _xv, float(w.get("x", PULL_X if hold == "mouth" else SIT_X)), 190.0, 22.0, delta)
 	x = s.x
 	_xv = s.y
-	s = spring(_sq, _sq_v, 0.0, 330.0, 17.0, delta)
-	_sq = clampf(s.x, -0.2, 0.2)
-	_sq_v = s.y
-	s = spring(_lean, _lean_v, float(w.get("lean", 0.0)), 150.0, 17.0, delta)
-	_lean = s.x
-	_lean_v = s.y
 	s = spring(_load, _load_v, float(w.get("load", 0.0)), 260.0, 12.0, delta)
 	_load = clampf(s.x, -0.35, 1.5)
 	_load_v = s.y
 	hop_t += delta
-	_breath += delta
+	_clock += delta
+	_blink -= delta
+	if _blink < -BLINK:
+		_blink = randf_range(1.8, 4.2)
 	_shake = float(w.get("shake", 0.0))
 	var tail: Array = w.get("tail", [4.0, 6.0, 0.0])
 	_tail += delta * float(tail[0])
@@ -203,35 +158,27 @@ func idle(delta: float, only := -1) -> Dictionary:
 		_idle_at = (_idle_at + 1 + randi() % 2) % IDLE.size()
 		_idle_left = float(IDLE[_idle_at].time) * randf_range(0.75, 1.35)
 	var i := _idle_at if only < 0 else only
-	return {"hold": "holder", "pose": IDLE[i].pose, "tail": IDLE[i].tail, "soft": true, "swap": 0.13}
+	return {"hold": "holder", "pose": IDLE[i].pose, "tail": IDLE[i].tail}
 
 
-## Empurrões: o puxão dele (a vara chicoteia) e o aperto do corpo.
-func kick(load := 5.0, squash := -1.6) -> void:
+## O puxão dele: a vara chicoteia.
+func kick(load := 5.0) -> void:
 	_load_v += load
-	_sq_v += squash
 
 
 func hop(height := 10.0) -> void:
 	if hop_t > 0.2:
 		hop_t = 0.0
 		_hop_h = height
-		_sq_v += 1.2
 
 
 func _hop_y() -> float:
 	return -sin(PI * hop_t / HOP) * _hop_h if hop_t < HOP else 0.0
 
 
-## O desenho da pose, torto o bastante para a boca cair onde a mola está. Preso nos pés: [sx, sy, k, x, y, boca].
-func _warp(id: String) -> Array:
-	var n := _natural(id)
-	var breath := 0.0 if reduced else sin(_breath * 2.7) * 0.011
-	var sy := clampf(_ay / n.y, 0.87, 1.15) * (1.0 + _sq + breath)
-	var sx := 1.0 + (1.0 - sy) * 0.55
-	var k := clampf((_ax - sx * n.x) / n.y, -0.3, 0.3) - _lean
-	var at := Vector2(x + (sin(_breath * 58.0) * _shake if _shake > 0.0 else 0.0), surface + DECK + _hop_y())
-	return [sx, sy, k, at.x, at.y, Vector2(at.x + sx * n.x + k * n.y, at.y + sy * n.y)]
+## Onde ficam os pés dele agora.
+func _feet_at() -> Vector2:
+	return Vector2(x + sin(_clock * 58.0) * _shake, surface + DECK + _hop_y())
 
 
 # --- A vara ---------------------------------------------------------------------------------------------------------
@@ -274,8 +221,8 @@ func _curve() -> void:
 	if _rest_s != surface:
 		_solve_rest()
 	var e := _grab * _grab * (3.0 - 2.0 * _grab)
-	var at := _fork().lerp(_warp(pose)[5], e)
-	var a := lerpf(float(HOLD.a) + maxf(0.0, _load) * 4.0, -19.0 - 13.0 * clampf(_load, 0.0, 1.1) + _avy * 0.05, e)
+	var at := _fork().lerp(_feet_at() + _natural(pose), e)
+	var a := lerpf(float(HOLD.a) + maxf(0.0, _load) * 4.0, -19.0 - 13.0 * clampf(_load, 0.0, 1.1), e)
 	var b := lerpf(_rest_bend + _load * 27.0, 10.0 + 66.0 * maxf(0.0, _load) - 30.0 * maxf(0.0, -_load), e)
 	var p := lerpf(float(HOLD.p), float(BITE.p), e)
 	_back = lerpf(float(HOLD.back), float(BITE.back), e)
@@ -319,43 +266,41 @@ func _draw_rod(pen: LakePen) -> void:
 
 # --- O Tiro ---------------------------------------------------------------------------------------------------------
 
-func _draw_pose(pen: LakePen, id: String, a: float) -> void:
-	var w := _warp(id)
-	var feet := _feet(id)
-	var body := "pup_" + id
+func _draw_pose(pen: LakePen) -> void:
+	var body := "pup_" + pose
+	var feet := _feet_at()
+	var root := LakeArt.anchor(body, "tail") - _feet(pose)
 	pen.save()
-	pen.alpha = a
-	pen.warp(w[0], 0.0, w[2], w[1], w[3], w[4])
-	pen.move(-feet.x, -feet.y)
-	var root := LakeArt.anchor(body, "tail")
-	pen.save()
+	pen.move(feet.x, feet.y)
 	pen.move(root.x, root.y)
-	pen.turn(deg_to_rad(sin(_tail) * _tail_a - _tail_up))
-	pen.stamp(body + "_tail", LakeArt.anchor(body + "_tail", "foot"))
+	pen.stamp("pup_tail_%d" % tail_frame(sin(_tail) * _tail_a, _tail_up), LakeArt.anchor("pup_tail_0", "foot"))
+	pen.move(-root.x, -root.y)
+	pen.stamp(body + "_blink" if _blink < 0.0 and LakeArt.has(body + "_blink") else body, _feet(pose))
 	pen.restore()
-	pen.stamp(body, Vector2.ZERO)
-	pen.restore()
+
+
+## Qual dos oito desenhos do rabo (0 = embaixo, 7 = no alto): `wag` é onde o abano está e `up`, o quanto ele está erguido.
+static func tail_frame(wag: float, up: float) -> int:
+	return clampi(roundi(3.2 + wag * 0.24 + up * 0.15), 0, 7)
 
 
 ## O focinho de novo, por cima da vara.
 func _draw_lip(pen: LakePen) -> void:
-	var id := _prev if _mix < 0.5 and _lip(_prev).size() > 0 else pose
-	var lip := _lip(id)
+	var lip := _lip(pose)
 	if lip.is_empty():
 		return
-	var w := _warp(id)
-	var feet := _feet(id)
+	var at := _feet_at()
 	var shape := PackedVector2Array()
 	for p: Array in lip:
-		shape.append(Vector2(float(p[0]), float(p[1])) * LakeArt.grain("pup_" + id))
+		shape.append(Vector2(float(p[0]), float(p[1])) * LakeArt.grain("pup_" + pose))
 	var first := shape[0]
 	var last := shape[-1]
 	shape.append(last + Vector2(12, 0))
 	shape.append(last + Vector2(12, -16))
 	shape.append(Vector2(first.x, last.y - 16.0))
 	pen.save()
-	pen.warp(w[0], 0.0, w[2], w[1], w[3], w[4])
-	pen.cut_out("pup_" + id, shape, feet)
+	pen.move(at.x, at.y)
+	pen.cut_out("pup_" + pose, shape, _feet(pose))
 	pen.restore()
 
 
@@ -369,9 +314,7 @@ func draw(pen: LakePen) -> void:
 	pen.image("rod_holder", POST_X - NOTCH.x * POST_K, surface + DECK + 1.0 - post.y, post.x, post.y)
 	if not front:
 		_draw_rod(pen)
-	if _prev != "" and _mix < 1.0:
-		_draw_pose(pen, _prev, 1.0)
-	_draw_pose(pen, pose, _mix if _prev != "" else 1.0)
+	_draw_pose(pen)
 	if front:
 		_draw_rod(pen)
 		_draw_lip(pen)

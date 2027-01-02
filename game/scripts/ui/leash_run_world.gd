@@ -24,7 +24,6 @@ const IRON_DARK := Color("17161c")
 const DEEP := Color("0162c8")
 const FLIP := 0.36            # cambalhota do pulo duplo: uma volta contínua de um só desenho enrolado
 const FLIP_POSE := "tiro_flip_0"
-const STRETCH := 0.14         # esticadinha na saída da volta
 
 var run: LeashCourse.Run
 var w: Dictionary
@@ -1436,32 +1435,20 @@ func _sync_actors(x: float, y: float, vy: float, delta: float, ending: float) ->
 		if hop > 4.0:
 			_set_frame("tiro_rise")
 	_tiro.position = Vector2(x, -y - hop + 3.0)
-	var squash := Vector2.ONE
 	var tilt := 0.0
 	var spinning := _flip_t < FLIP and _frame == FLIP_POSE
-	if run.grounded:
-		if _land_t < 0.14 and not reduced:
-			var k := 1.0 - _land_t / 0.14
-			squash = Vector2(1.0 + 0.12 * k, 1.0 - 0.14 * k)
-	elif run.state != "rescue":
-		if _jump_t < 0.12 and not reduced:
-			var k := 1.0 - _jump_t / 0.12
-			squash = Vector2(1.0 - 0.07 * k, 1.0 + 0.1 * k)
+	if not run.grounded and run.state != "rescue":
 		if not spinning:
 			tilt = clampf(-vy * 0.00028, -0.2, 0.2)
 			if run.in_wind and not reduced:
 				tilt = -0.14 + sin(_time * 9.0) * 0.05
-			var out := (_flip_t - FLIP) / STRETCH
-			if out >= 0.0 and out < 1.0 and not reduced:
-				squash = Vector2(1.0 - 0.09 * (1.0 - out), 1.0 + 0.12 * (1.0 - out))
-	_tiro.scale = squash
+	_tiro.scale = Vector2.ONE
 	_tiro.rotation = tilt
 	if spinning:
 		# Uma volta inteira em torno do meio do corpo, rápida na saída e macia no fim.
 		var f := _flip_t / FLIP
 		var angle := TAU * (1.0 - pow(1.0 - f, 1.25))
 		var center := (_anchor(FLIP_POSE, "center") - _anchor(FLIP_POSE, "foot")) / 3.0
-		_tiro.scale = Vector2.ONE
 		_tiro.rotation = angle
 		_tiro.position += center - center.rotated(angle)
 	_sync_flip_fx(delta, spinning)
@@ -1473,7 +1460,7 @@ func _sync_actors(x: float, y: float, vy: float, delta: float, ending: float) ->
 		_bubble.position = Vector2(x + 2.0, -y - 26.0)
 		_bubble.scale = Vector2.ONE * (0.34 * (1.0 + sin(_time * 7.0) * 0.03))
 	# Guia: da mão até a coleira, macia; estica quando o Tiro se afasta.
-	var collar := _tiro.position + ((_anchor(_frame, "collar") - _anchor(_frame, "foot")) / 3.0 * squash).rotated(_tiro.rotation)
+	var collar := _tiro.position + ((_anchor(_frame, "collar") - _anchor(_frame, "foot")) / 3.0).rotated(_tiro.rotation)
 	if spinning:  # na cambalhota a guia vai ao meio da bolinha (atrás dela)
 		collar = _tiro.position + ((_anchor(FLIP_POSE, "center") - _anchor(FLIP_POSE, "foot")) / 3.0).rotated(_tiro.rotation)
 	var sag := clampf(46.0 - hand.distance_to(collar) * 0.4, 3.0, 22.0)

@@ -44,6 +44,23 @@ Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência semp
 - Pontos de boca, chapéu e bandana postos à mão: `tools/art/tiro/jogo/pontos_pose.json`; pé, rabo e lábio do cozinheiro e da pesca em
   `pontos_extra.json`. Folha refeita muda a posição: confira com `python3 tools/tiro_jogo_art.py --folha <pasta>`.
 
+## Movimento é sempre quadro desenhado (regra do Vitor, 02/01/2027)
+
+"Em nenhum momento ficar distorcendo imagem para parecer movimento, tem que animar a sprite de verdade com Scenario."
+
+- **Proibido no cachorro:** esticar, achatar, entortar, inclinar ou "respirar" mudando a escala do desenho; malha que dobra a imagem.
+- **Pode:** trocar de desenho, e mover o desenho inteiro de lugar (pulo, andar, entrar por trás da mesa).
+- Parado é um desenho só, com as patas pregadas. O que se mexe (rabo, olhos) vem de quadros com corpo e patas idênticos.
+  Nunca passar em laço poses desenhadas à parte: ele "samba".
+- Receita: folha `tail.webp` (8 posições do rabo) e `blink.webp` (olhos fechados) em `tools/art/tiro/jogo/fonte/`, pedidas ao Scenario com
+  a pose pronta como referência. `python3 tools/tiro_movimento_art.py` (depois do `tiro_jogo_art.py`) cola só o rabo ou os olhos novos no
+  desenho de sempre e grava `lake_tail_0..7` e `<pose>_blink`.
+- Saiu a deformação da lagoa (rabo torcido, corpo esticando na briga), do cozinheiro (malha), do treino e do show, da Bolinha, da Chuva,
+  do Pega no ar, dos menus de brincar, Caderno, Mochila, loja de roupa, caminho do quintal, crescer, chegada, almoço da turma e do bebê no mapa.
+- Ainda deformam, todos de Dentinhos em diante ou que não são o Tiro bebê: o agachar do passeio de coleira (`leash_walk.gd`, falta o desenho),
+  `iso_figure.gd`, `iso_friend.gd`, `iso_person.gd`, quem vende ou ajuda nas bancas (`stage_scene.gd`, `box_board.gd`) e os brinquedos da
+  Bolinha (ursinho, patinho).
+
 ## Figura de cada truque
 
 `DogArt.trick_icon("sit")` é a figura usada em pedidos, prêmios, Caderno e crescer (cena `icon` do `dog_scenes.json`). Nas tabelas:

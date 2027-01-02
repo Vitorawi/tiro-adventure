@@ -37,7 +37,7 @@ func _draw(board: Node2D) -> void:
 		board.draw_rect(Rect2(0, y, 1200, 20), Color("c98b4e"))
 	var i := 0
 	for pose: String in ((load("res://scripts/ui/dog_poses.gd") as GDScript).new("lake") as RefCounted).call("names"):
-		if pose.ends_with("_tail"):
+		if pose.ends_with("_blink") or pose.begins_with("tail_"):
 			continue
 		var pen: Variant = (load("res://scripts/ui/lake_pen.gd") as GDScript).new()
 		pen.item = board

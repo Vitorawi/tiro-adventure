@@ -19,10 +19,6 @@ const PET_TURN_STEP := 15.0
 ## Parou de lado ou de frente: depois deste tempo vira para o lado pedido.
 const PET_LOOK_SECONDS := 0.45
 ## Respiração (parte da altura) parado e dormindo.
-const PET_BREATH := 0.010
-const PET_BREATH_SECONDS := 2.4
-const PET_SLEEP_BREATH := 0.022
-const PET_SLEEP_SECONDS := 3.6
 const PET_HOP_SECONDS := 0.45
 const PET_HOP_HIGH := 0.16
 const PET_SHADOW_WIDE := 0.62
@@ -85,7 +81,6 @@ var _fade := -1.0
 var _fade_seconds := PET_FADE
 var _hop_time := -1.0
 var _hop := 0.0
-var _breath := 0.0
 
 
 ## Um recorte do atlas, contado a partir do chão embaixo do corpo.
@@ -388,15 +383,14 @@ func advance(delta: float) -> void:
 		if _fade >= _fade_seconds:
 			_fade = -1.0
 	_bark_left = maxf(0.0, _bark_left - delta)
-	var calm := false
 	match _act:
 		Act.WALK:
 			_walk_step(delta)
 		Act.STAND:
-			calm = _stand_step(delta)
+			_stand_step(delta)
 		_:
-			calm = _pose_step(delta)
-	_breath = move_toward(_breath, 1.0 if calm and not Motion.reduced else 0.0, delta * 3.0)
+			_pose_step(delta)
+
 	queue_redraw()
 
 
@@ -654,20 +648,17 @@ func _draw() -> void:
 	if _texture == null or _now.cel == null:
 		return
 	draw_shadow(self, _shadow_size, _units, _hop, _raised)
-	var asleep := _act == Act.POSE and _want_pose == "sleep"
-	var seconds := PET_SLEEP_SECONDS if asleep else PET_BREATH_SECONDS
-	var breath := 1.0 + (PET_SLEEP_BREATH if asleep else PET_BREATH) * _breath * sin(TAU * _time / seconds)
 	var rise := Vector2(0.0, -(_raised + _hop))
 	if _fade >= 0.0 and _before.cel != null:
 		# O novo aparece por cima primeiro; só então o antigo some (o corpo nunca fica transparente no meio).
 		var t := _fade / _fade_seconds
-		_draw_cel(_before, 1.0 - smoothstep(0.5, 1.0, t), rise, breath)
-		_draw_cel(_now, smoothstep(0.0, 0.5, t), rise, breath)
+		_draw_cel(_before, 1.0 - smoothstep(0.5, 1.0, t), rise)
+		_draw_cel(_now, smoothstep(0.0, 0.5, t), rise)
 	else:
-		_draw_cel(_now, 1.0, rise, breath)
+		_draw_cel(_now, 1.0, rise)
 	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_cel(shown: Shown, alpha: float, rise: Vector2, breath: float) -> void:
-	draw_set_transform(rise, 0.0, Vector2(-_scale if shown.mirror else _scale, _scale * breath))
+func _draw_cel(shown: Shown, alpha: float, rise: Vector2) -> void:
+	draw_set_transform(rise, 0.0, Vector2(-_scale if shown.mirror else _scale, _scale))
 	draw_texture_rect_region(_texture, Rect2(shown.cel.at, shown.cel.rect.size), shown.cel.rect, Color(1.0, 1.0, 1.0, alpha))

@@ -254,10 +254,6 @@ func _process(delta: float) -> void:
 	(_scene.get_node("Bunting") as Bunting).clock = _clock
 	(_scene.get_node("Bunting") as Bunting).queue_redraw()
 	for role: String in PLACES:
-		var face := _scene.get_node_or_null("Face_" + role) as Control
-		if face != null:
-			face.scale = Vector2(1.0, 1.0 + sin(_clock * 2.1 + float(PLACES[role]) * 6.0) * 0.012)
-			face.rotation = sin(_clock * 1.3 + float(PLACES[role]) * 9.0) * 0.012
 		var seat := _scene.get_node_or_null("Farewell_" + role) as Control
 		if seat != null and bool(seat.get_meta("turn")):
 			(seat.get_node("Plate") as Control).scale = Vector2.ONE * (1.06 + sin(_clock * 4.4) * 0.06)

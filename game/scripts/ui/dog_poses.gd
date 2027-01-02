@@ -88,9 +88,9 @@ func point(pose: String, key: String, zoom: float = 1.0) -> Vector2:
 	return Vector2(float(at[0]) - float(entry.foot[0]), float(at[1]) - float(entry.foot[1])) * float(entry.k) * zoom
 
 
-## Desenha com o pé em `foot`. Devolve a transformação, para prender coisas nele: `xf * point(pose, "mouth", zoom)`.
-func draw(canvas: CanvasItem, pose: String, foot: Vector2, zoom: float = 1.0, flip: bool = false, tilt: float = 0.0, squash: Vector2 = Vector2.ONE, alpha: float = 1.0) -> Transform2D:
-	var xf := Transform2D(tilt, Vector2(-squash.x if flip else squash.x, squash.y), 0.0, foot)
+## Desenha com o pé em `foot`, sempre no feitio do desenho: nunca esticado nem achatado (movimento é trocar de pose). Devolve a transformação, para prender coisas nele: `xf * point(pose, "mouth", zoom)`.
+func draw(canvas: CanvasItem, pose: String, foot: Vector2, zoom: float = 1.0, flip: bool = false, tilt: float = 0.0, alpha: float = 1.0) -> Transform2D:
+	var xf := Transform2D(tilt, Vector2(-1.0 if flip else 1.0, 1.0), 0.0, foot)
 	canvas.draw_set_transform_matrix(xf)
 	canvas.draw_texture_rect(texture(pose), box(pose, zoom), false, Color(1, 1, 1, alpha))
 	canvas.draw_set_transform(Vector2.ZERO)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8ntrrtg2667r"
-path="res://.godot/imported/lake_watch_tail.png-531ffaa6a41e9801e1a1a59e89831d11.ctex"
+uid="uid://dv1at4har344k"
+path="res://.godot/imported/lake_watch_blink.png-cd7d119f621c48b2d73cd27436e7621f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/dogs/tiro/puppy/game/lake_watch_tail.png"
-dest_files=["res://.godot/imported/lake_watch_tail.png-531ffaa6a41e9801e1a1a59e89831d11.ctex"]
+source_file="res://assets/sprites/dogs/tiro/puppy/game/lake_watch_blink.png"
+dest_files=["res://.godot/imported/lake_watch_blink.png-cd7d119f621c48b2d73cd27436e7621f.ctex"]
 
 [params]
 
