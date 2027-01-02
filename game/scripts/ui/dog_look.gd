@@ -1,22 +1,19 @@
 class_name DogLook
 extends RefCounted
-const PUPPY_REFERENCE := "res://assets/sprites/characters/tiro_pet_puppy_animaref/reference.png"
+## Aparência do Tiro nas telas: material da pelagem, retratos e figura de cada fase. Os caminhos vêm do `DogArt`.
 
 static func pose_texture(body: String) -> Texture2D:
-	if body == "puppy": return load(PUPPY_REFERENCE)
-	return load(str(Database.growth.bodies[body].dir.pet) + "idle_breathe/frame_00.png")
+	return DogArt.still(body)
 
 static func is_illustrated(texture: Texture2D) -> bool:
 	if texture is AtlasTexture: return is_illustrated(texture.atlas)
-	return texture != null and texture.resource_path.contains("/tiro_pet_puppy_animaref/")
-## Corpo ilustrado das salas e altura do Tiro (unidades de sala) em cada fase: os bonecos e a régua usam o mesmo.
-const FIGURES := {"newborn": ["puppy", 58.0], "puppy": ["puppy", 64.0], "teething": ["young", 70.0],
-	"explorer": ["young", 75.0], "young": ["mocinho", 80.0], "adult": ["adult", 84.0]}
+	return texture != null and DogArt.is_illustrated(texture.resource_path)
 
 
+## Figura das salas e altura do Tiro (unidades de sala) em cada fase: os bonecos e a régua usam o mesmo.
 static func figure(phase: String = "") -> Dictionary:
-	var entry: Array = FIGURES.get(phase if phase != "" else GameState.growth.phase, FIGURES.adult)
-	return {"body": entry[0], "height": entry[1]}
+	var stage := DogArt.stage(phase)
+	return {"body": str(stage.map), "height": float(stage.height)}
 
 
 ## Liga imagens estáticas ao mesmo estado visual que os animadores, sem material compartilhado.

@@ -35,8 +35,7 @@ const RIVER: Array[Vector2] = [Vector2(925, 440), Vector2(780, 520), Vector2(640
 	Vector2(470, 1370), Vector2(540, 1450), Vector2(610, 1545), Vector2(730, 1602), Vector2(925, 1650)]
 const NAMES: Array[String] = ["terreno", "lugar_house", "lugar_farm", "lugar_park", "lugar_nature", "lugar_village", "rotor",
 	"nuvem_0", "nuvem_1", "nuvem_2", "nuvem_3", "nuvem_4", "nuvem_5", "nuvem_6", "nuvem_7", "luz", "borboleta", "coleira",
-	"etiqueta", "etiqueta_aqui", "aviso_pronto_1", "aviso_pronto_2", "aviso_pronto_3", "aviso_chama", "balao", "balao_bico",
-	"tirinho_0", "tirinho_1", "tirinho_2", "tirinho_3", "tirinho_4", "tirinho_5", "tirinho_6", "tirinho_7", "tirinho_8"]
+	"etiqueta", "etiqueta_aqui", "aviso_pronto_1", "aviso_pronto_2", "aviso_pronto_3", "aviso_chama", "balao", "balao_bico"]
 
 static var _kept: Dictionary = {}
 
@@ -48,8 +47,20 @@ static func tex(file: String) -> Texture2D:
 	return _kept[file]
 
 
+## O Tirinho que corre pela estrada.
+static func dog(frame: int) -> Texture2D:
+	var path := DogArt.mini(frame)
+	if not _kept.has(path):
+		_kept[path] = load(path)
+	return _kept[path]
+
+
 ## Carrega o próximo desenho que falta; devolve falso quando já está tudo pronto.
 static func warm_next() -> bool:
+	for frame: int in DogArt.mini_frames():
+		if not _kept.has(DogArt.mini(frame)):
+			dog(frame)
+			return true
 	for file: String in NAMES:
 		if not _kept.has(file):
 			tex(file)

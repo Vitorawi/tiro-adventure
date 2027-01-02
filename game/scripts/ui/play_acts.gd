@@ -1,27 +1,27 @@
 class_name PlayActs
 extends RefCounted
 ## As ceninhas dos cartões do menu rápido: o Tiro joga cada brincadeira (ou faz cada truque) em laço. Só desenho; o
-## tempo entra pronto. Truque = o gesto se desenha no disco e ele faz; as folhas têm 4 x 2 quadros com o pé no mesmo ponto.
-## O quadro tem 160 x 124 pontos e o pé do Tiro fica em `G`. Arte de `tools/menu_brincar_art.py` (`ui/play/`), menos a
-## bolinha (a escolhida na coleção) e os petiscos, que ficam no pacote principal.
+## tempo entra pronto. Truque = o gesto se desenha no disco e ele faz. O Tiro é o mesmo dos joguinhos (cena "play" de
+## `data/dog_scenes.json`). O quadro tem 160 x 124 pontos e o pé dele fica em `G`. As outras peças são de
+## `tools/menu_brincar_art.py` (`ui/play/`), menos a bolinha e o cestinho (os escolhidos) e os petiscos.
 
 const DIR := "res://assets/sprites/ui/play/"
 const G := 108.0
-const PUP := 0.34667          # pontos por pixel das poses (todas na mesma escala)
 const PX := 3.0               # pixels por ponto das peças de `hurdle` e `disk`
-const POSES := {"ball": ["b0", "b1", "b2"], "catch": ["c0", "c1", "c2"], "run": ["r0", "r1", "r2"], "air": ["p0", "p1", "p2"]}
+const RUN := ["run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7"]
+const POSES := {"ball": ["bow", "jump_3", "joy"], "catch": ["open", "jump_2", "joy"], "run": RUN, "air": ["bow", "run_0", "joy"]}
 const PIECES := {"ball": ["spark"], "catch": ["spark"], "run": ["hurdle_back", "hurdle_front", "dust"], "air": ["disk", "spark"]}
 const TRICKS := ["sit", "paw", "lie_down", "talk", "roll", "jump", "spin"]
 const AGAIN := ["talk", "roll", "jump", "spin"]   # repetem o movimento; os outros seguram a pose
-const TRICK_FOOT := Vector2(256.0, 464.0) / Vector2(512.0, 472.0)
-const TRICK_PT := 0.238       # pontos por pixel dos quadros originais
-const TRICK_CELL := Vector2(512.0, 472.0) * TRICK_PT
+const BASKET := 0.3           # pontos por pixel do cestinho
 const CYCLE := 3.7            # um gesto e um truque
 const DISC := Vector2(29.0, 29.0)
 const HAND := "res://assets/sprites/ui/cook_together/hand.png"
 const TREATS := ["bone", "apple", "strawberry", "cheese", "gold"]
 
 static var _art: Dictionary = {}   # caminho -> Texture2D, só enquanto o menu está aberto
+
+static var _dog := DogPoses.new("play")
 
 var _c: CanvasItem
 var _base := Transform2D.IDENTITY
@@ -32,14 +32,18 @@ static func paths(id: String) -> PackedStringArray:
 	var result: PackedStringArray = []
 	if id in TRICKS or id == "show":
 		for trick: String in ([id] if id != "show" else TRICKS.slice(0, 3)):
-			result.append(DIR + "trick_%s.png" % trick)
+			for i in 8:
+				result.append(_dog.file(DogPoses.trick(trick, i)))
 		result.append_array([DIR + "spark.png", DIR + "shadow.png", HAND])
 		return result
-	for file: String in POSES.get(id, []) + PIECES.get(id, []) + ["shadow"]:
+	for pose: String in POSES.get(id, []):
+		result.append(_dog.file(pose))
+	for file: String in PIECES.get(id, []) + ["shadow"]:
 		result.append(DIR + file + ".png")
 	if id == "ball":
 		result.append(_ball())
 	elif id == "catch":
+		result.append_array([_basket(), _basket("_front")])
 		for kind: String in TREATS:
 			result.append(_treat(kind))
 	if id != "run":
@@ -49,6 +53,10 @@ static func paths(id: String) -> PackedStringArray:
 
 static func _ball() -> String:
 	return YardBallUi.DIR + "ball_%s.png" % GameState.ball_skin()
+
+
+static func _basket(part: String = "") -> String:
+	return "res://assets/sprites/ui/yard/rain/basket_%s%s.png" % [GameState.rain_skin(), part]
 
 
 static func _treat(kind: String) -> String:
@@ -117,9 +125,12 @@ func _put(texture: Texture2D, at: Vector2, area: Vector2, pivot: Vector2, turn: 
 	_c.draw_texture_rect(texture, Rect2(-area * pivot, area), false, Color(1, 1, 1, alpha))
 
 
-func _pose(file: String, x: float, y: float, stretch: Vector2 = Vector2.ONE, turn: float = 0.0, big: float = 1.0) -> void:
-	var texture := fetch(DIR + file + ".png")
-	_put(texture, Vector2(x, y), texture.get_size() * PUP * big, Vector2(0.5, 1.0), turn, stretch)
+## O Tiro com o pé em (x, y). Devolve onde fica a boca dele.
+func _pose(pose: String, x: float, y: float, stretch: Vector2 = Vector2.ONE, turn: float = 0.0, big: float = 1.0) -> Vector2:
+	var xf := Transform2D(turn, stretch, 0.0, Vector2(x, y))
+	_c.draw_set_transform_matrix(_base * xf)
+	_c.draw_texture_rect(fetch(_dog.file(pose)), _dog.box(pose, big), false)
+	return xf * _dog.point(pose, "mouth", big)
 
 
 func _mid(path: String, x: float, y: float, high: float, turn: float = 0.0, alpha: float = 1.0) -> void:
@@ -158,12 +169,12 @@ func _ball_act(u: float) -> void:
 		_shadow(x, 11.0)
 		_mid(_ball(), x, G - 10.0 - absf(sin(q * PI * 2.5)) * lerpf(78.0, 46.0, q), 31.0, -u * 8.0)
 		_shadow(62.0, 40.0)
-		_pose("b0", 62.0, G + 2.0, Vector2(1.0, 1.0 + sin(u * 16.0) * 0.02), sin(u * 16.0) * 0.02)
+		_pose("bow", 62.0, G + 2.0, Vector2(1.0, 1.0 + sin(u * 16.0) * 0.02), sin(u * 16.0) * 0.02)
 	elif u < 2.15:
 		var jump := _hop(u, 1.3, 2.15)
 		var x := lerpf(66.0, 84.0, _span(u, 1.3, 1.8))
 		_shadow(x, 36.0 - jump * 12.0, 0.2)
-		_pose("b1", x, G + 4.0 - jump * 11.0, _squash(u, 1.25, 0.16, 0.2))
+		_pose("jump_3", x, G + 4.0 - jump * 14.0, _squash(u, 1.25, 0.16, 0.2))
 		var q := _span(u, 1.25, 1.72)
 		if u < 1.72:
 			_mid(_ball(), lerpf(118.0, 127.0, q), lerpf(G - 50.0, 20.0, _out(q)), 31.0, -u * 8.0)
@@ -172,7 +183,7 @@ func _ball_act(u: float) -> void:
 		_burst(u - 1.72, 127.0, 20.0, 38.0, 8)
 	else:
 		_shadow(80.0, 40.0)
-		_pose("b2", 80.0, G + 2.0 - absf(sin(_span(u, 2.3, 3.2) * TAU)) * 9.0, _squash(u, 2.13))
+		_pose("joy", 80.0, G + 2.0 - absf(sin(_span(u, 2.3, 3.2) * TAU)) * 9.0, _squash(u, 2.13))
 		var roll := _span(u, 2.15, 2.6)
 		_mid(_ball(), lerpf(127.0, 140.0, _out(roll)), lerpf(30.0, G - 14.0, pow(minf(1.0, roll * 1.6), 2.0)), 31.0, roll * 5.0)
 		_hearts(u - 2.35, 78.0, 40.0)
@@ -181,34 +192,47 @@ func _ball_act(u: float) -> void:
 func _fall(u: float, kind: int, x: float, from: float, to: float) -> void:
 	var p := (u - from) / (to - from)
 	if p > 0.0 and p < 1.0:
-		_mid(_treat(TREATS[kind]), x, lerpf(-16.0, 52.0, p * (0.6 + 0.4 * p)), 25.0, p * 5.0 + kind)
+		_mid(_treat(TREATS[kind]), x, lerpf(-16.0, 76.0, p * (0.6 + 0.4 * p)), 25.0, p * 5.0 + kind)
 
 
-## Petiscos caem e ele se estica com o cesto.
+## O cestinho no chão, na frente dele; `full` petiscos já lá dentro.
+func _put_basket(x: float, full: int, bump: float = 0.0) -> void:
+	var back := fetch(_basket())
+	var area := back.get_size() * BASKET
+	var at := Vector2(x, G + 7.0)
+	var soft := Vector2(1.0 + bump * 0.1, 1.0 - bump * 0.1)
+	_put(back, at, area, Vector2(0.5, 1.0), 0.0, soft)
+	for i in full:
+		_mid(_treat(TREATS[i % TREATS.size()]), x + [-9.0, 9.0, 0.0, -14.0, 14.0][i % 5], at.y - area.y * 0.86 - [0.0, 1.0, 7.0, 3.0, 3.0][i % 5], 21.0, i * 1.3)
+	_put(fetch(_basket("_front")), at, area, Vector2(0.5, 1.0), 0.0, soft)
+
+
+## Petiscos caem e ele corre de um lado para o outro com o cestinho.
 func _rain_act(t: float) -> void:
 	var u := fposmod(t, 3.8)
 	var lanes := [16.0, 146.0, 34.0, 128.0, 8.0, 152.0]
 	for i in 6:
 		_mid(_treat(TREATS[i % 5]), lanes[i], lerpf(-14.0, 128.0, fposmod(t * 0.42 + i * 0.37, 1.0)), 17.0, t * 2.0 + i, 0.9)
-	if u < 0.9:
+	if u < 2.35:
+		var x := 80.0
+		if u > 0.9:
+			x = lerpf(80.0, 48.0, _out(_span(u, 0.9, 1.2))) if u < 1.62 else lerpf(48.0, 112.0, _out(_span(u, 1.62, 1.95)))
+		var hop := _hop(u, 0.9, 1.2) + _hop(u, 1.62, 1.95)
+		var full := int(u > 0.78) + int(u > 1.36) + int(u > 2.08)
+		var bump := sin(_span(u, 0.78, 0.98) * PI) + sin(_span(u, 1.36, 1.56) * PI) + sin(_span(u, 2.08, 2.28) * PI)
+		_shadow(x, 32.0)
+		_pose("jump_2" if hop > 0.0 else "open", x, G + 1.0 - hop * 8.0, Vector2(1.0, 1.0 + sin(u * 9.0) * 0.02 - bump * 0.04))
 		_fall(u, 0, 80.0, 0.1, 0.8)
-		_shadow(80.0, 32.0)
-		var soft := _squash(u, 0.78, 0.2, 0.1)
-		_pose("c0", 80.0, G + 3.0, Vector2(soft.x, soft.y + sin(u * 9.0) * 0.02))
-		_burst(u - 0.78, 80.0, 50.0, 26.0, 5)
-	elif u < 2.35:
-		var left := u < 1.62
-		var x := lerpf(84.0, 74.0, _out(_span(u, 0.9, 1.15))) if left else lerpf(74.0, 92.0, _out(_span(u, 1.62, 1.85)))
-		_fall(u, 1, 44.0, 0.8, 1.38)
-		_fall(u, 2, 118.0, 1.5, 2.1)
-		_shadow(x, 30.0)
-		var hop := _hop(u, 0.9, 1.4) if left else _hop(u, 1.62, 2.1)
-		_pose("c1", x, G + 3.0 - hop * 6.0, Vector2(1.0 if left else -1.0, 1.0), 0.0, 0.97)
-		_burst(u - 1.36, 46.0, 46.0, 26.0, 5)
-		_burst(u - 2.08, 118.0, 46.0, 26.0, 5)
+		_fall(u, 1, 48.0, 0.8, 1.38)
+		_fall(u, 2, 112.0, 1.5, 2.1)
+		_put_basket(x, full, bump)
+		_burst(u - 0.78, 80.0, 74.0, 26.0, 5)
+		_burst(u - 1.36, 48.0, 74.0, 26.0, 5)
+		_burst(u - 2.08, 112.0, 74.0, 26.0, 5)
 	else:
 		_shadow(80.0, 36.0)
-		_pose("c2", 80.0, G + 3.0 - absf(sin(_span(u, 2.5, 3.4) * TAU)) * 8.0, _squash(u, 2.35), 0.0, 1.02)
+		_pose("joy", 80.0, G + 1.0 - absf(sin(_span(u, 2.5, 3.4) * TAU)) * 8.0, _squash(u, 2.35))
+		_put_basket(80.0, 5)
 		_burst(u - 2.42, 80.0, 44.0, 66.0, 11)
 		_hearts(u - 2.6, 80.0, 36.0)
 
@@ -236,10 +260,9 @@ func _run_act(t: float) -> void:
 			_mid(DIR + "dust.png", 40.0 - p * 34.0, G - 2.0 - p * 10.0, 8.0 + p * 14.0, 0.0, 0.75 * (1.0 - p))
 	_hurdle(hurdle, "hurdle_back")
 	if flying:
-		_pose("r2", 84.0, G - 2.0 - jump * 20.0, Vector2.ONE, lerpf(-0.12, 0.14, _span(u, 0.95, 1.62)))
+		_pose("run_0", 84.0, G - 2.0 - jump * 30.0, Vector2.ONE, lerpf(-0.12, 0.14, _span(u, 0.95, 1.62)))
 	else:
-		var gathered := int(floorf(t * 8.0)) % 2 == 0
-		_pose("r0" if gathered else "r1", 82.0, G + 2.0 - (0.0 if gathered else 5.0), _squash(u, 1.6, 0.18, 0.12))
+		_pose(RUN[int(t * 15.0) % RUN.size()], 82.0, G + 2.0, _squash(u, 1.6, 0.18, 0.12))
 	_hurdle(hurdle, "hurdle_front")
 
 
@@ -255,7 +278,7 @@ func _air_act(t: float) -> void:
 		var q := u / 1.05
 		var crouch := _span(u, 0.85, 1.05)
 		_shadow(66.0, 40.0)
-		_pose("p0", 66.0, G + 2.0, Vector2(1.0 + crouch * 0.07, 1.0 - sin(u * 15.0) * 0.025 - crouch * 0.1))
+		_pose("bow", 66.0, G + 2.0, Vector2(1.0 + crouch * 0.07, 1.0 - sin(u * 15.0) * 0.025 - crouch * 0.1))
 		if q > 0.25:
 			var near := _span(q, 0.25, 1.0)
 			_disk(lerpf(196.0, 128.0, near), lerpf(66.0, 24.0, near), t)
@@ -268,25 +291,19 @@ func _air_act(t: float) -> void:
 		_shadow(x, 42.0 - up * 16.0, 0.18)
 		if not got:
 			var near := _span(u, 1.05, 1.62)
-			_disk(lerpf(128.0, 134.0, near), lerpf(24.0, 26.0, near), t)
-		_pose("p2" if got else "p1", x, G + 2.0 - up * 34.0, Vector2.ONE, lerpf(-0.16, 0.1, slow))
+			_disk(lerpf(128.0, 122.0, near), lerpf(24.0, 26.0, near), t)
+		var mouth := _pose("run_0", x, G + 2.0 - up * 46.0, Vector2.ONE, lerpf(-0.3, 0.14, slow))
+		if got:
+			_disk(mouth.x, mouth.y, 0.0)
 		_burst(u - 1.62, 126.0, 30.0, 46.0, 9)
 	else:
 		_shadow(84.0, 40.0)
-		_pose("p2", 84.0, G + 2.0 - absf(sin(_span(u, 2.62, 3.4) * TAU)) * 8.0, _squash(u, 2.48), 0.1)
+		var mouth := _pose("joy", 84.0, G + 2.0 - absf(sin(_span(u, 2.62, 3.4) * TAU)) * 8.0, _squash(u, 2.48))
+		_disk(mouth.x, mouth.y + 2.0, 0.0)
 		_hearts(u - 2.55, 86.0, 36.0)
 
 
 # --- Os truques ---------------------------------------------------------------------
-
-func _frame(trick: String, i: int, x: float, y: float, stretch: Vector2) -> void:
-	var sheet := fetch(DIR + "trick_%s.png" % trick)
-	if sheet == null:
-		return
-	var cell := sheet.get_size() / Vector2(4.0, 2.0)
-	_c.draw_set_transform_matrix(_base * Transform2D(0.0, stretch, 0.0, Vector2(x, y)))
-	_c.draw_texture_rect_region(sheet, Rect2(-TRICK_CELL * TRICK_FOOT, TRICK_CELL), Rect2(Vector2(i % 4, i / 4) * cell, cell))
-
 
 ## O gesto se desenha, as faíscas voam do disco para o Tiro e ele faz o truque.
 func _trick_act(trick: String, t: float, x: float, floor_y: float, disc: bool) -> void:
@@ -298,9 +315,10 @@ func _trick_act(trick: String, t: float, x: float, floor_y: float, disc: bool) -
 		if again:
 			i = int(at) % 8 if at < 16.0 else 0
 		else:
-			i = int(minf(at, 7.0)) if u < 2.9 else int(maxf(0.0, 7.0 - (u - 2.9) * 14.0))
+			var last := float(DogPoses.trick_last(trick))
+			i = int(minf(at, last)) if u < 2.9 else int(maxf(0.0, last - (u - 2.9) * 14.0))
 	_shadow(x, 36.0)
-	_frame(trick, i, x, floor_y + 2.0 - (_hop(u, 2.75, 3.15) * 9.0 if again else 0.0), Vector2(1.0, 1.0 + sin(t * 3.0) * 0.012))
+	_pose(DogPoses.trick(trick, i), x, floor_y + 2.0 - (_hop(u, 2.75, 3.15) * 9.0 if again else 0.0), Vector2(1.0, 1.0 + sin(t * 3.0) * 0.012))
 	var fly := _span(u, 1.05, 1.3)
 	if disc and fly > 0.0 and fly < 1.0:
 		for n in 4:

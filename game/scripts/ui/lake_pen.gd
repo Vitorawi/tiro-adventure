@@ -213,9 +213,9 @@ func cut_out(id: String, polygon: PackedVector2Array, anchor: Vector2) -> void:
 		return
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()
-	var whole := Vector2(tex.get_width(), tex.get_height())
+	var whole := LakeArt.size(id)
 	for p in polygon:
-		points.append(p / LakeArt.PX - anchor)
+		points.append(p - anchor)
 		uvs.append(p / whole)
 	item.draw_colored_polygon(points, Color(1, 1, 1, minf(1.0, alpha)), uvs, tex)
 

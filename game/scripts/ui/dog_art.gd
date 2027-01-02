@@ -1,0 +1,200 @@
+class_name DogArt
+extends RefCounted
+## Onde mora cada desenho do cachorro. Só este script lê `data/dogs.json`; as telas perguntam aqui, nunca escrevem o caminho.
+## Três estilos, por corpo (`puppy`, `young`, `adult`): "home" (principal, detalhado: tela do Tiro, avatar, fotos, crescer),
+## "map" (pequeno, das salas e do mapa) e "game" (joguinhos). Cachorro novo = uma entrada em `dogs` com as mesmas chaves.
+## Qual corpo ele usa em cada fase, em cada estilo: tabela `phases`. Cresceu, `phase` muda e tudo passa a usar o corpo novo.
+## Não depende de autoload.
+
+const PATH := "res://data/dogs.json"
+
+const UNIT_PX := 447.0   # altura dele sentado de frente, nos desenhos dos joguinhos com u = 1
+const SCENES := "res://data/dog_scenes.json"
+
+static var phase := "newborn"   # a fase de agora; quem escreve é o GrowthState
+static var _data: Dictionary = {}
+static var _scenes: Dictionary = {}
+static var _sets: Dictionary = {}   # corpo -> conjunto de poses dos joguinhos
+
+
+static func data() -> Dictionary:
+	if _data.is_empty():
+		_data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	return _data
+
+
+## Ficha do cachorro que está no jogo.
+static func dog() -> Dictionary:
+	return data().dogs[str(data().active)]
+
+
+## O que ele usa numa fase (sem dizer qual, a de agora): `home`, `game`, `map` e `height`.
+static func stage(id: String = "") -> Dictionary:
+	var table: Dictionary = dog().phases
+	return table.get(id if id != "" else phase, table.adult)
+
+
+static func body(id: String) -> Dictionary:
+	return dog().bodies[id]
+
+
+static func has_body(id: String) -> bool:
+	return dog().bodies.has(id)
+
+
+## Um campo do estilo principal: "sheets", "reference", "clips", "portrait", "front", "growth", "growth_pencil".
+static func home(id: String, key: String) -> String:
+	return str(body(id).home.get(key, ""))
+
+
+## O cachorro lendo (Caderno do Tiro): fita de 8 poses. Corpo que ainda não tem a sua usa a do filhote.
+static func reader() -> Texture2D:
+	var path := home(str(stage().home), "reader")
+	return load(path if path != "" else home(str(stage().game), "reader"))
+
+
+## Passear junto: `name` é "tiro_run_0", "tiro_proud"... ("" se não existe). `run` = passeio de plataforma, `other` = o resto.
+static func walk_path(name: String) -> String:
+	var walk: Dictionary = body(str(stage().game)).walk
+	for folder: String in [walk.run, walk.other]:
+		if ResourceLoader.exists(folder + name + ".png"):
+			return folder + name + ".png"
+	return ""
+
+
+## O desenho principal parado, de corpo inteiro.
+static func still(id: String) -> Texture2D:
+	var reference := home(id, "reference")
+	return load(reference if reference != "" else home(id, "clips") + "idle_breathe/frame_00.png")
+
+
+## Esta imagem é do cachorro ilustrado (sem o material de pelagem do pixel)?
+static func is_illustrated(path: String) -> bool:
+	for entry: Dictionary in dog().bodies.values():
+		var sheets := str(entry.home.get("sheets", ""))
+		if sheets != "" and path.begins_with(sheets):
+			return true
+	return false
+
+
+## Dados dos desenhos das salas: "pet_data" (quadro a quadro) e "figure_data" (por peças).
+static func map_path(key: String) -> String:
+	return str(dog().map[key])
+
+
+## Cachorrinho do mapa e do caminho do quintal: 0 a 2 parado, 3 em diante correndo.
+static func mini(frame: int) -> String:
+	return str(dog().map.mini) % posmod(frame, mini_frames())
+
+
+static func mini_frames() -> int:
+	return int(dog().map.mini_frames)
+
+
+# --- Joguinhos ------------------------------------------------------------------------------------------------------
+# Um conjunto só de poses (`game` do corpo) para todos os joguinhos. Cada pose diz os seus pontos: `foot` (chão, meio do
+# corpo), `mouth`, `head` ou `hat`, e `u`, o tamanho do cachorro naquele desenho. Quem desenha usa k da cena / u, e ele sai
+# do mesmo tamanho em toda pose. Quem usa o quê: `data/dog_scenes.json`.
+
+## O corpo que os joguinhos usam agora. Quem guarda desenhos na memória compara com este nome para saber que ele cresceu.
+static func game_body() -> String:
+	return str(stage().game)
+
+
+static func _poses_data() -> Dictionary:
+	var id := game_body()
+	if not _sets.has(id):
+		_sets[id] = JSON.parse_string(FileAccess.get_file_as_string(str(body(id).game)))
+	return _sets[id]
+
+
+static func scenes() -> Dictionary:
+	if _scenes.is_empty():
+		_scenes = JSON.parse_string(FileAccess.get_file_as_string(SCENES))
+	return _scenes
+
+
+static func pose_info(pose_id: String) -> Dictionary:
+	return _poses_data().images.get(pose_id, {})
+
+
+static func pose_path(pose_id: String) -> String:
+	return str(_poses_data().dir) + pose_id + ".png"
+
+
+static func pose(pose_id: String) -> Texture2D:
+	return load(pose_path(pose_id)) as Texture2D
+
+
+static func pose_point(pose_id: String, key: String) -> Vector2:
+	var at: Array = pose_info(pose_id).get(key, [0, 0])
+	return Vector2(float(at[0]), float(at[1]))
+
+
+## Quanto ampliar a pose para o cachorro sair com `size` px de altura sentado (o tamanho 1 tem `UNIT_PX`).
+static func pose_scale(pose_id: String, size: float) -> float:
+	return size / UNIT_PX / float(pose_info(pose_id).get("u", 1.0))
+
+
+## Os nomes que a cena usa -> pose do conjunto.
+static func cast(scene: String) -> Dictionary:
+	var out := {}
+	var wanted: Dictionary = scenes()[scene].poses
+	for name: String in wanted:
+		if wanted[name] is Array:
+			for i in int(wanted[name][1]):
+				out[name % i] = str(wanted[name][0]) % i
+		else:
+			out[name] = str(wanted[name])
+	return out
+
+
+## Põe as poses dele na tabela de desenhos de um joguinho: caminho inteiro em `file`, pontos e `k` (escala da pose).
+static func dress(scene: String, images: Dictionary) -> void:
+	var rule: Dictionary = scenes()[scene]
+	var names := cast(scene)
+	for name: String in names:
+		var entry := pose_info(names[name]).duplicate(true)
+		entry["file"] = pose_path(names[name])
+		entry["k"] = float(rule.k) / float(entry.u)
+		if str(rule.get("pivot", "")) == "head" and entry.has("head"):
+			entry["body"] = entry.foot
+			entry["foot"] = [entry.head[0], entry.foot[1]]
+		images[name] = entry
+
+
+## Arquivos que a ficha cita e não existem (para o teste de conteúdo).
+static func problems() -> Array[String]:
+	var out: Array[String] = []
+	for name: String in data().dogs:
+		_check(data().dogs[name], name, out)
+	var now := phase
+	for id: String in dog().phases:   # toda fase precisa do conjunto inteiro: nada de misturar idades no mesmo jogo
+		var row: Dictionary = dog().phases[id]
+		if not has_body(str(row.home)) or not has_body(str(row.game)) or not body(str(row.game)).has("game"):
+			out.append("fase %s: corpo que não existe ou sem joguinhos" % id)
+			continue
+		phase = id
+		for scene: String in scenes():
+			if scene.begins_with("_"):
+				continue
+			for pose_id: String in cast(scene).values():
+				if pose_info(pose_id).is_empty():
+					out.append("%s, %s: falta a pose %s" % [id, scene, pose_id])
+				elif not ResourceLoader.exists(pose_path(pose_id)):
+					out.append("%s, %s: falta o desenho %s" % [id, scene, pose_path(pose_id)])
+	phase = now
+	return out
+
+
+static func _check(value: Variant, where: String, out: Array[String]) -> void:
+	if value is Dictionary:
+		for key: Variant in value:
+			_check(value[key], where + "." + str(key), out)
+	elif value is String and (value as String).begins_with("res://"):
+		var path := value as String
+		if path.contains("%d"):
+			path = path % 0
+		var there := DirAccess.dir_exists_absolute(path) if path.ends_with("/") else (FileAccess.file_exists(path) or ResourceLoader.exists(path))
+		if not there:
+			out.append(where + ": falta " + path)

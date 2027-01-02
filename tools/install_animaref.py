@@ -7,7 +7,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'Animaref/animation-pack'
-TARGET = ROOT / 'game/assets/sprites/characters/tiro_pet_puppy_animaref'
+TARGET = ROOT / 'game/assets/sprites/dogs/tiro/puppy/home'
 TARGET.mkdir(parents=True, exist_ok=True)
 clips = {'idle_breathe': (SOURCE, 'Animate-the-baby-pup-2'),
          'head_tilt': (SOURCE, 'Animate-the-baby-pup-1'),
@@ -209,14 +209,14 @@ lines.extend(['}', 'const LAYOUTS := {', *layouts, '}',
               '## Belly registration is applied only to new clips. Idle is immutable.',
               'const BELLY_MARGINS := {', *belly_margins, '}', '', 'static func exists(clip: StringName) -> bool:',
               '	if not CLIPS.has(clip): return false',
-              '	var base := "res://assets/sprites/characters/tiro_pet_puppy_animaref/%s" % clip',
+              '	var base := "res://assets/sprites/dogs/tiro/puppy/home/%s" % clip',
               '	if clip in [&"bath", &"play_ball"]:',
               '		return ResourceLoader.exists(base + "_0.png") and ResourceLoader.exists(base + "_1.png")',
               '	return ResourceLoader.exists(base + ".png")', '',
               'static func frames(clip: StringName) -> Array[Texture2D]:',
               '\tvar result: Array[Texture2D] = []',
               '\tif not CLIPS.has(clip): return result',
-              '\tvar path := "res://assets/sprites/characters/tiro_pet_puppy_animaref/%s.png" % clip',
+              '\tvar path := "res://assets/sprites/dogs/tiro/puppy/home/%s.png" % clip',
               '\tvar paged := clip in [&"bath", &"play_ball"]',
               '\tif paged: path = path.replace("%s.png" % clip, "%s_0.png" % clip)',
               '\tif not ResourceLoader.exists(path): return result',

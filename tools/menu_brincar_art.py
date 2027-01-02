@@ -17,21 +17,8 @@ UI = ROOT / "game/assets/sprites/ui"
 OUT = UI / "play"
 POSE = 0.75        # da célula de 512 px para o jogo
 TRICK = 0.72       # dos quadros dos truques para as folhas do menu
-TRICKS = {"sit": "sit", "paw": "paw", "lie_down": "down", "talk": "talk", "roll": "roll", "jump": "jump", "spin": "spin"}
 PX = 3             # pixels por ponto da tela nas peças desenhadas aqui
 SMOOTH = 4
-
-
-def poses() -> None:
-    """b = Bolinha, c = Chuva, r = Corrida, p = Pega no ar!"""
-    for sheet, rows in (("tiro_bola_chuva", "bc"), ("tiro_corrida_pega", "rp")):
-        image = Image.open(SOURCE / f"{sheet}.png").convert("RGBA")
-        for y, row in enumerate(rows):
-            for x in range(3):
-                cell = image.crop((x * 512, y * 512, x * 512 + 512, y * 512 + 512))
-                cell = cell.crop(cell.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox())
-                size = (round(cell.width * POSE), round(cell.height * POSE))
-                cell.resize(size, Image.LANCZOS).save(OUT / f"{row}{x}.png")
 
 
 def backgrounds() -> None:
@@ -42,19 +29,7 @@ def backgrounds() -> None:
 
 
 def tricks() -> None:
-    """Uma folha por truque, 4 x 2 quadros com o pé no mesmo ponto (`PlayActs.CELL`). Os quadros soltos moram no pacote baixado."""
-    data = json.loads((ROOT / "game/data/trick_play_art.json").read_text())["images"]
-    cell, foot = (512, 472), (256, 464)
-    size = (round(cell[0] * TRICK), round(cell[1] * TRICK))
-    for name, clip in TRICKS.items():
-        sheet = Image.new("RGBA", (size[0] * 4, size[1] * 2))
-        for i in range(8):
-            frame = Image.new("RGBA", cell)
-            info = data[f"{clip}_{i}"]
-            pivot, file = info["foot"], info.get("file", f"{clip}_{i}")
-            frame.paste(Image.open(UI / f"trick/play/{file}.png").convert("RGBA"), (foot[0] - pivot[0], foot[1] - pivot[1]))
-            sheet.paste(frame.resize(size, Image.LANCZOS), (i % 4 * size[0], i // 4 * size[1]))
-        sheet.save(OUT / f"trick_{name}.png")
+    """Fundos dos cartões de truque e a Nina. As poses do Tiro vêm do conjunto único (`DogPoses`)."""
     image = Image.open(SOURCE / "fundos_truques.png").convert("RGB")
     for i, name in enumerate(("sit", "paw", "lie_down", "show")):
         x, y = (i % 2) * 768, (i // 2) * 512
@@ -120,7 +95,6 @@ def small() -> None:
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    poses()
     backgrounds()
     tricks()
     hurdle()

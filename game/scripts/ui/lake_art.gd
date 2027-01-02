@@ -5,14 +5,19 @@ extends RefCounted
 
 const DIR := "res://assets/sprites/ui/lake/"
 const META := "res://data/lake_art.json"
+const PUP := "pup_"
 const PX := 3.0  ## pixels da peça por unidade de tela (360 u de largura)
 
 static var _meta: Dictionary = {}
 static var _tex: Dictionary = {}
 static var _swim: Shader
+## O Tiro da lagoa ("pup_<pose>" e "pup_<pose>_tail") vem do conjunto do cachorro, na fase em que ele está.
+static var _dog := DogPoses.new("lake")
 
 
 static func meta(id: String) -> Dictionary:
+	if id.begins_with(PUP):
+		return _dog.table().get(id.trim_prefix(PUP), {})
 	if _meta.is_empty():
 		_meta = JSON.parse_string(FileAccess.get_file_as_string(META)) as Dictionary
 	return _meta.get(id, {})
@@ -23,6 +28,8 @@ static func has(id: String) -> bool:
 
 
 static func tex(id: String) -> Texture2D:
+	if id.begins_with(PUP):
+		return _dog.texture(id.trim_prefix(PUP)) if has(id) else null
 	if not _tex.has(id):
 		var path := DIR + id + ".png"
 		if not ResourceLoader.exists(path):
@@ -95,17 +102,22 @@ static func load_later() -> void:
 		tex(_later.pop_front())
 
 
+## Unidades de tela por pixel da peça.
+static func grain(id: String) -> float:
+	return float(meta(id).get("k", 1.0 / PX))
+
+
 ## Tamanho da peça em unidades de tela.
 static func size(id: String) -> Vector2:
 	var s: Array = meta(id).get("size", [0, 0])
-	return Vector2(float(s[0]), float(s[1])) / PX
+	return Vector2(float(s[0]), float(s[1])) * grain(id)
 
 
 ## Âncora em unidades de tela, a partir do canto de cima à esquerda da peça.
 static func anchor(id: String, key: String, fallback := Vector2.ZERO) -> Vector2:
 	var a: Variant = meta(id).get(key)
 	if a is Array and (a as Array).size() >= 2:
-		return Vector2(float(a[0]), float(a[1])) / PX
+		return Vector2(float(a[0]), float(a[1])) * grain(id)
 	return fallback
 
 
@@ -203,5 +215,6 @@ static func face_piece(id: String) -> String:
 static func release() -> void:
 	shiny = ""
 	_tex.clear()
+	_dog.release()
 	_queue.clear()
 	_later.clear()

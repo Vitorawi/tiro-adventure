@@ -128,7 +128,7 @@ static func head_texture() -> Texture2D:
 	if image.is_compressed():
 		image.decompress()
 	if _head_ref.size == Vector2i.ZERO:
-		var adult := load("res://assets/sprites/characters/tiro_pet/idle_breathe/frame_00.png") as Texture2D
+		var adult := DogArt.still("adult")
 		_head_ref = adult.get_image().get_used_rect()
 	var used := image.get_used_rect()
 	var fx := float(HEAD_CROP.position.x - _head_ref.position.x) / _head_ref.size.x

@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import passeio_art as pa          # só as funções; nada é gravado por importar
+from tiro_cena import drop_dog
 
 ROOT = pa.ROOT
 SRC = ROOT / "tools" / "art" / "truques_v3" / "fonte"
@@ -282,41 +283,6 @@ HAT_SINK = {"party": 24, "tophat": 34, "cowboy": 50, "sailor": 36, "jester": 36,
 
 # ---------------------------------------------------------------- bandana (pescoço) e jogadas rápidas
 
-NECK_W = 150                      # largura da bandana em px do Tiro
-LIE = 0.42                        # deitado: a ponta estendida no chão
-# Quadros em que o pescoço não sai da boca: (x, y, ângulo, sx, sy, [o que fica na frente: elipses]) em px da imagem.
-NECK = {
-    "paw_1": (190, 236, 6, 1, 1, [(62, 240, 164, 330)]), "paw_2": (202, 236, 2, 1, 1, [(76, 200, 180, 284)]),
-    "paw_7": (195, 236, 1, 1, 1, [(73, 216, 177, 300)]), "down_1": (252, 232, -3, 1, 0.9, []),
-    "down_2": (250, 364, -6, 1, LIE, [(130, 220, 350, 376), (106, 328, 230, 400), (280, 322, 394, 396)]),
-    "down_3": (242, 284, -4, 1, LIE, [(130, 130, 350, 294), (88, 246, 214, 308), (280, 236, 380, 302)]),
-    "down_4": (230, 318, 0, 1, LIE, [(110, 170, 350, 328), (76, 256, 188, 340), (273, 248, 392, 338)]),
-    "down_5": (234, 264, 0, 1, LIE, [(105, 85, 355, 274), (92, 218, 196, 284), (273, 216, 372, 284)]),
-    "down_6": (243, 232, -4, 1, 0.62, [(93, 206, 236, 290), (249, 203, 372, 287)]),
-    "down_7": (237, 232, -3, 1, 0.95, [(113, 298, 213, 364), (256, 288, 370, 360)]),
-    "talk_1": (213, 216, 0, 1, 1, []), "chew": (213, 204, 1, 1, 1, []),
-    "roll_1": (258, 252, 30, 0.95, 0.75, [(110, 243, 203, 322), (210, 278, 304, 348)]),
-    "roll_2": (232, 230, 46, 0.85, 0.6, [(106, 213, 203, 290)]),
-    "roll_3": (212, 136, 180, 1, 0.75, [(26, 80, 124, 182), (73, -2, 174, 97), (223, 8, 320, 102), (261, 68, 359, 172)]),
-    "roll_4": (236, 150, 199, 1, 0.75, [(110, 53, 202, 162), (153, -2, 247, 92), (281, 43, 372, 132), (313, 128, 412, 227)]),
-    "roll_5": (243, 226, -50, 0.85, 0.6, [(278, 203, 372, 287), (353, 153, 454, 257)]),
-    "roll_6": (206, 274, 3, 1, 0.75, [(53, 273, 157, 347), (228, 268, 337, 350)]),
-    "spin_1": (283, 226, -8, 0.88, 1, []), "spin_2": (300, 210, -20, 0.62, 1, []),
-    "spin_6": (100, 210, 20, 0.62, 1, []), "spin_7": (138, 226, 8, 0.88, 1, []),
-    "jump_1": (220, 332, 0, 1, LIE, [(95, 160, 350, 342), (60, 303, 172, 359), (263, 298, 360, 357)]),
-    "jump_2": (248, 230, -9, 1, 0.95, [(128, 198, 230, 297), (298, 176, 387, 277)]),
-    "jump_4": (232, 226, 0, 1, 0.95, [(113, 200, 211, 310), (257, 203, 359, 310)]),
-    "jump_5": (207, 304, 0, 1, 0.75, [(88, 303, 196, 397), (238, 306, 347, 397)]),
-    "jump_6": (224, 322, 0, 1, LIE, [(95, 150, 360, 332), (73, 293, 179, 352), (268, 293, 364, 352)]),
-    "stay_toss": (224, 270, 0, 1, 1, []), "look_up": (216, 232, -6, 1, 1, []), "talk_5": (250, 230, -9, 1, 1, []),
-    "bow": (200, 382, 0, 1, LIE, [(80, 205, 330, 392), (26, 343, 130, 407), (253, 343, 352, 417)]),
-    "clumsy": (232, 228, -2, 1, 1, [(118, 203, 217, 287), (268, 183, 367, 264)]), "puzzled": (194, 290, 14, 1, 1, []),
-}
-# De costas: só a faixa e o nó. (x, y, sx, [na frente])
-NECK_BACK = {"spin_3": (236, 158, 0.95, [(262, 20, 397, 177)]), "spin_4": (195, 160, 1.15, [(158, 98, 264, 264)]),
-             "spin_5": (150, 158, 0.95, [(3, 30, 135, 174)])}
-
-
 def neck_back(knot: Image.Image) -> Image.Image:
     """Faixa vista de costas com o nó no meio (âncora = centro da imagem)."""
     f = 4
@@ -342,42 +308,7 @@ def bandana() -> None:
     shown = pa.resize(neck, 72 * 3 / neck.width)
     save("hat_bandana", shown, base=[shown.width // 2 + M, round(shown.height * 0.12) + M], width_u=72, px_per_unit=3, neck=True)
     back = neck_back(head.crop((round(head.width * 0.76), 0, head.width, head.height)))
-    for name in [n for names in NAMES.values() for n in names]:
-        if name in SKIP:
-            continue
-        info = images[name]
-        if name in NECK_BACK:
-            x, y, sx, front = NECK_BACK[name]
-            piece, angle, ax, ay = back.resize((round(back.width * sx), back.height), Image.LANCZOS), 0, 0.5, 0.5
-        else:
-            if name in NECK:
-                x, y, angle, sx, sy, front = NECK[name]
-            else:                                 # de frente: logo abaixo do queixo, meio torto como a cabeça
-                (mx, my), hat = info["mouth"], info["hat"]
-                dx, dy = mx - hat["x"], my - hat["y"]
-                far = math.hypot(dx, dy)
-                x, y, angle, sx, sy, front = mx + dx / far * 48, my + dy / far * 48, hat["angle"] * 0.5, 1, 1, []
-            k = NECK_W / neck.width
-            piece = neck.resize((round(neck.width * k * sx), round(neck.height * k * sy)), Image.LANCZOS)
-            ax, ay = 0.5, 0.12
-        pad_to = 260
-        w, h = info["size"]
-        turned = Image.new("RGBA", (pad_to * 2, pad_to * 2), (0, 0, 0, 0))
-        turned.alpha_composite(piece, (round(pad_to - piece.width * ax), round(pad_to - piece.height * ay)))
-        turned = turned.rotate(-angle, Image.BICUBIC, center=(pad_to, pad_to))
-        layer = Image.new("RGBA", (w + 200, h + 200), (0, 0, 0, 0))      # sobra de 100 em volta (ponta no chão)
-        layer.paste(turned, (round(x) + 100 - pad_to, round(y) + 100 - pad_to))
-        if front:
-            f = 4
-            mask = Image.new("L", (layer.width * f, layer.height * f), 0)
-            for box in front:
-                ImageDraw.Draw(mask).ellipse([(v + 100) * f for v in box], fill=255)
-            mask = mask.resize(layer.size, Image.LANCZOS)
-            layer.putalpha(ImageChops.multiply(layer.getchannel("A"), ImageChops.invert(mask)))
-        foot = info["foot"]
-        img, (at,) = trim(layer, (foot[0] + 100, foot[1] + 100))
-        write_png(f"neck_{name}", img)
-        images[f"neck_{name}"] = {"size": list(img.size), "at": list(at)}
+    save("hat_bandana_back", back, base=[back.width // 2 + M, back.height // 2 + M], width_u=96, px_per_unit=3, neck=True)
 
 
 # jogadas rápidas: altura em px (o dobro do tamanho na tela)
@@ -578,42 +509,9 @@ def board(file: str, tiles: list, cols: int, tw: int) -> None:
     out.save(CHECK / file)
 
 
-def check(ppu: float) -> None:
-    CHECK.mkdir(parents=True, exist_ok=True)
-    names = [n for s in (1, 2, 3, 4) for n in NAMES[s] if n not in SKIP]
-    for part, start in enumerate(range(0, len(names), 20)):
-        group = names[start:start + 20]
-        board(f"frames_{part}.png", [(n, framed(n)) for n in group], 5, 300)
-        for hat in ("tophat", "bandana"):
-            board(f"hat_{hat}_{part}.png", [(n, wearing(n, hat, ppu)) for n in group], 5, 340)
-    for seq in SEQS:
-        frames = []
-        for i in range(8):
-            back = Image.new("RGBA", BOARD, GREEN)
-            d = ImageDraw.Draw(back)
-            d.line([(0, FOOT[1]), (BOARD[0], FOOT[1])], fill=(255, 255, 0, 255), width=2)
-            d.line([(FOOT[0], FOOT[1] - 8), (FOOT[0], FOOT[1] + 8)], fill=(255, 255, 0, 255), width=2)
-            back.alpha_composite(framed(f"{seq}_{i}"))
-            frames.append(back.resize((BOARD[0] // 2, BOARD[1] // 2), Image.LANCZOS).convert("RGB"))
-        frames[0].save(CHECK / f"{seq}.gif", save_all=True, append_images=frames[1:], duration=77, loop=0)
-    others = [n for n in images if n.startswith(("bloblo", "lais"))]
-    board("audience.png", [(n, framed(n)) for n in others], 4, 300)
-    extra = [n for n in images if n.startswith(("hat_", "disc", "paw_button", "spark", "flower"))]
-    out = Image.new("RGBA", (1600, 1000), GREEN)
-    for i, n in enumerate(extra):
-        img = load(n)
-        img.thumbnail((300, 300))
-        out.alpha_composite(img, ((i % 5) * 320, (i // 5) * 320))
-    tinted = load("paw_button_base")
-    tinted = ImageChops.multiply(tinted, Image.new("RGBA", tinted.size, (79, 179, 74, 255)))
-    tinted.alpha_composite(load("paw_button_top"))
-    out.alpha_composite(tinted, (1350, 750))
-    out.save(CHECK / "pieces.png")
-
-
 def lossy_imports() -> None:
     """Quadros do Tiro e da plateia: WebP 0,9 no pacote (peças e chapéus seguem sem perda)."""
-    frames = [n for n, e in images.items() if ("foot" in e or n.startswith("neck_")) and "file" not in e]
+    frames = [n for n, e in images.items() if ("foot" in e) and "file" not in e]
     for name in frames:
         path = OUT / f"{name}.png.import"
         if not path.exists():
@@ -627,6 +525,7 @@ def lossy_imports() -> None:
 
 
 def write_meta(ppu: float, field: dict) -> None:
+    drop_dog("trick", images, OUT)   # as poses dele são do conjunto único
     lines = ['{',
              '  "_": "Gerado por tools/truques_art.py. Pixels de cada imagem; `file` = arquivo a usar (sem ele, o próprio nome). Tiro: foot = pés (chão; no pulo os '
              'quadros no ar ficam acima), hat.angle em graus, positivo = sentido horário na tela.",',
@@ -655,7 +554,6 @@ def main() -> None:
     for paths in SHARED.values():
         for p in paths:
             assert (ROOT / "game" / p.replace("res://", "")).exists(), p
-    check(ppu)
     total = sum(p.stat().st_size for p in OUT.iterdir() if p.suffix in (".png", ".webp"))
     print(f"ppu {ppu:.3f}  imagens {len(images)}  {total / 1048576:.1f} MB")
     for k in ("sit_0", "bloblo_0", "lais_0", "disc", "paw_button_top", "spark", "flower"):

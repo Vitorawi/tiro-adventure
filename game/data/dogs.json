@@ -1,0 +1,111 @@
+{
+  "_leia": "Onde mora cada desenho do cachorro, nos três estilos: home (principal, detalhado), game (joguinhos) e map (pequeno, dos mapas). Só o DogArt le este arquivo. Ver docs/plans/sprites_tiro/README.md.",
+  "active": "tiro",
+  "dogs": {
+    "tiro": {
+      "name": "Tiro",
+      "_phases": "O que ele usa em cada fase. home/game = corpo de `bodies`; map = figura das salas; height = altura na sala. Enquanto uma fase não tem joguinhos desenhados, game aponta para o corpo mais próximo que tem.",
+      "phases": {
+        "newborn": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 58},
+        "puppy": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 64},
+        "teething": {"home": "young", "game": "puppy", "map": "young", "height": 70},
+        "explorer": {"home": "young", "game": "puppy", "map": "young", "height": 75},
+        "young": {"home": "adult", "game": "puppy", "map": "mocinho", "height": 80},
+        "adult": {"home": "adult", "game": "puppy", "map": "adult", "height": 84}
+      },
+      "bodies": {
+        "puppy": {
+          "home": {
+            "sheets": "res://assets/sprites/dogs/tiro/puppy/home/",
+            "reference": "res://assets/sprites/dogs/tiro/puppy/home/reference.png",
+            "clips": "res://assets/sprites/characters/tiro_pet_puppy/",
+            "portrait": "res://assets/sprites/dogs/tiro/puppy/home/reference_head.png",
+            "front": "res://assets/sprites/dogs/tiro/puppy/home/reference_front.png",
+            "clip_fallback": {
+              "give_paw": "wag_excited"
+            },
+            "parts": {
+              "ears": [
+                [62, 48, 43, 42],
+                [142, 48, 43, 42]
+              ],
+              "tail": [
+                [145, 137, 38, 45]
+              ],
+              "legs": [
+                [80, 140, 82, 45]
+              ]
+            },
+            "reader": "res://assets/sprites/dogs/tiro/puppy/home/reader.png",
+            "growth": "res://assets/sprites/ui/growth/dog_puppy.png",
+            "growth_pencil": "res://assets/sprites/ui/growth/dog_puppy_pencil.png"
+          },
+          "game": "res://data/dog_tiro_puppy.json",
+          "walk": {
+            "run": "res://assets/sprites/ui/leash/course/",
+            "other": "res://assets/sprites/ui/leash/"
+          },
+          "map": {
+            "sprites": "res://assets/sprites/characters/tiro_world_puppy/"
+          }
+        },
+        "young": {
+          "home": {
+            "clips": "res://assets/sprites/characters/tiro_pet_young/",
+            "portrait": "res://assets/sprites/ui/icons/hud_tiro_young.png",
+            "front": "res://assets/sprites/characters/tiro_pet_young/tiro_pet_young_idle_front.png",
+            "clip_fallback": {},
+            "parts": {
+              "ears": [
+                [72, 36, 39, 49],
+                [139, 36, 40, 49]
+              ],
+              "tail": [
+                [149, 132, 35, 52]
+              ],
+              "legs": [
+                [87, 142, 70, 43]
+              ]
+            },
+            "growth": "res://assets/sprites/ui/growth/dog_young.png",
+            "growth_pencil": "res://assets/sprites/ui/growth/dog_young_pencil.png"
+          },
+          "map": {
+            "sprites": "res://assets/sprites/characters/tiro_world_young/"
+          }
+        },
+        "adult": {
+          "home": {
+            "clips": "res://assets/sprites/characters/tiro_pet/",
+            "portrait": "res://assets/sprites/ui/icons/hud_tiro.png",
+            "front": "res://assets/sprites/characters/tiro_pet/tiro_pet_idle_front.png",
+            "clip_fallback": {},
+            "parts": {
+              "ears": [
+                [72, 36, 39, 49],
+                [139, 36, 40, 49]
+              ],
+              "tail": [
+                [149, 132, 35, 52]
+              ],
+              "legs": [
+                [87, 142, 70, 43]
+              ]
+            },
+            "growth": "res://assets/sprites/ui/growth/dog_adult.png",
+            "growth_pencil": "res://assets/sprites/ui/growth/dog_adult_pencil.png"
+          },
+          "map": {
+            "sprites": "res://assets/sprites/characters/tiro_world/"
+          }
+        }
+      },
+      "map": {
+        "pet_data": "res://data/iso_pet.json",
+        "figure_data": "res://data/iso_figures.json",
+        "mini": "res://assets/sprites/dogs/tiro/puppy/map/tirinho_%d.png",
+        "mini_frames": 9
+      }
+    }
+  }
+}

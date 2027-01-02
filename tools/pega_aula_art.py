@@ -31,7 +31,7 @@ def main() -> None:
     YARD.mkdir(parents=True, exist_ok=True)
     TRICK.mkdir(parents=True, exist_ok=True)
     brincadeiras_art.OUT = YARD
-    grid(SRC / "pega_pecas.png", 3, 2, ["grandma_arm", "frisbee", "bush", "tiro_ready", "tiro_leap", "tiro_ball"], 300)
+    grid(SRC / "pega_pecas.png", 3, 2, ["grandma_arm", "frisbee", "bush"], 300)   # as poses do Tiro são do conjunto único (tools/tiro_jogo_art.py)
     sheet = Image.open(SRC / "aula_pecas.png").convert("RGBA")
     boxes = {
         "track": ((40, 110, 1500, 420), 900),

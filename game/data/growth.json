@@ -25,7 +25,6 @@
       "name": "Recém-chegado",
       "age": "2 meses",
       "weight": "0,4 kg",
-      "body": "puppy",
       "coat": 0,
       "facts": [
         "Yorkies nascem quase todos pretos, com manchinhas castanhas."
@@ -38,7 +37,6 @@
       "name": "Filhotinho",
       "age": "3 meses",
       "weight": "0,9 kg",
-      "body": "puppy",
       "coat": 0,
       "facts": [
         "Filhotes dormem até 18 horas por dia."
@@ -103,7 +101,6 @@
       "name": "Dentinhos",
       "age": "5 meses",
       "weight": "1,6 kg",
-      "body": "young",
       "coat": 0,
       "facts": [
         "Os dentes de leite caem entre 4 e 7 meses; morder alivia a coceira.",
@@ -242,7 +239,6 @@
       "name": "Aventureiro",
       "age": "8 meses",
       "weight": "2,3 kg",
-      "body": "young",
       "coat": 0,
       "facts": [
         "Yorkies eram caçadores de ratinhos nas fábricas de Yorkshire."
@@ -376,7 +372,6 @@
       "name": "Mocinho",
       "age": "1 ano e meio",
       "weight": "2,8 kg",
-      "body": "adult",
       "coat": 0.3,
       "facts": [
         "O pelo do Yorkie é parecido com cabelo e cresce sem parar.",
@@ -448,7 +443,6 @@
       "name": "Azul e Dourado",
       "age": "2 anos e meio",
       "weight": "3,0 kg",
-      "body": "adult",
       "coat": 1,
       "facts": [
         "Entre 1 e 3 anos o preto vira azul-aço e o castanho vira dourado."
@@ -719,133 +713,6 @@
       "text_one": "1 truque"
     }
   ],
-  "bodies": {
-    "adult": {
-      "dir": {
-        "pet": "res://assets/sprites/characters/tiro_pet/",
-        "world": "res://assets/sprites/characters/tiro_world/"
-      },
-      "portrait": "res://assets/sprites/ui/icons/hud_tiro.png",
-      "idle_front": "res://assets/sprites/characters/tiro_pet/tiro_pet_idle_front.png",
-      "clip_fallback": {},
-      "parts": {
-        "ears": [
-          [
-            72,
-            36,
-            39,
-            49
-          ],
-          [
-            139,
-            36,
-            40,
-            49
-          ]
-        ],
-        "tail": [
-          [
-            149,
-            132,
-            35,
-            52
-          ]
-        ],
-        "legs": [
-          [
-            87,
-            142,
-            70,
-            43
-          ]
-        ]
-      }
-    },
-    "young": {
-      "dir": {
-        "pet": "res://assets/sprites/characters/tiro_pet_young/",
-        "world": "res://assets/sprites/characters/tiro_world_young/"
-      },
-      "portrait": "res://assets/sprites/ui/icons/hud_tiro_young.png",
-      "idle_front": "res://assets/sprites/characters/tiro_pet_young/tiro_pet_young_idle_front.png",
-      "clip_fallback": {},
-      "parts": {
-        "ears": [
-          [
-            72,
-            36,
-            39,
-            49
-          ],
-          [
-            139,
-            36,
-            40,
-            49
-          ]
-        ],
-        "tail": [
-          [
-            149,
-            132,
-            35,
-            52
-          ]
-        ],
-        "legs": [
-          [
-            87,
-            142,
-            70,
-            43
-          ]
-        ]
-      }
-    },
-    "puppy": {
-      "dir": {
-        "pet": "res://assets/sprites/characters/tiro_pet_puppy/",
-        "world": "res://assets/sprites/characters/tiro_world_puppy/"
-      },
-      "portrait": "res://assets/sprites/characters/tiro_pet_puppy_animaref/reference_head.png",
-      "idle_front": "res://assets/sprites/characters/tiro_pet_puppy_animaref/reference_front.png",
-      "clip_fallback": {
-        "give_paw": "wag_excited"
-      },
-      "parts": {
-        "ears": [
-          [
-            62,
-            48,
-            43,
-            42
-          ],
-          [
-            142,
-            48,
-            43,
-            42
-          ]
-        ],
-        "tail": [
-          [
-            145,
-            137,
-            38,
-            45
-          ]
-        ],
-        "legs": [
-          [
-            80,
-            140,
-            82,
-            45
-          ]
-        ]
-      }
-    }
-  },
   "tastes": {
     "favorite_pool": [
       "pumpkin_mash",

@@ -5,7 +5,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'tools/art/puppy_identity/reference.png'
-TARGET = ROOT / 'game/assets/sprites/characters/tiro_pet_puppy_animaref'
+TARGET = ROOT / 'game/assets/sprites/dogs/tiro/puppy/home'
 TARGET.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(SOURCE, TARGET / 'reference.png')
 with Image.open(SOURCE) as image:

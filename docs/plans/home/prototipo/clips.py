@@ -2,7 +2,7 @@
 import re,sys,os,json
 from PIL import Image
 OUT=sys.argv[1]
-SRC="game/assets/sprites/characters/tiro_pet_puppy_animaref/"
+SRC="game/assets/sprites/dogs/tiro/puppy/home/"
 t=open("game/scripts/ui/animaref_clips.gd",encoding="utf8").read()
 p=open("game/scripts/ui/animaref_pack.gd",encoding="utf8").read()
 num=r"-?[\d.]+"

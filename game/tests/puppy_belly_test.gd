@@ -29,7 +29,7 @@ func _run() -> void:
 	animator.set_process(false)
 	animator.call("_play", &"idle_breathe", 1)
 	var idle: AtlasTexture = target.texture
-	assert(FileAccess.get_sha256("res://assets/sprites/characters/tiro_pet_puppy_animaref/idle_breathe.png") == IDLE_HASH)
+	assert(FileAccess.get_sha256("res://assets/sprites/dogs/tiro/puppy/home/idle_breathe.png") == IDLE_HASH)
 	assert(idle.margin == Rect2(300, 190, 601, 313))
 	var provider: GDScript = load("res://scripts/ui/animaref_clips.gd")
 	assert(provider.CLIPS[&"idle_breathe"].size() == 36)
@@ -135,7 +135,7 @@ func _run() -> void:
 	assert(animator.get("_clip") == &"pet_head", "Incomplete group uses an approved new reaction")
 	animator.set("_next", &"")
 	animator.call("_play", &"idle_breathe", 1)
-	assert(FileAccess.get_sha256("res://assets/sprites/characters/tiro_pet_puppy_animaref/idle_breathe.png") == IDLE_HASH)
+	assert(FileAccess.get_sha256("res://assets/sprites/dogs/tiro/puppy/home/idle_breathe.png") == IDLE_HASH)
 	print("PUPPY BELLY: PASS; immutable idle, 108 frames/five seams, favorite care, held loop/release, sleep and fallback")
 	if "--preview" in OS.get_cmdline_user_args():
 		cache.erase(&"belly_exit")

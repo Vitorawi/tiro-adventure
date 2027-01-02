@@ -4,7 +4,7 @@ Uso: py -X utf8 tools/iso_pet_art.py [--debug]
   --debug grava build/iso_pet/quadros.png (cada desenho com o chão e o ponto da cabeça).
 Entrada: tools/art/casa_iso/tiro_bebe/quadros.webp + quadros.json (recortes com contorno, origem no chão embaixo
          do corpo; montados pelos scripts de tools/art/casa_iso/tiro_bebe/scripts).
-Saída:   game/assets/sprites/characters/iso/tiro_bebe_quadros.png + game/data/iso_pet.json (não editar à mão).
+Saída:   game/assets/sprites/dogs/tiro/puppy/map/tiro_bebe_quadros.png + game/data/iso_pet.json (não editar à mão).
 Depois: `--import` do Godot. Regras em docs/plans/isometrico/05_TIRO_BEBE.md. Só PIL e biblioteca padrão.
 """
 import json
@@ -15,7 +15,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageMath
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "art" / "casa_iso" / "tiro_bebe"
-OUT_PNG = ROOT / "game" / "assets" / "sprites" / "characters" / "iso" / "tiro_bebe_quadros.png"
+OUT_PNG = ROOT / "game" / "assets" / "sprites" / "dogs" / "tiro" / "puppy" / "map" / "tiro_bebe_quadros.png"
 OUT_JSON = ROOT / "game" / "data" / "iso_pet.json"
 
 BODY = "puppy"
@@ -101,7 +101,7 @@ def main():
         if "after" in rule:
             clip["after"] = rule["after"]
         clips[name] = clip
-    body = {"atlas": "res://assets/sprites/characters/iso/" + OUT_PNG.name, "height_px": HEIGHT_PX, "height": HEIGHT,
+    body = {"atlas": "res://assets/sprites/dogs/tiro/puppy/map/" + OUT_PNG.name, "height_px": HEIGHT_PX, "height": HEIGHT,
             "stride": meta["stride"], "rest": meta["rest"], "views": views, "turn": turn, "clips": clips}
     data = {"_leia": "Gerado por tools/iso_pet_art.py; não editar à mão. Coordenadas em px do atlas, contadas a partir "
                      "do chão embaixo do corpo.", "bodies": {BODY: body}}

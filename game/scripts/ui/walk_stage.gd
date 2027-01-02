@@ -107,7 +107,7 @@ static func release() -> void:
 
 ## Desenho da corrida do Tiro para `ran` px de chão.
 static func dog_frame(ran: float, stride: float = STRIDE) -> Texture2D:
-	return art(RUN + "tiro_run_%d.png" % (int(ran / stride * 8.0) % 8))
+	return art(DogArt.walk_path("tiro_run_%d" % (int(ran / stride * 8.0) % 8)))
 
 
 func _init() -> void:
@@ -188,7 +188,7 @@ func _draw_actors() -> void:
 	var middle := size.x * 0.5 + (32.0 if lais and moving else 0.0)  # a Laís não passa por trás dos selos
 	var up := sin(_hop * PI) * 13.0
 	if not moving:
-		_figure(art(LEASH + "tiro_sniff_%d.png" % (int(_clock / 0.12) % 2)), Vector2(middle, foot_y), 50.0, Vector2(0.5, 0.98))
+		_figure(art(DogArt.walk_path("tiro_sniff_%d" % (int(_clock / 0.12) % 2))), Vector2(middle, foot_y), 50.0, Vector2(0.5, 0.98))
 		return
 	if FALLING.has(route):
 		_draw_petals(FALLING[route])

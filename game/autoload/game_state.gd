@@ -8243,16 +8243,16 @@ func gather_project(id: String) -> String:
 func dog_look() -> Dictionary:
 	var phase: Dictionary = Database.growth.phases[maxi(0, growth.phase_index())]
 	var body := str(phase.body)
-	var art: Dictionary = Database.growth.bodies[body]
+	var art: Dictionary = DogArt.body(body)
 	var coat := float(phase.coat)
 	if growth.phase == "young":
 		var total := 0.0
 		for id: String in ["brave", "smart", "coat"]:
 			total += minf(1.0, float(growth.phase_moments.get(id, 0)) / maxf(1.0, growth.phase_need(id)))
 		coat = 0.3 + 0.4 * total / 3.0
-	return {"body": body, "dir_pet": art.dir.pet, "dir_world": art.dir.world,
-		"portrait": art.portrait, "idle_front": art.idle_front, "coat": coat,
-		"clip_fallback": art.clip_fallback, "sheen": silk_sheen()}
+	return {"body": body, "dir_pet": art.home.clips, "dir_world": art.map.sprites,
+		"portrait": art.home.portrait, "idle_front": art.home.front, "coat": coat,
+		"clip_fallback": art.home.clip_fallback, "sheen": silk_sheen()}
 
 
 ## Brilho da Pelagem de seda (0 sem seda); só existe no adulto.
@@ -8335,7 +8335,7 @@ func growth_info() -> Dictionary:
 	var catalog: Array[Dictionary] = []
 	for i in phases.size():
 		var phase: Dictionary = phases[i].duplicate(true)
-		phase["art"] = Database.growth.bodies[phase.body].duplicate(true)
+		phase["art"] = DogArt.body(str(phase.body)).home.duplicate(true)
 		phase["visited"] = i <= index
 		phase["at"] = float(growth.ceremonies.get(str(phase.id), {}).get("at", 0.0))
 		if i == index: phase["at"] = growth.phase_since

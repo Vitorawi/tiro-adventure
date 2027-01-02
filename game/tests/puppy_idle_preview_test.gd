@@ -20,7 +20,7 @@ func _run() -> void:
 	var target: TextureRect = pet.get("_dog_sprite")
 	animator.set_process(false)
 	var provider: GDScript = load("res://scripts/ui/animaref_clips.gd")
-	assert(FileAccess.get_sha256("res://assets/sprites/characters/tiro_pet_puppy_animaref/idle_breathe.png") == "fb010a541283d6ff575032edf172642b569b0d22eae062a11f1e4f0d9d4ca0b5")
+	assert(FileAccess.get_sha256("res://assets/sprites/dogs/tiro/puppy/home/idle_breathe.png") == "fb010a541283d6ff575032edf172642b569b0d22eae062a11f1e4f0d9d4ca0b5")
 	animator.call("_play", &"idle_breathe", 1)
 	assert((target.texture as AtlasTexture).margin == Rect2(300, 190, 601, 313))
 	for seconds: float in provider.CLIPS[&"idle_breathe"]: assert(is_equal_approx(seconds, 0.105))
@@ -53,7 +53,7 @@ func _run() -> void:
 	assert(animator.get("_clip") == &"idle_breathe" and bool(dog_art.call("is_illustrated", target.texture)))
 	animator.get("_animaref_frames")[&"idle_breathe"] = []
 	animator.call("_play", &"idle_breathe", 1)
-	assert(target.texture.resource_path == dog_art.PUPPY_REFERENCE)
+	assert(target.texture.resource_path == "res://assets/sprites/dogs/tiro/puppy/home/reference.png")
 	var settings: Control = load("res://scripts/ui/settings_panel.gd").call("panel")
 	root.add_child(settings)
 	for i: int in 4: await process_frame

@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import passeio_art as pa          # só as funções; nada é gravado por importar
+from tiro_cena import drop_dog
 
 ROOT = pa.ROOT
 SRC = ROOT / "tools" / "art" / "chuva_v3" / "fonte"
@@ -630,6 +631,7 @@ def effects() -> None:
 
 
 def write_meta() -> None:
+    drop_dog("rain", meta, OUT)   # as poses dele são do conjunto único
     head = ('{\n  "_": "Gerado por tools/chuva_art.py. Pixels de cada imagem; px_per_unit 3 (field: 3.2). '
             'Tiro, esquilo, gralha e abelha olham para a direita; branch.line em u a partir do topo da imagem.",\n'
             '  "px_per_unit": 3,\n  "dir": "res://assets/sprites/ui/yard/rain/",\n  "images": {\n')

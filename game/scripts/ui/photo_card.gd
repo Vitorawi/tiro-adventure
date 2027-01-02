@@ -340,9 +340,9 @@ static func dog_frame(phase_id: String, clip: String, frame: int) -> Texture2D:
 	for phase: Dictionary in phases:
 		if str(phase.id) == phase_id:
 			body = str(phase.body)
-	var art: Dictionary = Database.growth.bodies[body]
+	var art: Dictionary = DogArt.body(body).home
 	if body == "puppy": return DogLook.pose_texture(body)
-	var folder := str(art.dir.pet)
+	var folder := str(art.clips)
 	var resolved := str(art.get("clip_fallback", {}).get(clip, clip))
 	if clip == "sleep":
 		# O primeiro quadro é a transição em pé; a foto usa a pose de sono concluída.

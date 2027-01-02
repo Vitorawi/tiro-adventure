@@ -92,7 +92,7 @@ def terra_limpa(folha):
 def tiro():
     """Reduz a folha do Tiro bebê e guarda só o que a página usa: andar, girar, sentar, deitar e cheirar."""
     corpo = json.loads((JOGO / "data" / "iso_pet.json").read_text())["bodies"]["puppy"]
-    im = Image.open(JOGO / "assets/sprites/characters/iso/tiro_bebe_quadros.png").convert("RGBA")
+    im = Image.open(JOGO / "assets/sprites/dogs/tiro/puppy/map/tiro_bebe_quadros.png").convert("RGBA")
     im = im.resize((round(im.width * REDUZ), round(im.height * REDUZ)), Image.LANCZOS)
     f = lambda c: [round(v * REDUZ, 2) for v in (*c["rect"], *c["at"])]
     vistas = {n: {"ang": v["yaw"], "fase": v["offset"], "para": f(v["stand"]), "anda": [f(c) for c in v["walk"]]} for n, v in corpo["views"].items()}

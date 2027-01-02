@@ -1341,7 +1341,7 @@
     "icon": "res://assets/sprites/ui/icons/item_first_leash.png",
     "given": {
       "title": "Coleira no Tiro!",
-      "picture": "res://assets/sprites/ui/leash/tiro_proud.png"
+      "picture": "@tiro_proud"
     },
     "note": "A primeira coleira do Tiro. Com ela dá para passear."
   }

@@ -65,7 +65,7 @@ func _dog() -> void:
 		frame = int(time * 7.0) % 2
 	var at := dog_at + Vector2(0.0, top + 3.0)
 	MapArt.shadow(self, at + Vector2(0.0, -2.0), Vector2(17, 6), 0.34)
-	var art := MapArt.tex("tirinho_%d" % frame)
+	var art := MapArt.dog(frame)
 	var box := Vector2(DOG, DOG * art.get_height() / art.get_width())
 	draw_set_transform(at, 0.0, Vector2((-1.0 if dog_left else 1.0) * born, born * (1.0 if walking else 1.0 + 0.012 * sin(time * 2.6))))
 	draw_texture_rect(art, Rect2(-box.x / 2.0, -box.y + 2.5, box.x, box.y), false)

@@ -5,16 +5,8 @@ extends RefCounted
 ## Nada aqui decide regra: quem chama diz a pose, a carga da vara e dá os empurrões (`kick`, `hop`).
 ## Porte de `tools/lab_briga/tiro.js`. Medidas em u; y para baixo.
 
-## Borda de cima dos dentes (px da arte): dali para cima o focinho é desenhado por cima da vara, então ela fica dentro da boca.
-const LIPS := {
-	"pull_0": [[295, 173], [300, 168], [310, 167], [320, 164], [330, 158.5], [337, 153], [342, 159]],
-	"pull_1": [[287, 176], [291, 172], [300, 169.5], [310, 166.5], [320, 162], [329, 157.5], [333, 162]],
-	"pull_2": [[292, 207], [300, 200.5], [310, 202], [320, 202.5], [330, 201], [338, 198], [342, 203]],
-	"pull_3": [[295, 168], [300, 163], [310, 161], [320, 157.5], [330, 153], [337, 151], [341, 157]],
-	"super": [[304, 221], [312, 213], [322, 215], [333, 215], [343, 214], [350, 212], [355, 216]],
-	"drag": [[209, 208], [215, 199], [225, 198], [235, 198.5], [245, 195], [250, 194], [255, 197]],
-}
-const FEET_X := {"drag": 47.0}  ## o desenho dele arrastado está mais para a esquerda na folha
+## `lip` de cada pose = borda de cima dos dentes: dali para cima o focinho é desenhado por cima da vara, então ela fica
+## dentro da boca. Ele e os outros pontos (foot, mouth, tail) vêm da ficha do cachorro (`data/dog_tiro_*.json`).
 const SIT_X := 88.0  ## onde ele senta
 const PULL_X := 74.0  ## onde ele briga
 const DECK := -60.0  ## altura do deque, sobre a água
@@ -112,8 +104,11 @@ func place(p_surface: float, p_safe_top: float) -> void:
 
 
 static func _feet(id: String) -> Vector2:
-	var feet := LakeArt.anchor("pup_" + id, "feet")
-	return Vector2(float(FEET_X.get(id, feet.x)), feet.y)
+	return LakeArt.anchor("pup_" + id, "foot")
+
+
+static func _lip(id: String) -> Array:
+	return LakeArt.meta("pup_" + id).get("lip", [])
 
 
 ## A boca de cada pose, a partir dos pés.
@@ -332,11 +327,11 @@ func _draw_pose(pen: LakePen, id: String, a: float) -> void:
 	pen.alpha = a
 	pen.warp(w[0], 0.0, w[2], w[1], w[3], w[4])
 	pen.move(-feet.x, -feet.y)
-	var root := LakeArt.anchor(body, "pivot")
+	var root := LakeArt.anchor(body, "tail")
 	pen.save()
 	pen.move(root.x, root.y)
 	pen.turn(deg_to_rad(sin(_tail) * _tail_a - _tail_up))
-	pen.stamp(body + "_tail", LakeArt.anchor(body + "_tail", "pivot"))
+	pen.stamp(body + "_tail", LakeArt.anchor(body + "_tail", "foot"))
 	pen.restore()
 	pen.stamp(body, Vector2.ZERO)
 	pen.restore()
@@ -344,19 +339,20 @@ func _draw_pose(pen: LakePen, id: String, a: float) -> void:
 
 ## O focinho de novo, por cima da vara.
 func _draw_lip(pen: LakePen) -> void:
-	var id := _prev if _mix < 0.5 and LIPS.has(_prev) else pose
-	if not LIPS.has(id):
+	var id := _prev if _mix < 0.5 and _lip(_prev).size() > 0 else pose
+	var lip := _lip(id)
+	if lip.is_empty():
 		return
 	var w := _warp(id)
 	var feet := _feet(id)
 	var shape := PackedVector2Array()
-	for p: Array in LIPS[id]:
-		shape.append(Vector2(p[0], p[1]))
+	for p: Array in lip:
+		shape.append(Vector2(float(p[0]), float(p[1])) * LakeArt.grain("pup_" + id))
 	var first := shape[0]
 	var last := shape[-1]
-	shape.append(last + Vector2(36, 0))
-	shape.append(last + Vector2(36, -48))
-	shape.append(Vector2(first.x, last.y - 48.0))
+	shape.append(last + Vector2(12, 0))
+	shape.append(last + Vector2(12, -16))
+	shape.append(Vector2(first.x, last.y - 16.0))
 	pen.save()
 	pen.warp(w[0], 0.0, w[2], w[1], w[3], w[4])
 	pen.cut_out("pup_" + id, shape, feet)

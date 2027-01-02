@@ -18,6 +18,7 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "dog_art_test",
     "market_stall_test",
     "seed_box_test",
     "farm_view_test",
@@ -322,6 +323,24 @@
         "blender_position_touch_test"
       ]
     },
+    "dog_art": {
+      "paths": [
+        "game/data/dogs.json",
+        "game/scripts/ui/dog_art.gd",
+        "game/scripts/ui/dog_look.gd",
+        "game/scripts/ui/animaref_clips.gd",
+        "game/assets/sprites/dogs/*",
+        "game/tests/dog_art_test.gd"
+      ],
+      "tests": [
+        "dog_art_test",
+        "growth_visual_test",
+        "puppy_identity_test",
+        "iso_pet_test",
+        "world_map_test",
+        "yard_path_test"
+      ]
+    },
     "growth": {
       "paths": [
         "game/data/growth.json",
@@ -448,7 +467,7 @@
         "game/tests/puppy_bath_test.gd",
         "game/tests/puppy_eat_test.gd",
         "game/scripts/ui/animaref_clips.gd",
-        "game/assets/sprites/characters/tiro_pet_puppy_animaref/*",
+        "game/assets/sprites/dogs/tiro/puppy/home/*",
         "game/tests/puppy_idle_preview_test.gd",
         "game/scenes/ui/pet_screen/*",
         "game/scripts/ui/pet_care_tray.gd",

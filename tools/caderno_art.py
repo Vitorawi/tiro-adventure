@@ -1,6 +1,6 @@
 """Recorta a arte do caderno do Tiro (docs/plans/codex) para game/assets/sprites/ui/notebook/.
 
-Fontes: tools/art/codex/fonte/ (Scenario) e, para os truques e os peixes grandes, a arte que o jogo já tem mas que mora
+Fontes: tools/art/codex/fonte/ (Scenario) e, para os peixes grandes, a arte que o jogo já tem mas que mora
 em pacotes baixados sob demanda (data/packs.json): o caderno abre sem esperar por eles.
 
 Uso: python3 tools/caderno_art.py   (depois: godot --headless --path game --import e tools/web_lossy_imports.py)
@@ -41,7 +41,6 @@ BICHOS = [(ARTE / "fase1/fonte/folha_5.png", 4, 4, {"animal_chicken_white": (1, 
                                                     "animal_cow_white": (0, 3), "animal_cow_brown": (1, 3), "animal_cow_spotted": (2, 3)}),
           (ARTE / "praca_e_mata/fonte/P4.png", 4, 4, {"friend_pipoca": (3, 0), "friend_fred": (3, 1), "friend_mel": (3, 2), "friend_bolota": (3, 3)}),
           (ARTE / "amigos_novos/fonte/A1.png", 4, 4, {"friend_pacoca": (3, 0), "friend_nuvem": (3, 2)})]
-TRUQUES = ("sit", "paw", "lie_down", "roll", "spin", "talk", "jump")
 # As patas de cada uma das oito poses do leitor na folha: é por elas que as poses se alinham.
 PATAS = [(81, 556), (592, 556), (1103, 556), (1614, 556), (81, 1068), (591, 1068), (1104, 1068), (1618, 1068)]
 
@@ -165,20 +164,7 @@ def leitor() -> None:
         x0, y0 = max(0, x - 102), max(0, y - 472)
         pose = Image.fromarray(limpo).crop((x0, y0, min(folha.shape[1], x + 478), y))
         fita.paste(pose, (k * 580 + x0 - (x - 102), 480 - pose.height))
-    grava(fita.resize((330 * 8, 273), Image.LANCZOS), "reader.png")
-
-
-def truques() -> None:
-    """Uma fita de seis quadros por truque, todos com as patas na mesma linha."""
-    for truque in TRUQUES:
-        pasta = "yard" if truque == "jump" else "trick"
-        quadros = [Image.open(UI / f"{pasta}/anim/{truque}_{q}.png").convert("RGBA") for q in range(6)]
-        largura = max(q.width for q in quadros)
-        fita = Image.new("RGBA", (largura * 6, 300))
-        for q, im in enumerate(quadros):
-            fita.alpha_composite(im, (q * largura + (largura - im.width) // 2, 300 - im.height))
-        k = 240 / 300
-        grava(fita.resize((round(largura * k) * 6, 240), Image.LANCZOS), f"trick_{truque}.png")
+    fita.resize((330 * 8, 273), Image.LANCZOS).save(UI.parent / "dogs/tiro/puppy/home/reader.png", optimize=True)
 
 
 def tinta() -> None:
@@ -206,7 +192,7 @@ def tinta() -> None:
 
 if __name__ == "__main__":
     SAIDA.mkdir(parents=True, exist_ok=True)
-    for parte in (cenas, figuras, bichos, rostos, cantinho, livro, leitor, truques, tinta):
+    for parte in (cenas, figuras, bichos, rostos, cantinho, livro, leitor, tinta):
         parte()
     arquivos = [f for f in SAIDA.iterdir() if f.suffix in (".png", ".webp")]
     print(len(arquivos), "arquivos,", sum(f.stat().st_size for f in arquivos) // 1024, "KB em", SAIDA.relative_to(RAIZ))

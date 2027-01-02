@@ -64,7 +64,7 @@ func show_project(id: String) -> void:
 ## Pelagem de seda: cartão curto; confete só a partir do nível II. O presente já entrou.
 func show_silk(level: int) -> void:
 	var def: Dictionary = Database.growth.silk.levels[level - 1]
-	var card := _open({"title": "Mais brilho!", "ribbon": Palette.HONEY, "icon": load(str(Database.growth.bodies.adult.portrait)),
+	var card := _open({"title": "Mais brilho!", "ribbon": Palette.HONEY, "icon": load(DogArt.home("adult", "portrait")),
 		"scroll_name": "CelebrationScroll", "confetti": level > 1, "haptic": "success"})
 	card.add_text(str(def.name), &"StrongLabel")
 	card.add_chips(ProgressionUi.reward_chips(def.get("rewards", {})))
@@ -188,7 +188,10 @@ func _add_give_buttons(card: ModalCard, item: String) -> void:
 ## começa a caminhada direto. Visual em `items.json → given` (`title`, `picture`).
 func show_given(item: String, next: String) -> void:
 	var given: Dictionary = Database.items[item].get("given", {})
-	var picture: Texture2D = load(str(given.picture)) if given.has("picture") else Database.item_icon(item)
+	var path := str(given.get("picture", ""))
+	if path.begins_with("@tiro_"):   # desenho do cachorro na fase em que ele está
+		path = DogArt.walk_path(path.substr(1))
+	var picture: Texture2D = load(path) if path != "" else Database.item_icon(item)
 	var card := _open({"title": str(given.get("title", "Ele adorou!")), "icon": picture, "icon_px": 128,
 		"scroll_name": "CelebrationScroll", "haptic": "success"})
 	var quest: Dictionary = Database.quests[next]

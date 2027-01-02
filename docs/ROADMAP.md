@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+- 01/01/2027: **sprites do Tiro num lugar só, três estilos**, na branch `claude/project-thread-unwqi4`, esperando o Vitor ver. Falta desenhar o conjunto de joguinhos das fases de Dentinhos em diante. Ver `docs/plans/sprites_tiro/README.md`.
+
 **0.1.6 para o TestFlight (02/01/2027, branch `claude/project-thread-q81tfg`):** junta os 20 ajustes do Vitor, a roda de xampus, a missão do faro e a Aula do Tiro nova (39 s contra o relógio). Portão: 267 de 285; três testes acertados depois (mood, home_return, festival) e 15 falhas que já existiam na 0.1.5 ou são do próprio teste (ui2_kit_test não compila fora da casca). O site não mudou.
 
 **Aula do Tiro virou treino contra o relógio (01/01/2027, só na branch `claude/project-thread-2x65yd`, para a versão 0.1.6 do TestFlight).** Vale sobre o que este arquivo diz da Aula de 10 gestos sem relógio. Pedido dele: manter o jogo de desenhar as poses, com cara de treino, o mais rápido possível, variado e divertido logo de cara (não trocar por outro jogo: ele recusou seis). São 39 s em três partes (`trick_play.json → lesson`): Aquecer, Treinar e Turbo! (vale por dois); acertou, a próxima bolha vem na hora. Desenhos novos (coração, estrela, raio, montanha, laço, peixe, triângulo, oito), cada um com cor e figura, misturados com as jogadas de toque; a Laís treina ao lado e bate palma. Estrelas por pontos (`star_points`), chegar ao fim dá pelo menos 1; níveis 3/8/15, biscoito e missões iguais. O `GameState` refaz a partida em `trick_lesson_finish`; `trick_lesson_sequence` não existe mais. O Show segue com as regras de antes. Meça com `trick_play_measure.gd -- --mode=lesson`. Seção 14 de `docs/plans/truques/01_JOGO.md`. `SAVE_VERSION` 47.

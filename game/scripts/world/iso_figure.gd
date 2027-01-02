@@ -4,7 +4,6 @@ extends Node2D
 ## numa única malha desenhada de um atlas. Origem nos pés. Parado é o desenho original; o movimento sai de conta.
 ## Arte e dados gerados por tools/iso_figuras_art.py; ver docs/plans/isometrico/02_BONECOS.md. Gente é `IsoPerson`.
 
-const DATA_PATH := "res://data/iso_figures.json"
 const STANCE_RATIO := 0.58
 const DEFAULT_SQUASH := 0.58
 const FLIP_SECONDS := 0.14
@@ -109,7 +108,7 @@ class FigureMesh:
 
 static func data() -> Dictionary:
 	if _data.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DogArt.map_path("figure_data")))
 		if parsed is Dictionary:
 			_data = parsed
 	return _data

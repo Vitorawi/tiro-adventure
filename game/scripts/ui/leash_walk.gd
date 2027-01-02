@@ -1623,7 +1623,7 @@ func _yard_tex(file: String) -> Texture2D:
 
 ## Quadro de `ui/leash/<nome>.png` (cache; nulo se faltar).
 func _leash_tex(file: String) -> Texture2D:
-	var path := LEASH + file + ".png"
+	var path := DogArt.walk_path(file) if file.begins_with("tiro_") else LEASH + file + ".png"
 	if not _tex.has(path) and not ResourceLoader.exists(path):
 		return null
 	return _any_tex(path)

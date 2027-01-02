@@ -512,7 +512,7 @@ const BELLY_MARGINS := {
 ## Confere se os PNGs do clipe existem, sem carregá-los na memória.
 static func exists(clip: StringName) -> bool:
 	if not CLIPS.has(clip): return false
-	var base := "res://assets/sprites/characters/tiro_pet_puppy_animaref/%s" % clip
+	var base := DogArt.home("puppy", "sheets") + clip
 	if clip in [&"bath", &"play_ball"]:
 		return ResourceLoader.exists(base + "_0.png") and ResourceLoader.exists(base + "_1.png")
 	return ResourceLoader.exists(base + ".png")
@@ -521,7 +521,7 @@ static func exists(clip: StringName) -> bool:
 static func frames(clip: StringName) -> Array[Texture2D]:
 	var result: Array[Texture2D] = []
 	if not CLIPS.has(clip): return result
-	var path := "res://assets/sprites/characters/tiro_pet_puppy_animaref/%s.png" % clip
+	var path := DogArt.home("puppy", "sheets") + clip + ".png"
 	var paged := clip in [&"bath", &"play_ball"]
 	if paged: path = path.replace("%s.png" % clip, "%s_0.png" % clip)
 	if not ResourceLoader.exists(path): return result
