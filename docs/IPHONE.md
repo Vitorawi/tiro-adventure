@@ -36,6 +36,7 @@ testar no aparelho como app de verdade e, mais tarde, para publicar na App Store
    `ASC_KEY_ID` (os dois na página da chave) e `ASC_KEY_P8` (o texto inteiro do arquivo, com BEGIN e END).
    Nunca pôr esses valores no código nem numa conversa: o repositório é público.
 5. No app, aba TestFlight, criar um grupo em Internal Testing com a distribuição automática ligada e se colocar nele.
+   Desde a 0.1.12 o envio também pode ir para um grupo de teste externo (`testFlightInternalTestingOnly` falso em `tools/ios/enviar.sh`). Até a 0.1.11, só interno. Quem convida é o Vitor; a primeira versão externa passa pela revisão da Apple.
    No iPhone, instalar o app TestFlight e entrar com a mesma conta.
 
 ## Enviar uma versão

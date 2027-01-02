@@ -19,7 +19,7 @@ cat > "$PASTA/opcoes.plist" <<XML
 	<key>signingStyle</key><string>automatic</string>
 	<key>teamID</key><string>${APPLE_TEAM_ID}</string>
 	<key>manageAppVersionAndBuildNumber</key><false/>
-	<key>testFlightInternalTestingOnly</key><true/>
+	<key>testFlightInternalTestingOnly</key><false/>
 	<key>uploadSymbols</key><true/>
 </dict>
 </plist>
