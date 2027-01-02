@@ -1,7 +1,7 @@
 extends SceneTree
 ## Os desenhos do cachorro: toda ficha de `dogs.json` aponta para arquivo que existe, e nenhuma tela escreve o caminho por conta própria.
 
-const HOMES := ["res://assets/sprites/dogs/", "characters/tiro_pet_puppy", "characters/tiro_world_puppy", "tirinho_"]
+const HOMES := ["res://assets/sprites/dogs/", "characters/tiro_pet_puppy", "characters/tiro_world_puppy", "tirinho_", "part_tiro", "taste_liked", "arrival_pup"]
 const KEYS := ["clips", "portrait", "front", "growth", "growth_pencil", "parts", "clip_fallback"]
 
 var failures := 0

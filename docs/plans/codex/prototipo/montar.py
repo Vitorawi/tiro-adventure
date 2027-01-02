@@ -336,7 +336,7 @@ def main() -> None:
             fita.alpha_composite(im, (q * w + (w - im.width) // 2, 300 - im.height))
         fita.save(saida / "arte" / f"t_{truque}.webp", quality=88)
         LARGURAS[truque] = w
-    mini = [Image.open(UI / f"missions/mini_{q}.png").convert("RGBA") for q in range(9)]
+    mini = [Image.open(UI.parent / f"dogs/tiro/puppy/map/tirinho_{q}.png").convert("RGBA") for q in range(9)]
     fita = Image.new("RGBA", (sum(m.width for m in mini), 170))
     for q, im in enumerate(mini):
         fita.alpha_composite(im, (q * 199, 170 - im.height))

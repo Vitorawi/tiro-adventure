@@ -8,6 +8,7 @@ Fontes em tools/art/mapa/fonte/ (Scenario): a paisagem com cinco clareiras, a fo
 com os lugares mais as pás do moinho, o sobrado da Casa e a folha de nuvens.
 """
 import argparse
+import json
 import math
 import os
 
@@ -207,6 +208,25 @@ def luz():
     return t
 
 
+def tirinho():
+    """O Tirinho das trilhas e do mapa: abanando (0, 1), contente (2) e andando (3 a 8), todos no mesmo recorte.
+    Sai dos quadros do Tiro que anda no mapa (tools/iso_pet_art.py): mudou lá, rode este aqui de novo."""
+    with open(os.path.join(RAIZ, "game/data/iso_pet.json"), encoding="utf-8") as f:
+        corpo = json.load(f)["bodies"]["puppy"]
+    folha = Image.open(os.path.join(TIRINHO, "tiro_bebe_quadros.png")).convert("RGBA")
+    abana, late, anda = corpo["clips"]["wag"]["frames"], corpo["clips"]["bark"]["frames"], corpo["views"]["e"]["walk"]
+    quadros = [abana[6], abana[2], late[11]] + [anda[round(i * len(anda) / 6)] for i in range(6)]
+    telas = []
+    for q in quadros:
+        x, y, w, h = q["rect"]
+        tela = Image.new("RGBA", (240, 240))
+        tela.paste(folha.crop((x, y, x + w, y + h)), (120 + round(q["at"][0]), 200 + round(q["at"][1])))
+        telas.append(tela)
+    caixas = [t.getbbox() for t in telas]
+    caixa = (min(c[0] for c in caixas), min(c[1] for c in caixas), max(c[2] for c in caixas), max(c[3] for c in caixas))
+    return {"tirinho_%d" % i: contorno(t.crop(caixa), 10, [(9, MARROM), (5.5, (255, 246, 226, 255))]) for i, t in enumerate(telas)}
+
+
 def pecas_do_jogo(base):
     """O que só o jogo usa: adesivos do botão, o Tirinho e os balões."""
     out = {}
@@ -214,9 +234,7 @@ def pecas_do_jogo(base):
         im = reduz(base["lugar_" + lugar], 252)
         out["adesivo_" + lugar] = contorno(im, 10, [(9, MARROM), (6, (255, 246, 226, 255))])
     vivo = os.path.join(FONTE, "vivo")          # recortes de arte que já é do jogo
-    for i in range(9):
-        im = Image.open(os.path.join(vivo, "mini_%d.webp" % i)).convert("RGBA")
-        out["tirinho_%d" % i] = contorno(im, 8, [(6.5, MARROM), (4, (255, 246, 226, 255))])
+    out.update(tirinho())
     out["borboleta"] = Image.open(os.path.join(vivo, "bfly0.webp")).convert("RGBA")
     out["coleira"] = Image.open(os.path.join(vivo, "leash.webp")).convert("RGBA")
     out["etiqueta"] = etiqueta((255, 250, 240), (251, 231, 201))
