@@ -178,7 +178,7 @@ func _complete() -> void:
 	_spin = TAU / 16.0
 	_pic(self, "star", Rect2(140, 45, 80, 76), "Star")
 	HomeUi.text(self, "Foto completa!", Rect2(0, 158 * k, size.x, 32 * k), roundi(25.0 * k), Palette.WOOD_INK, Color.WHITE, 0, "Title")
-	HomeUi.text(self, "Toque numa estrela para trocar o jeito dela.", Rect2(0, 190 * k, size.x, 22 * k), roundi(16.0 * k), Palette.WOOD_INK, Color.WHITE, 0, "Hint")
+	HomeUi.text(self, "Toque numa estrela para trocar", Rect2(0, 187 * k, size.x, 22 * k), roundi(15.0 * k), Palette.WOOD_INK, Color.WHITE, 0, "Hint")
 
 
 # --- O balanço parado e as mudanças -------------------------------------------------------------------------

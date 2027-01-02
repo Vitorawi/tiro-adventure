@@ -177,7 +177,7 @@ func _garden() -> void:
 	await tap((guide.call("_target", "@plot") as Rect2).get_center())
 	check(await until(func() -> bool: return shown("garden", 1)), "a caixa abre na cenoura (%s)" % guide.get("step"))
 	var title := root.find_child("BoxTitle", true, false)
-	check(await until(func() -> bool: return title != null and (title.get_node("Text") as Label).text == "Toque na cenoura."), "o título da caixa diz a fala")
+	check(await until(func() -> bool: return title != null and (title as Label).text == "Toque na cenoura."), "o título da caixa diz a fala")
 	check(not (guide.get("_hint") as Control).visible, "e nada cobre a caixa")
 	await tap_node(seen("Tile_carrot"))
 	check(state.progress.stat("plant:carrot") == 1, "a cenoura foi plantada")

@@ -82,7 +82,7 @@ func _toast_shot(tag: String, wait: float = 0.6) -> void:
 		return
 	var rect := toast.get_global_rect()
 	var tab_top: float = main.size.y + (main.get("_tab_art") as Control).offset_top
-	_check(rect.position.y >= HUD_HEIGHT, "[%s] aviso sobrepõe o HUD" % tag)
+	_check(rect.end.y < 160.0, "[%s] aviso não está no alto" % tag)
 	_check(rect.end.y <= tab_top + 0.5, "[%s] aviso sobrepõe a barra de abas" % tag)
 	_check(rect.size.y >= 43.5, "[%s] altura %.1f < 44" % [tag, rect.size.y])
 	_check(rect.position.x >= 0.0 and rect.end.x <= screen.x, "[%s] aviso fora da tela" % tag)

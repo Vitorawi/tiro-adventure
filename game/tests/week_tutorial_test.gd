@@ -122,6 +122,8 @@ func run() -> void:
 			await wait_ui()
 			check(shown("garden") and guide.get("step") == 2, "Com a cenoura na terra, a guia já aponta a batata (%s)" % guide.get("step"))
 			await tap(find("CloseBox"))
+			await wait_ui(1.0)
+			center = farm.call("world_to_screen", farm.call("plot_center", plot))  # a câmera pode ter andado
 			await tap_at(center)
 			check(state.progress.stat("harvest:carrot") == 1, "Colher pelo guia, sem véu no caminho")
 	route.crop("carrot", 2)
@@ -294,7 +296,7 @@ func voice() -> String:
 
 func box_title() -> String:
 	var title := root.find_child("BoxTitle", true, false)
-	return str((title.get_node("Text") as Label).text) if title != null else ""
+	return str((title as Label).text) if title != null else ""
 
 
 func hint() -> Control:

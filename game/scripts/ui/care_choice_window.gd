@@ -26,9 +26,9 @@ func _init() -> void:
 	var frame := PopBox.wood("Frame")
 	art.add_child(frame)
 	var title := HomeUi.text(art, "Brincar", Rect2(0, PopBox.TITLE_Y + 2.0, 10, PopBox.TITLE_H), PopBox.TITLE_PX, Palette.WOOD_INK)
-	title.name = "BoxTitle"
+	title.name = "ChoiceTitle"
 	var cross := BagUi.plain_button(func() -> void: close_requested.emit())
-	cross.name = "CloseBox"
+	cross.name = "CloseChoice"
 	cross.size = Vector2.ONE * PopBox.CLOSE
 	PopBox.close_art(cross)
 	art.resized.connect(func() -> void:

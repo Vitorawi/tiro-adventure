@@ -258,7 +258,6 @@ func _place(button: Control, center: Vector2) -> void:
 	_buttons.append(button)
 
 
-## O Control do corpo (o `LiveBox` ou a página inteira), para teste.
 ## Os botões da página (`bar_tabs()`: nó, nome, ícone, ação) e, por último, Sair. O primeiro é a própria página.
 func _place_bar(tall: float) -> void:
 	if _bar == null:

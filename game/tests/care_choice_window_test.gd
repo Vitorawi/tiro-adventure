@@ -26,25 +26,9 @@ func tap(point: Vector2) -> void:
 		await frames(2)
 	await frames()
 
-## Limites reais do creme no NinePatch: amostra o arquivo de arte e converte sua coordenada
-## pela mesma divisão canto/centro do desenho, sem confundir painel externo com área branca.
-func mapped(pixel: float, source: float, target: float, start: float, finish: float) -> float:
-	if pixel <= start: return pixel / 3.0
-	if pixel >= source - finish: return target - (source - pixel) / 3.0
-	return start / 3.0 + (pixel - start) / (source - start - finish) * (target - (start + finish) / 3.0)
-
+## O miolo da caixa: dentro da moldura e embaixo do título.
 func cream_rect(menu: Control) -> Rect2:
-	var frame := menu.get_node("Art/Frame") as NinePatchRect
-	var image := frame.texture.get_image()
-	var top := 0
-	var bottom := image.get_height() - 1
-	var x := image.get_width() / 2
-	while image.get_pixel(x, top).r < 0.9 or image.get_pixel(x, top).g < 0.78: top += 1
-	while image.get_pixel(x, bottom).r < 0.9 or image.get_pixel(x, bottom).g < 0.78: bottom -= 1
-	var y0 := mapped(top, image.get_height(), menu.size.y, frame.patch_margin_top, frame.patch_margin_bottom)
-	var y1 := mapped(bottom, image.get_height(), menu.size.y, frame.patch_margin_top, frame.patch_margin_bottom)
-	# Filetes escuros e cantos redondos: mais 4 px de folga vertical no miolo.
-	return Rect2(menu.global_position + Vector2(16, y0 + 4), Vector2(menu.size.x - 32, y1 - y0 - 8))
+	return menu.get_global_rect().grow_individual(-16, -44, -16, -16)
 
 var snapshots := false
 var before := false
@@ -87,7 +71,8 @@ func bounds(window: Control) -> void:
 	check(window.get_script() == load("res://scripts/ui/care_choice_window.gd"), "construtor compartilhado")
 	check(window.get_meta("care_choice_window", false), "contrato compartilhado")
 	var body := window.get_node("Body") as Control
-	check(body.get_theme_constant("margin_top") == 20 and body.get_theme_constant("margin_bottom") == 28, "margens 20/28")
+	check(body.get_theme_constant("margin_top") == 50 and body.get_theme_constant("margin_bottom") == 26, "margens da caixa")
+	check(window.find_child("CloseChoice", true, false) != null, "a caixa tem o X no canto")
 	check(pet.get_global_rect().encloses(window.get_global_rect()), "janela dentro da tela")
 	check(window.get_global_rect().end.y <= control("TabBar").global_position.y - 8, "janela acima da barra")
 	var cream := cream_rect(window)

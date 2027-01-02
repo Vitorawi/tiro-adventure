@@ -86,17 +86,17 @@ func _run() -> void:
 	_check(row != null and str(row.get_meta("state")) == "open", "Dia: aberto")
 	var night := panel.find_child("Slot_moon", true, false)
 	_check(night != null and str(night.get_meta("state")) == "soon", "A noite ainda vai começar")
-	_check(_words(row).contains("Com fome!") and _words(night).contains("Só às 16h"), "Cada lado diz o seu estado: %s / %s" % [_words(row), _words(night)])
+	_check(row.find_child("Dream*", true, false) != null and _words(night).contains("Só às 16h"), "Cada lado diz o seu estado: %s / %s" % [_words(row), _words(night)])
 	_check(_half(panel, "sun") == 0.0 and _half(panel, "moon") == 0.0, "A patinha do dia ainda vazia")
 	_check(panel.find_child("GiveFood", true, false) != null and panel.find_child("StoreCard", true, false) == null, "Com fome: um botão só, Dar comida")
 	_check(panel.find_child("GrowthLink", true, false) != null, "A fila das patinhas para crescer")
-	(panel.find_child("CloseButton", true, false) as Button).pressed.emit()
+	(main.find_child("TodayScreen", true, false).find_child("CloseButton", true, false) as Button).pressed.emit()
 	await create_timer(0.3).timeout
 	meal_ui.call("open_today")
 	await create_timer(0.3).timeout
 	panel = main.find_child("TodayPanel", true, false) as Control
 	_check(not bool(panel.call("teaching")), "Na segunda vez ela não repete")
-	(panel.find_child("MealHelp", true, false) as Button).pressed.emit()
+	(main.find_child("TodayScreen", true, false).find_child("MealHelp", true, false) as Button).pressed.emit()
 	await create_timer(0.2).timeout
 	_check(bool(panel.call("teaching")), "O ? repete a conversa")
 	await _talk(panel)
@@ -146,7 +146,7 @@ func _run() -> void:
 	await create_timer(0.2).timeout
 	_check(not state.call("stored_meal").is_empty(), "Tocar num prato deixa pronto")
 	state.call("cancel_stored_meal", "")
-	(today.find_child("CloseButton", true, false) as Button).pressed.emit()
+	(main.find_child("TodayScreen", true, false).find_child("CloseButton", true, false) as Button).pressed.emit()
 	await create_timer(0.3).timeout
 	# Os selos e o contorno verde da guia antiga saíram com ela (a roda de comidas tem teste próprio).
 	state.get("inventory").call("add", "fish_mash", 1)

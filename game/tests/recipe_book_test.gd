@@ -383,7 +383,7 @@ func test_ui() -> void:
 	if book() == null:
 		return
 	var tabs: Control = book().find_child("KitchenTabs", true, false)
-	check(tabs.find_children("*", "Button", false, false).size() == 5, "a mesma barra da cozinha")
+	check(tabs.find_children("*", "Button", false, false).size() == 4, "a mesma barra da cozinha")
 	await touch("BookType_papinha")
 	check((node("TotalMade") as Label).text == str(load("res://scripts/ui/recipe_book/book_model.gd").call("total", "papinha")), "quantas papinhas já fez")
 	check((node("Title_3").find_child("TitleLine", true, false) as Label).text == "29 receitas", "o título de agora diz quantas receitas tem")

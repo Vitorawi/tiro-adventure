@@ -65,7 +65,7 @@ static func close_art(button: Control) -> void:
 
 ## Onde o X fica numa caixa desta largura.
 static func close_at(box_width: float) -> Vector2:
-	return Vector2(box_width - 40.0, -22.0)
+	return Vector2(box_width - 44.0, -22.0)
 
 
 # --- Caixa de cartões (sementes, truques, pomar) ------------------------------------

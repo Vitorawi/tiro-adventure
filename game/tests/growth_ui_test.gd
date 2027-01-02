@@ -37,7 +37,7 @@ func page() -> Control:
 	return main.find_child("GrowthPanel", true, false) as Control
 
 func piece(node_name: String) -> Control:
-	var from := page()
+	var from := main.find_child("GrowthScreen", true, false) as Control  # a página e a barra de baixo
 	return from.find_child(node_name, true, false) as Control if from != null else null
 
 func words(node: Node) -> String:

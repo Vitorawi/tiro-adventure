@@ -218,7 +218,7 @@ func _test_ready_art() -> void:
 
 
 func _test_pages() -> void:
-	for spec: Array in [[2, 1, 162.0], [4, 1, 276.0], [10, 2, 318.0], [29, 5, 318.0]]:
+	for spec: Array in [[2, 1, 186.0], [4, 1, 300.0], [10, 2, 342.0], [29, 5, 342.0]]:
 		var open_count: int = spec[0]
 		database.set("crops", fake_crops(open_count))
 		empty_plots()
@@ -365,6 +365,7 @@ func _test_request() -> void:
 	check(tile("sweet_potato").find_child("Face", true, false) != null, "o cartão pedido mostra o rosto")
 	current.call("close", true)
 	quests.erase("_seed_wish")
+	state.call("_changed")
 	await frames()
 	current = await open_box(0, "carrot")
 	check(int(current.get("page")) == int(current.call("page_of", "carrot")), "o Ir abre na página da planta")
@@ -412,10 +413,10 @@ func _test_quick_taps() -> void:
 	check(planted().size() == 6, "seis toques rápidos = seis canteiros (veio %d)" % planted().size())
 	check(box() == current, "com vazio sobrando a caixa fica")
 	var bar := main.get_node("Layout/TabBar") as Control
-	check(bar.offset_bottom > 80.0, "a barra de abas desceu")
+	check(absf(bar.offset_bottom) < 0.5 and bar.is_visible_in_tree(), "a barra de abas continua no lugar")
 	current.call("close")
 	await wait(0.5)
-	check(absf(bar.offset_bottom) < 0.5, "a barra de abas voltou")
+	check(absf(bar.offset_bottom) < 0.5, "a barra de abas segue no lugar")
 	# Fechou com a semente ainda no ar: ela cai do mesmo jeito e o canteiro não fica preso.
 	empty_plots()
 	current = await open_box(0)

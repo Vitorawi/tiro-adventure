@@ -121,7 +121,7 @@ func tap_tab(id: StringName) -> void:
 
 ## A banca, o Álbum, o Caderninho, o Livro de receitas, a cozinha, a caixa de brincar e a de passeios cobrem a barra de abas: saem pelo botão deles. Nas outras, o dedo vai a Missões e volta ao Tiro.
 func clean(after: String) -> void:
-	for own: Array in [["banca", "CloseButton"], ["Álbum", "CloseAlbum"], ["Caderninho", "Tab_sair"], ["Livro de receitas", "CloseButton"], ["fogão", "CloseButton"], ["brincar", "CloseBox"], ["passeios", "CloseBox"]]:
+	for own: Array in [["banca", "CloseButton"], ["Álbum", "CloseAlbum"], ["Caderninho", "Tab_sair"], ["Livro de receitas", "CloseButton"], ["fogão", "CloseButton"], ["brincar", "CloseBox"], ["passeios", "CloseBox"], ["Mochila por cima", "CloseButton"], ["Crescimento", "CloseButton"], ["Dia e noite", "CloseButton"]]:
 		var over := (screens[own[0]][2] as Callable).call() as Control
 		if over != null:
 			(over.find_child(own[1], true, false) as Button).pressed.emit()
