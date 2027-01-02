@@ -8,8 +8,6 @@ const YARD_DIR := "res://assets/sprites/ui/yard/"
 const TOP_DIR := "res://assets/sprites/ui/cook_together/"
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 ## Corrida: centro das três faixas do `run_lanes.png`.
-const LANES := [0.205, 0.49, 0.78]
-const RUN_Y := 0.84
 const AIR_Y := 0.86
 const AIR_X := 0.6
 const AIR_FROM := Vector2(0.15, 0.74)
@@ -56,18 +54,12 @@ var _dog_x := 0.5
 var _dizzy_until := -1.0
 var _chomp_until := -1.0
 var _safe_until := -1.0
-var _lane := 1
-var _scroll := 0.0
-var _meters := 0.0
 var _jump_at := -9.0
 ## Animação do Tiro: fase do ciclo de 8 passos, velocidade de lado (frações do palco por s) para
 ## acelerar e frear suave e inclinar o corpo, e o achatadinho do pouso.
 var _phase := 0.0
 var _dog_vx := 0.0
-var _run_dog := DogPoses.new("run")
 var _air_dog := DogPoses.new("air")
-var _land_at := -9.0
-var _letters := 0
 var _swiped := false
 var _last_peak := -9.0
 var _throw_at := -9.0
@@ -93,7 +85,8 @@ static func _warm_screens() -> void:
 		return
 	_warmed.append(null)
 	await GameState.get_tree().create_timer(0.35).timeout
-	for path: String in ["res://scripts/ui/yard_rain_game.gd", "res://scripts/ui/yard_rain_stage.gd"]:
+	for path: String in ["res://scripts/ui/yard_rain_game.gd", "res://scripts/ui/yard_rain_stage.gd",
+			"res://scripts/ui/yard_run_game.gd", "res://scripts/ui/yard_run_stage.gd"]:
 		_warmed.append(load(path))
 		await GameState.get_tree().process_frame
 
@@ -111,8 +104,9 @@ static func start(mode: String, duo: String = "", level: int = 0) -> void:
 	if round.has("error"):
 		Events.toast_requested.emit(str(round.error))
 		return
-	# A Bolinha e a Chuva têm tela própria (motores `YardBall` e `YardRain`).
-	var screens := {"ball": "res://scripts/ui/yard_ball_game.gd", "catch": "res://scripts/ui/yard_rain_game.gd"}
+	# A Bolinha, a Chuva e a Corrida têm tela própria (motores `YardBall`, `YardRain` e `YardRun`).
+	var screens := {"ball": "res://scripts/ui/yard_ball_game.gd", "catch": "res://scripts/ui/yard_rain_game.gd",
+			"run": "res://scripts/ui/yard_run_game.gd"}
 	var game: YardPlay = load(str(screens[mode])).new() if screens.has(mode) else YardPlay.new()
 	game.kind = mode
 	game.duo = duo
@@ -241,7 +235,6 @@ func _draw_stage() -> void:
 
 func _draw_stage_inner() -> void:
 	match kind:
-		"run": _draw_run()
 		"air": _draw_air()
 
 
@@ -495,9 +488,6 @@ func _stick_tex() -> Texture2D:
 
 
 func _draw_field() -> void:
-	if kind == "run":
-		_draw_lanes()
-		return
 	var tex := _yard_tex("catch_field" if kind == "air" else "yard_field")
 	var tall := _tab_top() + 30.0 * _k()
 	var k := maxf(size.x / tex.get_width(), tall / tex.get_height())
@@ -579,20 +569,16 @@ func _arcade_reset() -> void:
 	_dizzy_until = -1.0
 	_chomp_until = -1.0
 	_safe_until = -1.0
-	_lane = 1
-	_scroll = 0.0
-	_meters = 0.0
 	_jump_at = -9.0
-	_letters = 0
 	_last_peak = -9.0
 	_throw_at = -9.0
 	_held = ""
 	_jump.visible = kind == "air"
-	_hint.text = {"run": "Deslize para trocar de faixa", "air": "Toque em Pula! no alto"}.get(kind, "")
+	_hint.text = "Toque em Pula! no alto" if kind == "air" else ""
 
 
 func _arcade_score() -> int:
-	return _points + (int(_meters / 10.0) if kind == "run" else 0)
+	return _points
 
 
 func _combo() -> int:
@@ -604,36 +590,18 @@ func _arcade_input(event: InputEvent) -> void:
 	if _arc_over: return
 	var point := Vector2.INF
 	var pressed := false
-	var released := false
 	if event is InputEventScreenTouch:
 		point = event.position
 		pressed = event.pressed
-		released = not event.pressed
 	elif event is InputEventScreenDrag:
 		point = event.position
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		point = event.position
 		pressed = event.pressed
-		released = not event.pressed
 	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 		point = event.position
 	if point == Vector2.INF: return
-	if kind == "air":
-		if pressed: _air_jump()
-		return
-	if pressed:
-		_start = point
-		_swiped = false
-	elif released:
-		if not _swiped and point.distance_to(_start) < 18.0 * _k(): _run_jump()
-	elif not _swiped and absf(point.x - _start.x) > 26.0 * _k():
-		_swiped = true
-		_lane = clampi(_lane + (1 if point.x > _start.x else -1), 0, LANES.size() - 1)
-
-
-func _run_jump() -> void:
-	if _arc_t - _jump_at >= float(_arcade_rules().get("jump_seconds", 0.6)):
-		_jump_at = _arc_t
+	if kind == "air" and pressed: _air_jump()
 
 
 func _airborne() -> bool:
@@ -656,15 +624,6 @@ func _arcade_tick(delta: float) -> void:
 		_next_spawn = lerpf(float(every[0]), float(every[1]), p) * _rng.randf_range(0.85, 1.15)
 	if kind == "air":
 		_air_step(delta, rules)
-	else:
-		var speed := lerpf(float(rules.speed[0]), float(rules.speed[1]), p)
-		_scroll += speed * delta * _stage.size.y
-		_meters += float(rules.meters_per_second) * speed / float(rules.speed[0]) * delta
-		var was_air := _airborne()
-		_glide(float(LANES[_lane]), 3.4, delta)
-		_phase += delta * 11.0 * speed / float(rules.speed[0])
-		_run_step(delta, rules, speed)
-		if was_air and not _airborne(): _land_at = _arc_t
 	var left := maxf(0.0, float(rules.seconds) - _arc_t)
 	if _arc_t > 2.5:
 		var clock := "0:%02d" % ceili(left)
@@ -674,37 +633,8 @@ func _arcade_tick(delta: float) -> void:
 		_end_arcade()
 
 
-## Anda até `target` acelerando e freando (mola amortecida), no máximo `top` frações do palco por segundo.
-func _glide(target: float, top: float, delta: float) -> void:
-	if Motion.reduced:
-		_dog_x = move_toward(_dog_x, target, top * delta)
-		_dog_vx = 0.0
-		return
-	var want := clampf((target - _dog_x) * 16.0, -top, top)
-	_dog_vx = lerpf(_dog_vx, want, 1.0 - exp(-20.0 * delta))
-	_dog_x += _dog_vx * delta
-	if absf(target - _dog_x) < 0.002 and absf(_dog_vx) < 0.05:
-		_dog_x = target
-		_dog_vx = 0.0
-
-
 func _spawn(p: float) -> void:
-	var rules := _arcade_rules()
-	var item := {"y": -0.06, "done": false, "seed": _rng.randf() * TAU}
-	if kind == "air":
-		_air_spawn(p, rules, item)
-		return
-	item.lane = _rng.randi_range(0, LANES.size() - 1)
-	var r := _rng.randf()
-	if r < float(rules.bad_chance):
-		item.id = str(rules.bad[_rng.randi_range(0, rules.bad.size() - 1)])
-		item.bad = true
-	elif r < float(rules.bad_chance) + float(rules.letter_chance):
-		item.id = "letter"
-		item.letter = _letters
-	else:
-		item.id = "treat"
-	_objs.append(item)
+	_air_spawn(p, _arcade_rules(), {"y": -0.06, "done": false, "seed": _rng.randf() * TAU})
 
 
 func _pop(text: String, at: Vector2, color: Color = Palette.WOOD_CREAM) -> void:
@@ -718,40 +648,7 @@ func _hurt() -> void:
 	_dizzy_until = _arc_t + 0.8
 	_safe_until = _arc_t + 1.2
 	Haptics.error()
-	_pop("Ai!", Vector2(_dog_x, (AIR_Y if kind == "air" else RUN_Y) - 0.2), Color("ff8d7a"))
-
-
-func _run_step(delta: float, rules: Dictionary, speed: float) -> void:
-	var lane_now := 0
-	for i in LANES.size():
-		if absf(float(LANES[i]) - _dog_x) < absf(float(LANES[lane_now]) - _dog_x): lane_now = i
-	for item: Dictionary in _objs:
-		item.y = float(item.y) + speed * delta
-		if item.done or int(item.lane) != lane_now or absf(float(item.y) - (RUN_Y - 0.05)) > 0.05: continue
-		if item.get("bad", false):
-			if _airborne():
-				item.done = true
-				_points += 1
-				_pop("Pulou! +1", Vector2(_dog_x, RUN_Y - 0.22))
-			else:
-				item.done = true
-				_hurt()
-			continue
-		item.done = true
-		if item.id == "letter":
-			_points += int(rules.items.letter)
-			_letters += 1
-			if _letters >= rules.letters.size():
-				_letters = 0
-				_points += int(rules.letter_bonus)
-				_feedback.text = "T-I-R-O! +%d" % int(rules.letter_bonus)
-			else:
-				_pop(str(rules.letters[_letters - 1]), Vector2(_dog_x, RUN_Y - 0.2), Color("ffd34d"))
-		else:
-			_points += int(rules.items.treat)
-			_chomp_until = _arc_t + 0.25
-			_pop("+1", Vector2(_dog_x, RUN_Y - 0.2))
-	_objs = _objs.filter(func(item: Dictionary) -> bool: return float(item.y) < 1.1 and not (item.done and item.get("bad", false) == false))
+	_pop("Ai!", Vector2(_dog_x, AIR_Y - 0.2), Color("ff8d7a"))
 
 
 func _end_arcade() -> void:
@@ -794,71 +691,6 @@ func _tiro_alpha() -> float:
 
 
 ## Mãozinha de dica nos primeiros segundos da Corrida: desliza de um lado para o outro e toca.
-func _draw_slide_hint(k: float, base: Vector2) -> void:
-	if _arc_t > 2.4 or _arc_over or Motion.reduced: return
-	var tex := _yard_tex("hand")
-	var dest := Vector2(42.0, 42.0 * tex.get_height() / tex.get_width()) * k
-	var sway := sin(_time * 3.0) * 46.0 * k
-	var tip := base + Vector2(sway, 92.0 * k)
-	var arrow_y := tip.y - 8.0 * k
-	_stage.draw_line(Vector2(base.x - 56.0 * k, arrow_y), Vector2(base.x + 56.0 * k, arrow_y), Color(1, 1, 1, 0.8), 3.0 * k, true)
-	for side in [-1.0, 1.0]:
-		var end := Vector2(base.x + side * 60.0 * k, arrow_y)
-		_stage.draw_colored_polygon(PackedVector2Array([end, end - Vector2(side * 9.0, -6.0) * k, end - Vector2(side * 9.0, 6.0) * k]), Color(1, 1, 1, 0.8))
-	_stage.draw_texture_rect(tex, Rect2(tip - Vector2(dest.x * 0.24, dest.y * 0.04), dest), false)
-
-
-func _draw_lanes() -> void:
-	var tex := _yard_tex("run_lanes")
-	var h := size.x * tex.get_height() / tex.get_width()
-	var offset := fmod(_scroll, h)
-	var y := offset - h
-	while y < size.y:
-		_bg.draw_texture_rect(tex, Rect2(0.0, y, size.x, h), false)
-		y += h
-
-
-func _draw_run() -> void:
-	var k := _k()
-	var extent := _stage.size
-	_bg.queue_redraw()
-	var files := {"mud": "run_mud", "hen": "hen", "bucket": "bucket", "treat": "treat_bone"}
-	var widths := {"mud": 84.0, "hen": 64.0, "bucket": 60.0, "treat": 46.0, "letter": 48.0}
-	var rules := _arcade_rules()
-	for item: Dictionary in _objs:
-		var at := Vector2(float(LANES[int(item.lane)]), float(item.y)) * extent
-		var file := str(files.get(item.id, "treat_bone"))
-		if item.id == "letter": file = "letter_" + str(rules.letters[int(item.letter) % rules.letters.size()]).to_lower()
-		if item.id in ["hen", "bucket"]:
-			_shadow(at + Vector2(0, 20.0 * k), 46.0 * k)
-		var bob := sin(_time * 6.0 + float(item.seed)) * 3.0 * k if item.id in ["treat", "letter"] and not Motion.reduced else 0.0
-		_draw_item(file, at + Vector2(0, bob), float(widths.get(item.id, 40.0)) * k, item.id == "hen" and sin(float(item.seed)) > 0.0)
-	var base := Vector2(_dog_x, RUN_Y) * extent
-	var air := _airborne()
-	var lift := 0.0
-	if air:
-		lift = sin(clampf((_arc_t - _jump_at) / float(rules.get("jump_seconds", 0.6)), 0.0, 1.0) * PI) * 46.0 * k
-	_shadow(base + Vector2(0, 40.0 * k), (60.0 - lift * 0.3) * k)
-	var step := posmod(int(_phase), 8)
-	if not _arc_over and not air and not Motion.reduced and step in [0, 1, 4, 5]:
-		# Poeirinha da pata que acabou de bater no chão (esquerda nos quadros 0-1, direita nos 4-5).
-		_draw_item("dust", base + Vector2((-18.0 if step < 2 else 18.0) * k, 46.0 * k), 26.0 * k, step >= 4, 0.7)
-	var height := 96.0 * k
-	var tilt := 0.0 if Motion.reduced else clampf(_dog_vx * 0.1, -0.25, 0.25)
-	var foot := base + Vector2(0, height * 0.5)
-	if _arc_t < _dizzy_until or air:
-		_run_dog.draw(_stage, "dizzy" if _arc_t < _dizzy_until else "air", foot - Vector2(0, lift), k, false, tilt, _tiro_alpha())
-	else:
-		# Corrida de costas.
-		_run_dog.draw(_stage, "back_%d" % (0 if Motion.reduced else step), foot, k, false, tilt, _tiro_alpha())
-	# Letras T-I-R-O já pegas, no canto de cima do palco.
-	var tile := 26.0 * k
-	for i in rules.letters.size():
-		var at := Vector2(extent.x - (rules.letters.size() - i) * (tile + 4.0 * k) - 6.0 * k, 54.0 * k)
-		_stage.draw_texture_rect(_yard_tex("letter_" + str(rules.letters[i]).to_lower()), Rect2(at, Vector2(tile, tile)), false, Color.WHITE if i < _letters else Color(0.42, 0.38, 0.34, 0.95))
-	_draw_pops(k)
-	if _arc_t < 2.4 and not _arc_over and not Motion.reduced:
-		_draw_slide_hint(k, base + Vector2(0, -10.0 * k))
 
 
 # --- Pega no ar! -------------------------------------------------------------------------------------------------------
