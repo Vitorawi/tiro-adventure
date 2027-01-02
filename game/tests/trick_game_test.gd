@@ -222,10 +222,11 @@ func _touches() -> void:
 			if kind == "cat":
 				check(absf(float(disc.x)) <= 180.0, "gato dentro da tela")
 		check(str(disc.state) == "done", "%s feito pelo toque" % kind)
+		var flee := stage.find_child("CatFlee*", true, false)
 		_adv(2.6)
 		await frames(3)
 		check(not is_instance_valid(view), "o nó de %s some" % kind)
-		check(stage.find_child("CatFlee*", true, false) == null, "o gatinho que correu some")
+		check(not is_instance_valid(flee), "o gatinho que correu some")
 		game.call("_back")
 		await frames(3)
 
@@ -431,7 +432,7 @@ func _lesson() -> void:
 	_touch(_screen(game, center), false)
 	_adv(0.5)
 	var before := int(state.get("inventory").call("count", "apple_biscuit"))
-	for i in 60:
+	for i in 900:
 		if str(game.get("state")) == "done":
 			break
 		_play_one()

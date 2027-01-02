@@ -197,3 +197,17 @@ Par, dobradinha, memória, dourado e "teach" usam só o desenho de sempre. Na au
 - Nunca o mesmo desenho duas vezes seguidas; par e dobradinha contam como gesto. Gestos = 52 a 56% dos discos.
 - Gato: cada pulo dá +35% de anel; 2 a 3 toques. Nível 5: terceiro corte 1720.
 - Robô (60 partidas, 3 patinhas médio/bom): nível 1 72/97 · nível 5 52/68 · nível 10 22/45. `master_score` 2490. Falta conferir com gente e no celular.
+
+
+## 14. A Aula virou um treino contra o relógio (01/01/2027; vale sobre as seções que descrevem a Aula de 10 gestos)
+
+Pedido do Vitor: manter o jogo de hoje, com cara de treino, poses o mais rápido possível, variado e divertido logo de cara, mais interativo. Ele recusou trocar por outro jogo.
+
+- **39 segundos em três partes** (`trick_play.json → lesson.parts`): Aquecer 12 s, Treinar 16 s, Turbo! 11 s (vale por dois). Fez a pose, a próxima vem na hora; a pessoa faz quantas conseguir, sem número certo.
+- **Desenhos novos desde a primeira bolha:** coração, estrela, raio, montanha, laço, peixe, triângulo e oito, além dos que já existiam. Cada forma tem cor própria e solta uma figura quando acerta. Nunca mais de dois riscos simples seguidos (`max_plain`). Entre eles entram as jogadas de toque (Toca aqui, Estoura, gatinho, Escova) e, na primeira aula, ficam de fora "Fica!" e a dobradinha (`first_skip`).
+- **Laís treina junto:** fica ao lado do Tiro, bate palma e pula nos acertos.
+- **No alto:** só o relógio e três estrelas que enchem. Selo ×2, ×3 quando emenda acertos.
+- **Estrelas por pontos** (`star_points`, um trio por nível do truque). Chegar ao fim sempre dá pelo menos 1 estrela. O nível do truque (3/8/15 estrelas somadas), o custo de um biscoito no fim e as missões não mudaram.
+- O dedo pode emendar um desenho no outro sem levantar.
+- Medido com robôs (`trick_play_measure.gd -- --mode=lesson`, 15 aulas cada): nível 1, devagar 2 estrelas (80%), médio 3 (87%), bem 3 (100%); nível 4, devagar 1 ou 2, médio 3 (60%), bem 3 (93%). Jogador médio faz uns 34 acertos por aula.
+- Filme: `trick_game_shots.gd -- --only=filme`; telas: `--only=aula`.

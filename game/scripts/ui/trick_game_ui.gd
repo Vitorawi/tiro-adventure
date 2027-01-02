@@ -212,6 +212,13 @@ static func lesson_result(host: Control, trick_id: String, result: Dictionary, a
 	stars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stars.set_meta("stars", int(result.stars))
 	body.add_child(stars)
+	if result.has("hits"):
+		var chips := UiKit.hbox(6)
+		chips.name = "ResultNumbers"
+		chips.alignment = BoxContainer.ALIGNMENT_CENTER
+		chips.add_child(FrameCard.pill("%d acertos" % int(result.hits), null, "neutral", "ResultHits", Callable(), 15))
+		chips.add_child(FrameCard.pill("%d seguidos" % int(result.chain), null, "neutral", "ResultChain", Callable(), 15))
+		body.add_child(chips)
 	var level := YardRainUi._text("ResultLevel", 17)
 	level.text = GrowthUi.trick_line(trick_id)
 	level.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

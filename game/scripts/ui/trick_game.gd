@@ -20,7 +20,7 @@ const MOUSE_ID := -2
 const HAND_IDLE := 4.0
 const END_WAIT := {"lesson": 1.9, "show": 2.0, "meal": 1.2}
 const TEACH := {"butterfly": "Toque na borboleta!", "pair": "A %s pediu este!", "stay": "Segure!",
-		"double": "Um atrás do outro!", "hen": "Toque na galinha!", "memory": "Desenhe de memória!",
+		"double": "Dois de uma vez!", "hen": "Toque na galinha!", "memory": "Desenhe de memória!",
 		"tap": "Toca aqui!", "cat": "Pega o gatinho!", "rub": "Escova!", "pops": "Estoura!"}
 
 static var current: TrickGame
@@ -47,7 +47,6 @@ var _stage: Node2D
 var _hud: Control
 var _plates_node: Control
 var _plates: Array[Rect2] = []
-var _dots: Control
 var _clock_icon: TextureRect
 var _clock_label: Label
 var _score_icon: TextureRect
@@ -78,7 +77,6 @@ var _score_bump := 0.0
 var _hud_clock := -1
 var _hud_paws := -1
 var _hud_fill := -1.0
-var _hud_dots := ""
 var _pending_input := false
 var _finger_id := -1
 var _touched := false
@@ -116,7 +114,7 @@ func _ready() -> void:
 	resized.connect(_on_resized)
 	_build_cover()
 	var hat := GameState.show_hat()
-	var cats := mode == "show" or (mode == "lesson" and not bool(_plan.get("first_ever", false)))
+	var cats := mode != "meal"
 	_paths = STAGE.art_paths(mode == "show", hat, cats)
 	for piece: String in ["disc", "paw_button_base", "paw_button_top", "spark", "flower"]:
 		var path := STAGE.PLAY + piece + ".png"
@@ -218,7 +216,6 @@ func _start_run() -> void:
 	_hud_clock = -1
 	_hud_paws = -1
 	_hud_fill = -1.0
-	_hud_dots = ""
 	_touched = false
 	_attempted = false
 	_pending_input = false
@@ -239,6 +236,8 @@ func _start_run() -> void:
 	else:
 		state = "play"
 		_banner.hide()
+		if mode == "lesson":
+			_show_part(0)
 	_refresh_hud()
 
 
@@ -384,7 +383,6 @@ func _build_hud() -> void:
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_hud)
 	_plates_node = _layer("TrickPlates", _draw_plates)
-	_dots = _layer("LessonDots", _draw_dots)
 	_clock_icon = _picture(_hud, "ClockIcon", load(CLOCK) as Texture2D)
 	_clock_label = _text("TrickClock", 20)
 	_hud.add_child(_clock_label)
@@ -392,13 +390,14 @@ func _build_hud() -> void:
 	_score_label = _text("TrickScore", 20)
 	_hud.add_child(_score_label)
 	for i in 3:
-		_medals.append(_picture(_hud, "Paw_%d" % i, _hud_tex("medal_off")))
+		_medals.append(_picture(_hud, "Paw_%d" % i, _medal_tex(false)))
+		_medals[i].self_modulate = _medal_tint(false)
 	_medal_fill = Control.new()
 	_medal_fill.name = "MedalFill"
 	_medal_fill.clip_contents = true
 	_medal_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_medal_fill)
-	_medal_art = _picture(_medal_fill, "Gold", _hud_tex("medal"))
+	_medal_art = _picture(_medal_fill, "Gold", _medal_tex(true))
 	_exit = BagUi.plain_button(_ask_exit)
 	_exit.name = "LessonExit"
 	var art := _picture(_exit, "Art", _hud_tex("close"))
@@ -433,28 +432,6 @@ func _draw_plates() -> void:
 		_plates_node.draw_style_box(box, plate)
 
 
-## As 10 bolinhas da aula.
-func _draw_dots() -> void:
-	if mode != "lesson" or run == null or _plates.is_empty():
-		return
-	var plate := _plates[0]
-	var count := run.results.size()
-	var step := (plate.size.x - 20.0) / count
-	var radius := minf(step * 0.4, plate.size.y * 0.28)
-	for i in count:
-		var center := Vector2(plate.position.x + 10.0 + step * (i + 0.5), plate.get_center().y)
-		var value := int(run.results[i])
-		var now := i == run.card and not run.done and value < 0
-		var fill := Color("ffc92e") if value > 0 else (Color("e8a08a") if value == 0 else Color("e6d5b0"))
-		var edge := Color("c98a12") if value > 0 else (Color("b86a52") if value == 0 else Color("c3a672"))
-		if now:
-			_dots.draw_circle(center, radius * 1.3, Color("ffe38a"), true, -1.0, true)
-			edge = Color("e0941a")
-		_dots.draw_circle(center, radius, edge, true, -1.0, true)
-		_dots.draw_circle(center, radius - 1.6, fill, true, -1.0, true)
-		_dots.draw_circle(center + Vector2(-radius, -radius) * 0.28, radius * 0.25, Color(1, 1, 1, 0.65), true, -1.0, true)
-
-
 func _layout() -> void:
 	if _hud == null or run == null:
 		return
@@ -468,21 +445,20 @@ func _layout() -> void:
 	var room := _exit.position.x - side - 4.0
 	_plates.clear()
 	var show := mode == "show"
-	for node: CanvasItem in [_clock_icon, _clock_label, _score_icon, _score_label, _medals[0], _medals[1], _medals[2], _medal_fill]:
-		node.visible = show
-	if mode == "lesson":
-		var wide := minf(260.0 * k, room - side)
-		_plates.append(Rect2(side + (room - side - wide) * 0.5, top, wide, h * 0.9))
-		_plates[0].position.y = top + h * 0.05
-	elif show:
-		var widths := [86.0 * k, 88.0 * k, 100.0 * k]
-		var gap := 6.0 * k
+	for node: CanvasItem in [_clock_icon, _clock_label, _medals[0], _medals[1], _medals[2], _medal_fill]:
+		node.visible = mode != "meal"
+	# No treino só o relógio e as três estrelas: os pontos aparecem saltando do desenho.
+	_score_icon.visible = show
+	_score_label.visible = show
+	if mode != "meal":
+		var widths := [86.0 * k, 88.0 * k if show else 0.0, 100.0 * k if show else 128.0 * k]
+		var gap := 6.0 * k if show else 5.0 * k
 		var total: float = widths[0] + widths[1] + widths[2] + gap * 2.0
 		var x := side + maxf(0.0, room - side - total) * 0.5
 		var clock := Rect2(x, top, widths[0], h)
 		var score := Rect2(clock.end.x + gap, top, widths[1], h)
 		var paws := Rect2(score.end.x + gap, top, widths[2], h)
-		_plates.assign([clock, score, paws])
+		_plates.assign([clock, score, paws] if show else [clock, paws])
 		var icon := 28.0 * k
 		_clock_icon.position = clock.position + Vector2(6.0 * k, (h - icon) * 0.5)
 		_clock_icon.size = Vector2(icon, icon)
@@ -494,7 +470,7 @@ func _layout() -> void:
 		_score_label.size = Vector2(score.size.x - 36.0 * k, h)
 		for label: Label in [_clock_label, _score_label]:
 			label.theme = HomeUi.theme(int(19.0 * k))
-		var medal := 28.0 * k
+		var medal := (28.0 if show else 34.0) * k
 		for i in 3:
 			_medals[i].position = Vector2(paws.get_center().x - medal * 1.5 - 3.0 * k + (medal + 3.0 * k) * i, paws.get_center().y - medal * 0.5)
 			_medals[i].size = Vector2(medal, medal)
@@ -502,12 +478,38 @@ func _layout() -> void:
 		_medal_art.size = Vector2(medal, medal)
 		_hud_fill = -1.0
 		_hud_paws = -1
-	for layer: Control in [_plates_node, _dots]:
-		layer.queue_redraw()
+	_plates_node.queue_redraw()
 	if _skip != null:
 		_skip.reset_size()
 		_skip.position = Vector2((size.x - _skip.size.x) * 0.5, minf(size.y - 62.0, (722.0 + _extra) * _k))
 	_refresh_hud()
+
+
+## Nome da parte do treino, embaixo do placar, sem parar o jogo.
+func _show_part(index: int) -> void:
+	var part: Dictionary = (TrickPlay.data().lesson.parts as Array)[index]
+	(_banner.find_child("BannerLevel", true, false) as Label).text = str(part.name)
+	var news := _banner.find_child("BannerNews", true, false) as Label
+	news.text = str(part.get("news", ""))
+	news.visible = news.text != ""
+	_banner.modulate.a = 1.0
+	_banner.show()
+	_banner.reset_size()
+	_banner.position = Vector2(roundf((size.x - _banner.size.x) * 0.5), roundf(Hud.ROW1_TOP + 56.0 * minf(_k, 1.25)))
+	_banner.pivot_offset = _banner.size * 0.5
+	_banner_left = BANNER_TIME
+	if not Motion.reduced and not manual:
+		_banner.scale = Vector2(0.7, 0.7)
+		_banner.create_tween().tween_property(_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## No show são patinhas; no treino, estrelas.
+func _medal_tex(on: bool) -> Texture2D:
+	return load(STAR) as Texture2D if mode == "lesson" else _hud_tex("medal" if on else "medal_off")
+
+
+func _medal_tint(on: bool) -> Color:
+	return Color.WHITE if on or mode != "lesson" else Color(0.42, 0.33, 0.24, 0.32)
 
 
 func _show_banner() -> void:
@@ -540,25 +542,20 @@ func say(text: String, seconds: float = 1.4) -> void:
 func _refresh_hud() -> void:
 	if run == null:
 		return
-	if mode == "lesson":
-		var key := "%s %d %s" % [str(run.results), run.card, str(run.done)]
-		if key != _hud_dots:
-			_hud_dots = key
-			_dots.queue_redraw()
-		return
-	if mode != "show":
+	if mode == "meal":
 		return
 	var seconds := ceili(run.time_left)
 	if seconds != _hud_clock:
 		_hud_clock = seconds
 		_clock_label.text = "0:%02d" % seconds
-	var cuts: Array = TrickPlay.level_cfg(run.level).paws
+	var cuts: Array = TrickPlay.lesson_cuts(run.level) if mode == "lesson" else TrickPlay.level_cfg(run.level).paws
 	var lit := 0
 	for cut: Variant in cuts:
 		lit += 1 if roundi(_shown_score) >= int(cut) else 0
 	if lit != _hud_paws:
 		for i in 3:
-			_medals[i].texture = _hud_tex("medal" if i < lit else "medal_off")
+			_medals[i].texture = _medal_tex(i < lit)
+			_medals[i].self_modulate = _medal_tint(i < lit)
 			if _hud_paws >= 0 and i >= _hud_paws and i < lit and not manual:
 				Motion.pulse(_medals[i])
 				Haptics.success()
@@ -618,6 +615,11 @@ func _tick(delta: float) -> void:
 		if _banner_left <= 0.0:
 			_banner.hide()
 			state = "play"
+	elif mode == "lesson" and _banner_left > 0.0:
+		_banner_left -= delta
+		_banner.modulate.a = clampf(_banner_left * 4.0, 0.0, 1.0)
+		if _banner_left <= 0.0:
+			_banner.hide()
 	var alpha := 1.0
 	if state == "play":
 		if _finger_id == -1:
@@ -629,11 +631,11 @@ func _tick(delta: float) -> void:
 			alpha = clampf(_acc / TrickPlay.STEP, 0.0, 1.0)
 	var hand := false
 	if state == "play" and mode != "show" and _finger_id == -1:
-		hand = _idle >= HAND_IDLE or (mode == "lesson" and bool(run.plan.fresh) and run.card == 0 and not _touched)
+		hand = _idle >= HAND_IDLE or (mode == "lesson" and bool(run.plan.fresh) and run.card == 0)
 	_stage.set("hand_wanted", hand)
 	_step_shake(delta)
 	_stage.call("render", alpha, delta)
-	if mode == "show":
+	if mode != "meal":
 		var goal := float(run.score)
 		if goal > _shown_score + 0.5 and _score_bump <= 0.0:
 			_score_bump = 0.25
@@ -709,10 +711,6 @@ func _handle(events: Array[Dictionary]) -> void:
 				Haptics.tap()
 			"cat_escape":
 				Haptics.error()
-			"spawn":
-				# Na aula não há lista `teach`: o gatinho diz o que fazer.
-				if mode == "lesson" and str(event.kind) == "cat":
-					say("Pega o gatinho!", 1.8)
 			"shoo", "half", "stay_start":
 				Haptics.tap()
 				if str(event.type) == "shoo" and _message.text.begins_with("Toque na"):
@@ -722,18 +720,13 @@ func _handle(events: Array[Dictionary]) -> void:
 				if str(event.kind) == "pair":
 					text = text % ("Laís" if str(run.wish.get("who", "")) == "lais" else "vovó")
 				say(text, 1.6)
-			"butterfly_land":
+			"act":
 				if mode == "lesson":
-					say("Toque na borboleta!", 1.8)
+					_show_part(int(event.n))
 			"finale":
 				Haptics.big()
-				say("Grande final!" if mode == "show" else "Vale por dois!", 1.6)
-			"attempt":
-				match str(event.quality):
-					"almost":
-						say("Quase!", 1.0)
-					"good":
-						say("Isso!", 1.0)
+				if mode == "show":
+					say("Grande final!", 1.6)
 
 
 func _begin_ending() -> void:

@@ -107,6 +107,7 @@ func _run() -> void:
 	state.progress.claimed_quests.bloblo_more_crops = true
 	state.progress.claimed_quests.bloblo_sell_surplus = true
 	state.progress.claimed_quests.growth_1_puppy = true
+	state.progress.claimed_quests.bloblo_dig = true  # a aula do faro já passou
 	state.update_finds()
 	state.advance_clock(21)
 	state.update_finds()

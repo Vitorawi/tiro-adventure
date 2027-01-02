@@ -134,7 +134,7 @@ func _until(ready: Callable, seconds: float = 6.0) -> bool:
 
 
 func _text() -> String:
-	return str((strip.find_child("StepText", true, false) as Label).text) if strip.is_visible_in_tree() else ""
+	return str((strip.find_child("StepText", true, false) as Label).text).replace("\n", " ") if strip.is_visible_in_tree() else ""
 
 
 func _button(node_name: String) -> Button:

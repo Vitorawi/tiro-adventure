@@ -1013,55 +1013,27 @@ func trick_lesson_error(id: String) -> String:
 
 
 ## A aula é uma partida do motor (`TrickPlay`): o plano sai aqui e o relatório volta em `trick_lesson_finish`.
-## Sair no meio não gasta nada e a aula recomeça do primeiro gesto.
+## Sair no meio não gasta nada e o treino recomeça do zero.
 func start_trick_lesson(id: String) -> String:
 	if not _trick_lesson.is_empty() or not _trick_show.is_empty():
 		return "Já tem um treino ou show em andamento"
 	var error := trick_lesson_error(id)
 	if error == "":
 		var seed := randi() % 1000000000
-		_trick_lesson = {"id": id, "plan": TrickPlay.plan("lesson", 1, seed, {"trick": id,
-				"sequence": trick_lesson_sequence(id), "fresh": trick_level(id) == 0,
-				"veteran": trick_level(id) >= 2, "first_ever": learned_lesson_tricks().is_empty()})}
+		var teach: Array[String] = []
+		for kind: String in ["tap", "pops", "cat", "rub", "stay", "double", "butterfly"]:
+			if not bool(progress.seen.get("trick_teach:" + kind, false)):
+				teach.append(kind)
+		# Quem já sabe o truque treina um pouco mais rápido e com cortes maiores.
+		_trick_lesson = {"id": id, "plan": TrickPlay.plan("lesson", trick_level(id) + 1, seed, {"trick": id,
+				"tricks": learned_lesson_tricks(), "teach": teach, "fresh": trick_level(id) == 0,
+				"first_ever": learned_lesson_tricks().is_empty()})}
 	return error
 
 
 ## Plano da aula aberta ({} sem aula).
 func trick_lesson_plan() -> Dictionary:
 	return (_trick_lesson.get("plan", {}) as Dictionary).duplicate(true)
-
-
-## Os gestos da aula (ids de truques), sempre os mesmos no mesmo período: cerca de metade é o truque da aula (mais no
-## começo) e o resto mistura o que o Tiro já aprendeu. Sem nada aprendido, todos são o truque da aula.
-func trick_lesson_sequence(id: String) -> Array[String]:
-	var cards := int(TrickPlay.data().lesson.cards)
-	var others: Array[String] = []
-	for learned in learned_lesson_tricks():
-		if learned != id:
-			others.append(learned)
-	var out: Array[String] = []
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(id) + trick_lesson_period() * 7919
-	var own_left := ceili(cards / 2.0)
-	var open: Array[int] = []
-	for i in cards:
-		open.append(i)
-	var mine: Dictionary = {}
-	if others.is_empty():
-		own_left = cards
-	# Os primeiros cartões são sempre do truque da aula; o resto dos "seus" cai em lugares sorteados.
-	for i in mini(3, own_left):
-		mine[i] = true
-		open.erase(i)
-	own_left -= mine.size()
-	while own_left > 0 and not open.is_empty():
-		var pick := open[rng.randi_range(0, open.size() - 1)]
-		mine[pick] = true
-		open.erase(pick)
-		own_left -= 1
-	for i in cards:
-		out.append(id if mine.has(i) else others[rng.randi_range(0, others.size() - 1)])
-	return out
 
 
 func cancel_trick_lesson(id: String) -> void:
@@ -1079,8 +1051,8 @@ func _trick_replay(plan: Dictionary, report: Dictionary, live: TrickPlay.Run) ->
 	return TrickPlay.replay(plan, report)
 
 
-## Fecha a aula: gasta 1 biscoito (só aqui), conta os acertos pelas estrelas e ensina o truque.
-## Devolve {stars, points, level, level_up, learned, have, need, results} ou {error}.
+## Fecha o treino: gasta 1 biscoito (só aqui), dá as estrelas pelos pontos e ensina o truque.
+## Devolve {stars, points, hits, perfect, chain, level, level_up, learned, have, need, results} ou {error}.
 func trick_lesson_finish(id: String, report: Dictionary, live: TrickPlay.Run = null) -> Dictionary:
 	if _trick_lesson.get("id", "") != id:
 		return {"error": "A aula ainda não começou"}
@@ -1093,9 +1065,9 @@ func trick_lesson_finish(id: String, report: Dictionary, live: TrickPlay.Run = n
 	if run == null:
 		return {"error": "Essa aula não valeu. Tente de novo."}
 	var stars := TrickPlay.paws(plan, run)
-	var points := 0
-	for value: int in run.results:
-		points += maxi(value, 0)
+	var points := run.score
+	for kind: Variant in run.get("_taught"):
+		progress.seen["trick_teach:" + str(kind)] = true
 	var results := run.results.duplicate()
 	_trick_lesson.clear()
 	var items := trick_lesson_cookies()
@@ -1116,7 +1088,7 @@ func trick_lesson_finish(id: String, report: Dictionary, live: TrickPlay.Run = n
 		Events.trick_learned.emit(id)
 	var thresholds: Array = Database.growth.trick_levels.thresholds
 	var need := int(thresholds[mini(level, thresholds.size() - 1)])
-	return {"stars": stars, "points": points, "level": level, "level_up": previous < level, "learned": learned,
+	return {"stars": stars, "points": points, "hits": int(run.counts.hits), "perfect": int(run.counts.perfect), "chain": int(run.counts.chain), "level": level, "level_up": previous < level, "learned": learned,
 			"have": mini(progress.stat("trick:" + id), need), "need": need, "results": results}
 
 

@@ -22,21 +22,26 @@ func _initialize() -> void:
 	var motor: GDScript = load("res://scripts/state/trick_play.gd")
 	var bot: GDScript = load("res://tests/helpers/trick_play_bot.gd")
 	if mode == "lesson":
-		for profile: String in profiles:
-			var stars := [0, 0, 0, 0]
-			var sum := 0.0
-			for g in runs:
-				var trick: String = TRICKS[g % TRICKS.size()]
-				var sequence: Array = []
-				for i in 10:
-					sequence.append(trick if i < 3 or i % 2 == 0 else TRICKS[(g + i) % TRICKS.size()])
-				var plan: Dictionary = motor.call("plan", "lesson", 1, 500 + g, {"trick": trick, "sequence": sequence, "fresh": true})
-				var run: Object = bot.call("run", plan, profile, g)
-				stars[motor.call("paws", plan, run)] += 1
-				for value: int in run.results:
-					sum += value
-			print("AULA %s: 1*=%d%% 2*=%d%% 3*=%d%% soma média=%.1f" % [profile, roundi(100.0 * stars[1] / runs),
-					roundi(100.0 * stars[2] / runs), roundi(100.0 * stars[3] / runs), sum / runs])
+		# `level` 1 = truque novo (primeira aula de todas); 2 a 4 = já sabe, com os três do Sítio.
+		for level: int in [1, 2, 3, 4]:
+			for profile: String in profiles:
+				var stars := [0, 0, 0, 0]
+				var scores: Array = []
+				var hits := 0.0
+				var missed := 0.0
+				for g in runs:
+					var trick: String = ["sit", "paw", "lie_down"][0 if level == 1 else g % 3]
+					var plan: Dictionary = motor.call("plan", "lesson", level, 500 + g, {"trick": trick, "fresh": level == 1,
+							"first_ever": level == 1, "tricks": [] if level == 1 else ["sit", "paw", "lie_down"]})
+					var run: Object = bot.call("run", plan, profile, g)
+					stars[motor.call("paws", plan, run)] += 1
+					scores.append(run.score)
+					hits += run.counts.hits
+					missed += run.counts.missed
+				scores.sort()
+				print("AULA n=%d %s: 1*=%d%% 2*=%d%% 3*=%d%% p10=%d p25=%d p50=%d p75=%d p90=%d acertos=%.1f erros=%.1f" % [level, profile,
+						roundi(100.0 * stars[1] / runs), roundi(100.0 * stars[2] / runs), roundi(100.0 * stars[3] / runs),
+						scores[runs / 10], scores[runs / 4], scores[runs / 2], scores[runs * 3 / 4], scores[runs * 9 / 10], hits / runs, missed / runs])
 		quit()
 		return
 	for level: int in levels:

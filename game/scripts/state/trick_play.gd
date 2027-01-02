@@ -89,6 +89,32 @@ static func path(gesture: String) -> PackedVector2Array:
 					for i in range(0 if hop == 0 else 1, 49):
 						var t := i / 48.0
 						raw.append(Vector2(-0.92 + 0.92 * (hop + t), 0.5 - 0.92 * pow(maxf(0.0, sin(t * PI)), 0.65)))
+			"heart":
+				for i in 97:
+					var t := TAU * i / 96.0
+					raw.append(Vector2(16.0 * pow(sin(t), 3.0), -(13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)) - 2.0) / 17.5)
+			"star":
+				var tips: Array = []
+				for i in 6:
+					tips.append(Vector2.from_angle(deg_to_rad(126.0 + 144.0 * i)) * 0.95)
+				raw = _poly(tips, 0.05)
+			"bolt":
+				raw = _poly([Vector2(0.34, -0.95), Vector2(-0.46, 0.14), Vector2(0.46, -0.14), Vector2(-0.34, 0.95)], 0.05)
+			"mountain":
+				raw = _poly([Vector2(-0.95, 0.62), Vector2(-0.38, -0.66), Vector2(0.04, 0.14), Vector2(0.44, -0.36), Vector2(0.95, 0.62)], 0.1)
+			"loop":
+				# Montanha-russa: sobe, dá a volta lá em cima e desce.
+				for i in 97:
+					var t := lerpf(-PI, PI, i / 96.0)
+					raw.append(Vector2(0.3 * t - 0.62 * sin(t), -0.62 * cos(t)))
+			"fish":
+				raw = _bezier(Vector2(0.92, -0.5), Vector2(-1.45, 2.6), Vector2(-1.45, -2.6), Vector2(0.92, 0.5))
+			"triangle":
+				raw = _poly([Vector2(0, -0.8), Vector2(0.84, 0.6), Vector2(-0.84, 0.6), Vector2(0, -0.8)], 0.1)
+			"eight":
+				for i in 97:
+					var t := TAU * i / 96.0
+					raw.append(Vector2(0.94 * sin(t), -0.5 * sin(2.0 * t)))
 			_:
 				raw = _poly([Vector2(0, 0.92), Vector2(0, -0.92)], 0.0)
 		_paths[gesture] = RULES._by_count(raw, PATH_POINTS)
@@ -172,19 +198,14 @@ static func plan(mode: String, level: int, seed: int, options := {}) -> Dictiona
 	var out := {"mode": mode, "level": clampi(level, 1, (data().levels as Array).size()), "seed": seed}
 	match mode:
 		"lesson":
-			var trick := str(options.get("trick", "sit"))
-			var cards := int(data().lesson.cards)
-			var sequence: Array = []
-			var given: Array = options.get("sequence", [])
-			for i in cards:
-				sequence.append(str(given[i]) if i < given.size() else trick)
-			out.trick = trick
-			out.sequence = sequence
+			out.trick = str(options.get("trick", "sit"))
+			out.tricks = [out.trick]
+			for id: Variant in options.get("tricks", []):
+				if (data().tricks as Dictionary).has(str(id)) and not (out.tricks as Array).has(str(id)):
+					(out.tricks as Array).append(str(id))
 			out.fresh = bool(options.get("fresh", false))
 			out.first_ever = bool(options.get("first_ever", false))
-			out.veteran = bool(options.get("veteran", false))
-			out.start = clampi(int(options.get("start", 0)), 0, cards - 1)
-			out.previous = (options.get("previous", []) as Array).duplicate()
+			out.teach = (options.get("teach", []) as Array).duplicate()
 		"show":
 			var tricks: Array = []
 			for id: Variant in options.get("tricks", []):
@@ -256,14 +277,11 @@ static func paws(plan_data: Dictionary, run: Run) -> int:
 		"lesson":
 			if not run.done:
 				return 0
-			var sum := 0
-			for value: int in run.results:
-				sum += maxi(value, 0)
-			var cuts: Array = data().lesson.star_points
 			var stars := 0
-			for cut: Variant in cuts:
-				stars += 1 if sum >= int(cut) else 0
-			return stars
+			# Terminar o treino já vale uma estrela: a primeira é só para encher na tela.
+			for cut: Variant in lesson_cuts(int(plan_data.level)):
+				stars += 1 if run.score >= int(cut) else 0
+			return maxi(stars, 1)
 		"show":
 			var count := 0
 			for cut: Variant in level_cfg(int(plan_data.level)).paws:
@@ -271,6 +289,12 @@ static func paws(plan_data: Dictionary, run: Run) -> int:
 			return count
 		_:
 			return int(run.results[0]) if not run.results.is_empty() and int(run.results[0]) > 0 else 0
+
+
+## Pontos de cada estrela do treino: `level` 1 é o truque novo; quem já sabe treina mais rápido.
+static func lesson_cuts(level: int) -> Array:
+	var all: Array = data().lesson.star_points
+	return all[clampi(level, 1, all.size()) - 1]
 
 
 class Run extends RefCounted:
@@ -307,6 +331,8 @@ class Run extends RefCounted:
 	var _stale := false
 	var _anchor := Vector2.ZERO
 	var _target := -1  # id do disco que o traço está pintando
+	## O traço começou antes deste desenho aparecer (o dedo não levantou).
+	var _glued := false
 	var _trackers: Array = []
 	var _history: Array = []  # traços anteriores (para o "duas vezes para cima" antigo)
 	var _stroke_t0 := 0.0
@@ -321,6 +347,9 @@ class Run extends RefCounted:
 	var _picked: Array[String] = []
 	var _last_shape := ""  # desenho do gesto anterior
 	var _taught: Array = []
+	var _spent := 0.0          # treino: segundos gastos (o relógio espera enquanto algo é ensinado)
+	var _recent: Array[String] = []  # treino: últimos desenhos, para não repetir
+	var _tries := 0            # treino: tentativas do truque novo
 
 	func _init(plan_data: Dictionary) -> void:
 		plan = plan_data
@@ -334,11 +363,10 @@ class Run extends RefCounted:
 		_rng.seed = int(plan.seed) * 7919 + 104729
 		match mode:
 			"lesson":
-				card = int(plan.start)
-				var previous: Array = plan.previous
-				for i in int(d.lesson.cards):
-					results.append(int(previous[i]) if i < previous.size() else (1 if i < card else -1))
-				_next_at = 0.0
+				results.append(-1)
+				_next_at = float(d.lesson.start)
+				for part: Dictionary in d.lesson.parts:
+					time_left = maxf(time_left, 0.0) + float(part.seconds)
 			"show":
 				_next_at = float(d.show.start)
 				time_left = float(d.show.act_seconds) * 2.0 + float(d.show.final_seconds)
@@ -411,7 +439,8 @@ class Run extends RefCounted:
 				results[0] = 0
 				_finish()
 			return
-		if mode != "show":
+		if mode == "lesson":
+			_lesson_clock()
 			return
 		var length := float(d.show.act_seconds)
 		var total := length * 2.0 + float(d.show.final_seconds)
@@ -437,7 +466,35 @@ class Run extends RefCounted:
 			dark = shade
 			events.append({"type": "dark_on" if dark else "dark_off"})
 
+	## O relógio do treino só anda com o jogo andando: a primeira vez de cada coisa espera a pessoa.
+	func _lesson_clock() -> void:
+		for disc in discs:
+			if _active(disc) and disc.waiting:
+				return
+		_spent += TrickPlay.STEP
+		var total := 0.0
+		var now := -1
+		for part: Dictionary in d.lesson.parts:
+			if _spent >= total:
+				now += 1
+			total += float(part.seconds)
+		time_left = maxf(0.0, total - _spent)
+		if time_left <= 0.0:
+			for disc in discs:
+				if _active(disc):
+					_close(disc, "out")
+			_finish()
+			return
+		if now != act:
+			act = now
+			_in_act = 0
+			events.append({"type": "act", "n": act})
+			if act == (d.lesson.parts as Array).size() - 1:
+				events.append({"type": "finale"})
+
 	func _finish() -> void:
+		if mode == "lesson" and not results.is_empty() and results[-1] < 0:
+			results.pop_back()
 		done = true
 		butterfly.on = false
 		hen.on = false
@@ -510,12 +567,16 @@ class Run extends RefCounted:
 		match str(disc.kind):
 			"tap":
 				disc.need = 3 if level >= int(d.tap.three_from) else (2 if level >= int(d.tap.two_from) else 1)
-				if mode != "show":
+				if mode == "lesson":
+					disc.need = act + 1
+				elif mode != "show":
 					disc.need = 1
 			"rub":
 				disc.need = float(d.rub.need)
 			"pops":
 				var count := 5 if level >= int(d.pops.five_from) else (4 if level >= int(d.pops.four_from) else 3)
+				if mode == "lesson":
+					count = 3 + act
 				disc.need = count
 				var targets: Array = []
 				for spot: Array in d.pops.spots[str(count)]:
@@ -569,37 +630,107 @@ class Run extends RefCounted:
 			_anchor = _pos
 			_target = -1
 
+	## Treino: desenhos diferentes e jogadas de toque desde o começo, cada parte mais rápida que a outra.
 	func _spawn_lesson() -> Array[Dictionary]:
-		var trick := str((plan.sequence as Array)[card])
-		var cards := int(d.lesson.cards)
-		var last := card == cards - 1
-		var free := card < int(d.lesson.free_cards) and not bool(plan.veteran)
-		if card == int(d.lesson.cat_card) and not bool(plan.first_ever):
-			var cat := _make_touch("cat")
-			cat.card = card
-			cat.duration = float(d.lesson.ring)
-			_setup_cat(cat, int(d.lesson.cat_hops), false)
-			return [cat]
-		var disc := _make("gold" if last else "trick", trick, 0.0, float(d.disc.gold_r if last else d.disc.r))
-		disc.card = card
-		disc.gold = last
-		disc.timed = not free
-		disc.duration = float(d.lesson.ring)
-		if not free and not last:
+		var rules: Dictionary = d.lesson
+		var part: Dictionary = (rules.parts as Array)[act]
+		var cfg := part.duplicate()
+		if bool(plan.first_ever):
+			for kind: String in rules.first_skip:
+				cfg.erase(kind)
+		var final := act == (rules.parts as Array).size() - 1
+		var forced := _gesture_run >= int(rules.max_plain)
+		var kind := "trick"
+		if _spawned == 1:
+			kind = "tap"  # logo depois do primeiro desenho, um toque: cada jogada é diferente da outra
+		elif _spawned > 1:
+			kind = _pick_kind(cfg, false, (plan.tricks as Array).size(), forced)
+		var pace: Array = rules.pace
+		var duration := float(part.ring) * float(pace[clampi(level, 1, pace.size()) - 1])
+		var made: Array[Dictionary] = []
+		if TrickPlay.SPECIALS.has(kind):
+			_gesture_run = 0
+			_last_special = kind
+		else:
+			_gesture_run += 1
+		if TrickPlay.TOUCH_KINDS.has(kind):
+			var touch := _make_touch(kind)
+			touch.duration = duration * float((d[kind] as Dictionary).ring)
+			_setup_touch(touch, final)
+			if kind == "cat":
+				var teaching: bool = (plan.teach as Array).has("cat") and not _taught.has("cat")
+				var cross := final and not teaching
+				var hops := 0 if teaching else 1
+				if not cross:
+					touch.duration = float(touch.duration) * (1.0 + float(d.cat.per_hop) * hops)
+				_setup_cat(touch, hops, cross)
+			made.append(touch)
+		else:
+			made.append(_lesson_drawing(kind, part, duration))
+		made[0].card = card
+		_teach(made)
+		if _spawned == 0 and bool(plan.fresh):
+			made[0].waiting = true
+		_spawned += 1
+		_in_act += 1
+		return made
+
+	## Um desenho do treino: uma figura, o gesto do truque, dois emendados ou o "Fica!".
+	func _lesson_drawing(kind: String, part: Dictionary, duration: float) -> Dictionary:
+		var rules: Dictionary = d.lesson
+		var tricks: Array = plan.tricks
+		var trick := str(plan.trick)
+		if tricks.size() > 1 and _rng.randf() >= float(rules.own):
+			trick = str(tricks[_rng.randi_range(1, tricks.size() - 1)])
+		var gold := false
+		_since_gold += 1
+		if kind == "trick" and _spawned > 2 and _since_gold >= 4 and _rng.randf() < float(part.get("gold", 0.0)):
+			gold = true
+			_since_gold = 0
+		var disc := _make("gold" if gold else kind, trick, 0.0, float(d.disc.gold_r if gold else d.disc.r))
+		disc.gold = gold
+		if kind == "double":
+			var others := tricks.filter(func(id: String) -> bool: return id != trick)
+			var second := str(others[_rng.randi_range(0, others.size() - 1)])
+			var joined := TrickPlay.compose(str(disc.gesture), str(TrickPlay.trick_def(second).gesture))
+			disc.tricks = [trick, second]
+			disc.path = joined.path
+			disc.size = TrickPlay.fit_size(float(disc.r) * float(d.disc.draw_double), joined.path)
+			disc.mid = joined.mid
+		elif kind != "stay":
+			_reshape(disc, _lesson_shape(trick, part))
+		disc.duration = duration * _length_factor(disc)
+		if _spawned > 0:
 			var jitter := float(d.disc.jitter)
 			disc.x = roundf(_rng.randf_range(-jitter, jitter))
 			disc.y = float(d.disc.y) + roundf(_rng.randf_range(-jitter, jitter))
-		if last:
-			events.append({"type": "finale"})
-		# Com o truque já conhecido, dois cartões trazem outro desenho.
-		if not bool(plan.fresh) and (d.lesson.shape_cards as Array).any(func(c: Variant) -> bool: return int(c) == card):
-			var shapes := _other_shapes(trick)
-			if not shapes.is_empty():
-				_reshape(disc, str(shapes[_rng.randi_range(0, shapes.size() - 1)]))
-		if (d.lesson.butterfly_cards as Array).any(func(c: Variant) -> bool: return int(c) == card) \
-				and not bool(plan.first_ever):
+			disc.home = disc.x
+		if kind == "trick" and not bool(plan.first_ever) and _spawned > 2 and not butterfly.on \
+				and _rng.randf() < float(part.get("butterfly", 0.0)):
 			_land(disc)
-		return [disc]
+		return disc
+
+	## Nunca um dos três últimos desenhos. O segundo de um truque novo é sempre o gesto dele.
+	func _lesson_shape(trick: String, part: Dictionary) -> String:
+		var own: Array = TrickPlay.trick_def(trick).get("shapes", [])
+		var from: Array = own if _rng.randf() < float(d.lesson.own_shape) else (part.shapes as Array)
+		if bool(plan.fresh) and _tries == 1:
+			from = [TrickPlay.trick_def(trick).gesture]
+		var free := from.filter(func(g: Variant) -> bool: return not _recent.has(str(g)))
+		if free.is_empty():
+			free = (part.shapes as Array).filter(func(g: Variant) -> bool: return not _recent.has(str(g)))
+		var shape := str(free[_rng.randi_range(0, free.size() - 1)])
+		_recent.append(shape)
+		if _recent.size() > 3:
+			_recent.pop_front()
+		return shape
+
+	## Desenho comprido ganha mais tempo; risco curto, menos.
+	func _length_factor(disc: Dictionary) -> float:
+		if str(disc.kind) == "stay":
+			return 1.0
+		var long := RULES.path_length(disc.path) * float(disc.size) / (float(d.disc.r) * float(d.disc.draw))
+		return clampf(float(d.lesson.length[0]) + long * float(d.lesson.length[1]), 0.8, float(d.lesson.length[2]))
 
 	## Sorteia o que vem: gesto ("trick"), par, dobradinha ou uma especial. `forced` = já vieram gestos demais.
 	func _pick_kind(cfg: Dictionary, final: bool, tricks: int, forced: bool) -> String:
@@ -843,6 +974,7 @@ class Run extends RefCounted:
 		_pos = pos
 		_stale = false
 		_target = -1
+		_glued = false
 		stroke = PackedVector2Array([pos])
 		_stroke_t0 = time
 		if _try_shoo(pos):
@@ -866,6 +998,7 @@ class Run extends RefCounted:
 			_stroke_t0 = time
 			from = _anchor
 			_engage(_anchor)
+			_glued = _target >= 0
 		elif stroke.is_empty():
 			return
 		stroke.append(pos)
@@ -876,6 +1009,7 @@ class Run extends RefCounted:
 		if _target < 0:
 			if _any_active():
 				_engage(stroke[0])
+				_glued = _target >= 0
 			if _target < 0:
 				return
 		var disc := _disc(_target)
@@ -998,6 +1132,13 @@ class Run extends RefCounted:
 		var tolerance := float(d.lesson.tolerance if mode != "show" else TrickPlay.level_cfg(level).tolerance)
 		var window := ceili(trail.size() * float(d.paint.window) * (0.6 if disc.kind == "double" else 1.0))
 		var last := trail.size() - 1
+		# Quem chega de outro desenho sem levantar o dedo começa a valer ao passar pela patinha.
+		if _glued:
+			var begin := int((_trackers[0] as Dictionary).start)
+			var home := Vector2(disc.x, disc.y)
+			if point.distance_to(home + trail[begin] * size) <= float(d.paint.near_paw) * 0.5:
+				_trackers.append({"origin": home, "at": begin, "start": begin, "from": stroke.size() - 1})
+				_glued = false
 		var best := -1
 		for tracker: Dictionary in _trackers:
 			var local: Vector2 = (point - (tracker.origin as Vector2)) / size
@@ -1021,9 +1162,11 @@ class Run extends RefCounted:
 			disc.progress = progress
 		if disc.kind == "double" and not disc.half and int(lead.at) >= int(disc.mid):
 			_half(disc)
-		if progress >= float(d.paint.complete) \
-				and _fits(stroke.slice(int(lead.from)), trail.slice(int(lead.start), int(lead.at) + 1), float(d.paint.live_fit)):
-			_hit(disc, disc.strokes == 0)
+		for tracker: Dictionary in _trackers:
+			if int(tracker.at) / float(last) >= float(d.paint.complete) \
+					and _fits(stroke.slice(int(tracker.from)), trail.slice(int(tracker.start), int(tracker.at) + 1), float(d.paint.live_fit)):
+				_hit(disc, disc.strokes == 0)
+				return
 
 	func _half(disc: Dictionary) -> void:
 		disc.half = true
@@ -1181,7 +1324,7 @@ class Run extends RefCounted:
 		counts.missed += 1
 		if mode == "lesson":
 			results[card] = 0
-		if chain > 0 and not (mode == "show" and act == 2):
+		if chain > 0 and act < 2:
 			chain = 0
 			mult = 1.0
 			events.append({"type": "chain_break"})
@@ -1207,7 +1350,7 @@ class Run extends RefCounted:
 			results[card] = result
 		elif mode == "single":
 			results[0] = result
-		if mode == "show" and counted:
+		if mode != "single" and counted:
 			chain += 1
 			counts.chain = maxi(counts.chain, chain)
 			for tier: Array in d.points.chain:
@@ -1230,8 +1373,9 @@ class Run extends RefCounted:
 			score += points
 		events.append({"type": "hit", "disc": disc.id, "kind": disc.kind, "trick": trick, "result": result, "gold": disc.gold,
 				"points": points, "chain": chain, "requested": disc.requested, "card": disc.card})
-		if mode == "lesson" and bool(plan.fresh) and card < 3 and trick == str(plan.trick):
-			events.append({"type": "attempt", "quality": ["clumsy", "almost", "good"][card]})
+		if mode == "lesson" and bool(plan.fresh) and _tries < 3 and trick == str(plan.trick) and disc.kind != "stay":
+			events.append({"type": "attempt", "quality": ["clumsy", "almost", "good"][_tries]})
+			_tries += 1
 		for other in discs:
 			if _active(other):
 				_close(other, "out")
@@ -1257,13 +1401,11 @@ class Run extends RefCounted:
 			"lesson":
 				if results[card] < 0:
 					results[card] = 0
-				if card + 1 >= int(d.lesson.cards):
-					_finish()
-					return
 				card += 1
+				results.append(-1)
 				if butterfly.on:
 					_clear_visit("butterfly", false)
-				_next_at = time + float(d.lesson.gap)
+				_next_at = time + float(((d.lesson.parts as Array)[act] as Dictionary).gap)
 			_:
 				var gap := float(d.show.final_gap if act == 2 else TrickPlay.level_cfg(level).gap)
 				_next_at = time + gap
