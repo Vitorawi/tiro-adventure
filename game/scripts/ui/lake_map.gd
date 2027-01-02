@@ -25,7 +25,8 @@ const REACH := 128.0  ## quem está a esta distância da isca é quem vem
 const TRAY := 92.0
 const ART := ["water", "shore", "jetty", "lily", "rocks", "rock_cave", "chest_closed", "chest_open", "trophy", "star_on", "star_off",
 		"hand", "rare_3", "bait_worm", "bait_dough", "bait_lure", "golden_worm",
-		"wood_close", "wood_disc", "book", "coin", "piece_float", "pup_wag", "pup_wag_tail", "rod_flat_bamboo_rod", "rod_flat_reel_rod", "rod_flat_angler_rod",
+		"wood_close", "wood_disc", "book", "coin", "piece_float", "pup_wag", "pup_wag_blink", "pup_tail_0", "pup_tail_1", "pup_tail_2", "pup_tail_3", "pup_tail_4",
+		"pup_tail_5", "pup_tail_6", "pup_tail_7", "rod_flat_bamboo_rod", "rod_flat_reel_rod", "rod_flat_angler_rod",
 		"rod_head_bamboo_rod", "rod_head_reel_rod", "rod_head_angler_rod"]
 const SWIPE := 9.0
 const CARD_W := 340.0
@@ -804,14 +805,11 @@ func _draw_shore() -> void:
 	var pivot := LakeArt.anchor("pup_wag", "tail")
 	_pen.save()
 	_pen.move(88.0, y - 59.0)
-	_pen.grow(k, k * (1.0 + 0.012 * sin(_clock * 3.4)))
-	_pen.move(-feet.x, -feet.y)
-	_pen.save()
-	_pen.move(pivot.x, pivot.y)
-	_pen.turn(0.05 + 0.2 * sin(_clock * 11.0))
-	_pen.stamp("pup_wag_tail", LakeArt.anchor("pup_wag_tail", "foot"))
-	_pen.restore()
-	_pen.stamp("pup_wag", Vector2.ZERO)
+	_pen.grow(k, k)
+	_pen.move(pivot.x - feet.x, pivot.y - feet.y)
+	_pen.stamp("pup_tail_%d" % LakePup.tail_frame(sin(_clock * 11.0) * 13.0, 0.0), LakeArt.anchor("pup_tail_0", "foot"))
+	_pen.move(-pivot.x, -pivot.y)
+	_pen.stamp("pup_wag_blink" if fmod(_clock, 3.1) < 0.12 else "pup_wag", Vector2.ZERO)
 	_pen.restore()
 
 

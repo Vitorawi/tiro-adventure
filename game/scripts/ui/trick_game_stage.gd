@@ -87,13 +87,10 @@ var _heart_wait := 0.0
 # Tiro
 var _queue: Array[Dictionary] = []
 var _step_t := 0.0
-var _rock := 0.0
 var _lift := 0.0
-var _look := 0.0
 var _excited := false
 var _stay_id := -1
 var _last_pose := ""
-var _last_squash := Vector2.ZERO
 var _trick_busy := false
 
 # Plateia e visitas
@@ -450,10 +447,8 @@ func _color_of(trick: String) -> Color:
 
 # --- Tiro -----------------------------------------------------------------------------------------------------------
 
-func _push(pose: String, seconds: float, squash: Vector2 = Vector2.ONE, squash_to: Vector2 = Vector2.ZERO, lift: float = 0.0,
-		lift_to: float = -1.0, rock: float = 0.0, tag: String = "") -> void:
-	_queue.append({"p": pose, "d": seconds, "sq": squash, "to": squash if squash_to == Vector2.ZERO else squash_to,
-			"l": lift, "lt": lift if lift_to < 0.0 else lift_to, "rock": rock, "tag": tag})
+func _push(pose: String, seconds: float, lift: float = 0.0, lift_to: float = -1.0, tag: String = "") -> void:
+	_queue.append({"p": pose, "d": seconds, "l": lift, "lt": lift if lift_to < 0.0 else lift_to, "tag": tag})
 
 
 func _clear_queue() -> void:
@@ -466,8 +461,8 @@ func _interrupt() -> bool:
 	var busy := _trick_busy and not _queue.is_empty()
 	_clear_queue()
 	if busy and not reduced:
-		_push(_last_pose if _last_pose != "" else "sit_0", 0.07, Vector2(0.94, 1.08), Vector2(0.96, 1.04), 0.0, 14.0)
-		_push("sit_0", 0.05, Vector2.ONE, Vector2(1.06, 0.95), 14.0, 0.0)
+		_push(_last_pose if _last_pose != "" else "sit_0", 0.07, 0.0, 14.0)
+		_push("sit_0", 0.05, 14.0, 0.0)
 	return busy
 
 
@@ -483,9 +478,8 @@ func play_trick(trick: String, chew: bool, limit: int = 8) -> void:
 	_stay_id = -1
 	var name := str(SEQUENCE.get(trick, "sit"))
 	var last := mini(limit, 6 if trick == "lie_down" else 8)
-	_push("sit_0", ANTIC, Vector2.ONE, Vector2(1.11, 0.87))
+	_push("sit_0", ANTIC)
 	for i in last:
-		var squash := Vector2(0.94, 1.07) if i < 2 else Vector2.ONE
 		var lift := 0.0
 		var lift_to := 0.0
 		if trick == "jump":
@@ -494,11 +488,7 @@ func play_trick(trick: String, chew: bool, limit: int = 8) -> void:
 		elif trick == "sit":
 			lift = 9.0 * sin(clampf((i - 1) / 4.0, 0.0, 1.0) * PI)
 			lift_to = 9.0 * sin(clampf(i / 4.0, 0.0, 1.0) * PI)
-			if i == 5:
-				squash = Vector2(1.12, 0.86)
-		if reduced:
-			squash = Vector2.ONE
-		_push("%s_%d" % [name, i], FRAME, squash, Vector2.ONE, lift, lift_to)
+		_push("%s_%d" % [name, i], FRAME, lift, lift_to)
 	if limit < 8:
 		return
 	var rest := "%s_%d" % [name, last - 1]
@@ -506,16 +496,16 @@ func play_trick(trick: String, chew: bool, limit: int = 8) -> void:
 		rest = "sit_6"
 	elif trick == "talk":
 		rest = "talk_6"
-	_push(rest, 0.1, Vector2.ONE if reduced else Vector2(1.09, 0.92), Vector2.ONE)
-	_push(rest, HOLD if chew else 0.35, Vector2.ONE, Vector2.ONE, 0.0, -1.0, 0.0, "hold")
+	_push(rest, 0.1)
+	_push(rest, HOLD if chew else 0.35, 0.0, -1.0, "hold")
 	if trick == "lie_down":
 		for i in [6, 7]:
 			_push("down_%d" % i, FRAME)
 	if chew:
 		for i in 2:
-			_push("chew", CHEW * 0.25, Vector2(1.06, 0.94), Vector2.ONE)
-			_push("chew", CHEW * 0.25, Vector2.ONE, Vector2(1.03, 0.97))
-	_push("sit_0", 0.1, Vector2(1.07, 0.93), Vector2.ONE)
+			_push("chew", CHEW * 0.25)
+			_push("chew", CHEW * 0.25)
+	_push("sit_0", 0.1)
 
 
 func play_attempt(trick: String, quality: String) -> void:
@@ -523,14 +513,14 @@ func play_attempt(trick: String, quality: String) -> void:
 	_trick_busy = true
 	match quality:
 		"clumsy":
-			_push("sit_0", ANTIC, Vector2.ONE, Vector2(1.11, 0.87))
+			_push("sit_0", ANTIC)
 			_push("%s_2" % SEQUENCE.get(trick, "sit"), FRAME * 2.0)
-			_push("clumsy", 0.12, Vector2(1.14, 0.84), Vector2.ONE)
-			_push("clumsy", 0.75, Vector2.ONE, Vector2.ONE, 0.0, -1.0, 0.0 if reduced else 0.08)
+			_push("clumsy", 0.12)
+			_push("clumsy", 0.75)
 			_push("puzzled", 0.5)
 		"almost":
 			play_trick(trick, false, 5)
-			_push("puzzled", 0.55, Vector2(1.06, 0.94), Vector2.ONE)
+			_push("puzzled", 0.55)
 		_:
 			play_trick(trick, true)
 
@@ -539,26 +529,26 @@ func puzzled() -> void:
 	if _trick_busy and not _queue.is_empty():
 		return
 	_clear_queue()
-	_push("puzzled", 0.12, Vector2(1.07, 0.93), Vector2.ONE)
+	_push("puzzled", 0.12)
 	_push("puzzled", 0.65)
 
 
 func bow() -> void:
 	_clear_queue()
 	_trick_busy = true
-	_push("sit_0", 0.12, Vector2.ONE, Vector2(1.1, 0.88))
-	_push("sit_4", 0.16, Vector2(0.94, 1.07), Vector2.ONE, 0.0, 24.0)
-	_push("sit_4", 0.16, Vector2.ONE, Vector2.ONE, 24.0, 0.0)
-	_push("bow", 0.12, Vector2(1.08, 0.92), Vector2.ONE)
+	_push("sit_0", 0.12)
+	_push("sit_4", 0.16, 0.0, 24.0)
+	_push("sit_4", 0.16, 24.0, 0.0)
+	_push("bow", 0.12)
 	_push("bow", 2.4)
 
 
-## Cada figura do treino tem a sua graça: [quadro, pulo, balanço, palavra].
+## Cada figura do treino tem a sua graça: [quadro, pulo, palavra].
 const FIGURES := {
-	"heart": ["look_up", 0.0, 0.05, "Te amo!"], "star": ["bow", 0.0, 0.0, "Tcharam!"], "bolt": ["clumsy", 0.0, 0.16, "Brrr!"],
-	"zigzag": ["clumsy", 0.0, 0.16, "Brrr!"], "mountain": ["sit_4", 46.0, 0.0, "Upa!"], "loop": ["sit_4", 62.0, 0.1, "Iupi!"],
-	"fish": ["chew", 0.0, 0.0, "Nham!"], "triangle": ["stay_toss", 8.0, 0.0, "Pizza!"], "eight": ["puzzled", 0.0, 0.14, "Uau!"],
-	"wave": ["look_up", 10.0, 0.12, "Lá lá!"], "smile": ["chew", 14.0, 0.0, "Hihi!"]}
+	"heart": ["look_up", 0.0, "Te amo!"], "star": ["bow", 0.0, "Tcharam!"], "bolt": ["clumsy", 0.0, "Brrr!"],
+	"zigzag": ["clumsy", 0.0, "Brrr!"], "mountain": ["sit_4", 46.0, "Upa!"], "loop": ["sit_4", 62.0, "Iupi!"],
+	"fish": ["chew", 0.0, "Nham!"], "triangle": ["stay_toss", 8.0, "Pizza!"], "eight": ["puzzled", 0.0, "Uau!"],
+	"wave": ["look_up", 10.0, "Lá lá!"], "smile": ["chew", 14.0, "Hihi!"]}
 
 
 ## Faz a graça da figura. `false` = não é figura (o Tiro faz o truque).
@@ -571,13 +561,13 @@ func play_figure(gesture: String, trick: String) -> bool:
 	_interrupt()
 	_trick_busy = true
 	_stay_id = -1
-	_push("sit_0", ANTIC, Vector2.ONE, Vector2(1.13, 0.85))
+	_push("sit_0", ANTIC)
 	if height > 0.0:
-		_push(pose, 0.15, Vector2(0.92, 1.1), Vector2.ONE, 0.0, height)
-		_push(pose, 0.13, Vector2.ONE, Vector2.ONE, height, 0.0)
-	_push(pose, 0.1, Vector2(1.1, 0.9), Vector2.ONE)
-	_push(pose, 0.55, Vector2.ONE, Vector2.ONE, 0.0, -1.0, 0.0 if reduced else float(act[2]))
-	_push("sit_0", 0.1, Vector2(1.07, 0.93), Vector2.ONE)
+		_push(pose, 0.15, 0.0, height)
+		_push(pose, 0.13, height, 0.0)
+	_push(pose, 0.1)
+	_push(pose, 0.55)
+	_push("sit_0", 0.1)
 	match gesture:
 		"heart":
 			_hearts(tiro.position + Vector2(0, -196), 10)
@@ -587,7 +577,7 @@ func play_figure(gesture: String, trick: String) -> bool:
 			burst(chest() + Vector2(0, -40), GOLD, 14, 170.0)
 		"loop", "smile":
 			confetti(12)
-	popup(str(act[3]), tiro.position + Vector2(26, -208), Color("fff0a0"))
+	popup(str(act[2]), tiro.position + Vector2(26, -208), Color("fff0a0"))
 	return true
 
 
@@ -595,10 +585,10 @@ func _stay_toss(good: bool) -> void:
 	_clear_queue()
 	_stay_id = -1
 	_trick_busy = true
-	_push("stay_1", 0.08, Vector2(1.08, 0.9), Vector2.ONE)
-	_push("stay_toss", 0.3, Vector2(0.95, 1.06), Vector2.ONE, 0.0, 6.0)
+	_push("stay_1", 0.08)
+	_push("stay_toss", 0.3, 0.0, 6.0)
 	for i in (3 if good else 4):
-		_push("chew", 0.09, Vector2(1.06, 0.94), Vector2.ONE)
+		_push("chew", 0.09)
 		_push("chew", 0.09)
 
 
@@ -611,11 +601,8 @@ func _air(pose: String) -> float:
 
 func _step_tiro(delta: float) -> void:
 	var pose := "sit_0"
-	var squash := Vector2.ONE
 	var x := 0.0
-	var rotation_to := 0.0
 	_lift = 0.0
-	_rock = 0.0
 	_step_t += delta
 	while not _queue.is_empty() and _step_t >= float(_queue[0].d):
 		_step_t -= float(_queue[0].d)
@@ -627,8 +614,6 @@ func _step_tiro(delta: float) -> void:
 		if _rub_left > 0.0 and disc.is_empty():
 			# De olhinho fechado, curtindo a escova.
 			pose = "chew"
-			if not reduced:
-				rotation_to = sin(time * 9.0) * 0.04
 		elif not disc.is_empty():
 			var hold := float(disc.hold)
 			var rate := 2.5 + 9.0 * hold
@@ -638,30 +623,22 @@ func _step_tiro(delta: float) -> void:
 		else:
 			if butterfly.visible and _butterfly_away <= 0.0:
 				pose = "look_up"
-			var breath := 0.0 if reduced else sin(time * 3.1) * 0.018
-			squash = Vector2(1.0 - breath * 0.6, 1.0 + breath)
-			rotation_to = _look
-			if _excited and not reduced:
-				# Empolgado, ele balança sem tirar as patas do tapete.
-				var beat := sin(time * 13.0)
-				rotation_to = beat * 0.02
-				squash = Vector2(1.0 + absf(beat) * 0.02, 1.0 - absf(beat) * 0.035)
+			elif not reduced:
+				# Parado é um desenho só, com as patas pregadas: ele pisca e, empolgado, dá pulinhos.
+				if fmod(time, 3.1) < 0.12:
+					pose = "sit_0_blink"
+				if _excited:
+					_lift = maxf(0.0, sin(time * 9.0)) * 7.0
 	else:
 		var step: Dictionary = _queue[0]
 		var t := clampf(_step_t / float(step.d), 0.0, 1.0)
 		pose = str(step.p)
-		squash = (step.sq as Vector2).lerp(step.to, t)
 		_lift = lerpf(float(step.l), float(step.lt), t)
-		if float(step.rock) > 0.0:
-			rotation_to = sin(time * 17.0) * float(step.rock)
-	tiro.rotation = lerp_angle(tiro.rotation, rotation_to, minf(1.0, delta * 14.0))
 	# Na tela baixa o pulo sobe menos, para a cabeça não entrar no placar.
 	tiro.position = Vector2(180.0 + x, feet_y - _lift * unit * clampf(1.0 + extra / 300.0, 0.4, 1.0))
-	if pose != _last_pose or not squash.is_equal_approx(_last_squash):
+	if pose != _last_pose:
 		_last_pose = pose
-		_last_squash = squash
 		tiro.pose = pose
-		tiro.squash = squash
 		tiro.refresh()
 	var up := _air(pose) + _lift * unit
 	var width := 150.0 * unit * (1.0 - clampf(up / 140.0, 0.0, 0.45))
@@ -731,24 +708,24 @@ func _chew_after(delay: float) -> void:
 	_trick_busy = true
 	_push("look_up", delay)
 	for i in 3:
-		_push("chew", CHEW * 0.25, Vector2(1.06, 0.94), Vector2.ONE)
-		_push("chew", CHEW * 0.25, Vector2.ONE, Vector2(1.03, 0.97))
+		_push("chew", CHEW * 0.25)
+		_push("chew", CHEW * 0.25)
 
 
 ## Bate a pata (um toque na mão).
 func _pat() -> void:
 	_clear_queue()
 	_trick_busy = true
-	_push("paw_3", 0.05, Vector2(1.06, 0.95), Vector2.ONE)
+	_push("paw_3", 0.05)
 	_push("paw_4", 0.09)
-	_push("paw_5", 0.1, Vector2.ONE, Vector2(1.03, 0.97))
+	_push("paw_5", 0.1)
 
 
 func _bark() -> void:
 	_clear_queue()
 	_trick_busy = true
 	for i in 2:
-		_push("talk_3", 0.1, Vector2(0.97, 1.05), Vector2.ONE)
+		_push("talk_3", 0.1)
 		_push("talk_4", 0.1)
 	popup("Au!", tiro.position + Vector2(76, -150) * maxf(unit, 0.8), Color("ffd0c8"))
 
@@ -758,10 +735,10 @@ func _hop_up() -> void:
 	_clear_queue()
 	_trick_busy = true
 	var height := 0.0 if reduced else 20.0
-	_push("sit_0", 0.04, Vector2.ONE, Vector2(1.09, 0.91))
-	_push("sit_4", 0.1, Vector2(0.95, 1.06), Vector2.ONE, 0.0, height)
-	_push("sit_4", 0.1, Vector2.ONE, Vector2.ONE, height, 0.0)
-	_push("sit_0", 0.06, Vector2(1.08, 0.92), Vector2.ONE)
+	_push("sit_0", 0.04)
+	_push("sit_4", 0.1, 0.0, height)
+	_push("sit_4", 0.1, height, 0.0)
+	_push("sit_0", 0.06)
 
 
 func _puff(pos: Vector2, size_u: float = 84.0) -> void:
@@ -843,12 +820,11 @@ func _step_crowd(delta: float) -> void:
 		var act := "cheer" if _finale else str(entry.act)
 		if act == "" and _excited:
 			act = "clap"
-		# Os pés não saem da grama: a palma só mexe os braços. Quem pula é a Laís; a vovó comemora esticando o corpo.
+		# Os pés não saem da grama: a palma só mexe os braços. Quem pula é a Laís; a vovó comemora com os braços.
 		var frame := 0
 		var hop := 0.0      # quanto o desenho sobe
 		var height := 0.0   # pés acima da grama
 		entry.rest = maxf(0.0, float(entry.rest) - delta)
-		var stretch := sin(time * 2.2 + i * 1.7) * 0.005
 		if entry.who == "lais" and act == "cheer" and float(entry.jump) < 0.0 and float(entry.rest) <= 0.0 and not reduced:
 			entry.jump = 0.0
 		if float(entry.jump) >= 0.0:
@@ -860,7 +836,6 @@ func _step_crowd(delta: float) -> void:
 				entry.rest = JUMP_REST
 			elif p < 0.28:
 				frame = 1
-				stretch = -0.05 * sin(p / 0.28 * PI)
 			else:
 				frame = 2
 				height = JUMP_HEIGHT * sin((p - 0.28) / 0.72 * PI)
@@ -872,18 +847,14 @@ func _step_crowd(delta: float) -> void:
 				"clap":
 					var beat := fposmod(time * CLAPS_PER_SECOND + i * 0.4, 1.0)
 					frame = 1 if beat < 0.45 else 0
-					stretch = -0.012 * sin(clampf(beat / 0.45, 0.0, 1.0) * PI)
 				"cheer":
-					frame = 2
-					stretch = 0.022 * absf(sin(time * 7.0))
+					frame = 2 if fposmod(time * 1.6, 1.0) < 0.6 or reduced else 1
 				"shy":
 					frame = 3
-		if reduced:
-			stretch = 0.0
 		_crowd_pose(entry, frame)
 		var sprite: Sprite2D = entry.sprite
 		var size_k := float(entry.height) / float(_art.images[str(entry.who) + "_0"].size[1])
-		sprite.scale = Vector2(1.0 - stretch * 0.5, 1.0 + stretch) * size_k
+		sprite.scale = Vector2.ONE * size_k
 		sprite.position = (entry.base as Vector2) + Vector2(0, -hop)
 		var near := 1.0 - height / 70.0
 		(entry.shadow as Sprite2D).scale = Vector2(132.0, 26.0) * near / 64.0
@@ -1037,7 +1008,6 @@ func _make_view(id: int) -> void:
 			view.position = at(float(disc.x), float(disc.y))
 			view.setup(disc, colors)
 			views[id] = view
-			_look = clampf(float(disc.x) / 180.0, -1.0, 1.0) * 0.07
 			return
 
 

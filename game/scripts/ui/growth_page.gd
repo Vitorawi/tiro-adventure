@@ -783,10 +783,6 @@ func _process(delta: float) -> void:
 		_butterflies[i].scale.x = 0.45 + 0.55 * absf(sin(_clock * 9.0 + i))
 	if _next != null and _next_spot.visible:
 		_glow.rotation = _clock * 0.12
-		for dog: TextureRect in [_now, _next]:
-			if not _anim.busy([&"hop", dog.get_instance_id()]):
-				var breath := sin(_clock * 2.1 + (0.0 if dog == _next else 1.3)) * 0.011
-				dog.scale = Vector2(1.0 - breath * 0.6, 1.0 + breath)
 	var grow := _card.find_child("*Button", false, false) as Control
 	if grow != null and not _anim.busy([&"pop", _card.get_instance_id()]) and not _anim.busy(&"grow"):
 		_card.scale = Vector2.ONE * (1.0 + maxf(0.0, sin(_clock * 4.0)) * 0.045)
@@ -864,8 +860,6 @@ func _hop(dog: Control) -> void:
 	_anim.run([&"hop", which], 460, func(p: float) -> void:
 		var node := instance_from_id(which) as Control
 		if node == null: return
-		node.scale = Vector2(float(HomeAnim.keys([0.0, 0.2, 0.55, 0.85, 1.0], [1.0, 1.08, 0.96, 1.05, 1.0], p)),
-			float(HomeAnim.keys([0.0, 0.2, 0.55, 0.85, 1.0], [1.0, 0.9, 1.06, 0.95, 1.0], p)))
 		node.position.y = -sin(clampf((p - 0.2) / 0.6, 0.0, 1.0) * PI) * 12.0, HomeAnim.LINEAR)
 
 

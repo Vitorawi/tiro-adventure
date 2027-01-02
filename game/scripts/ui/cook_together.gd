@@ -332,7 +332,6 @@ func pause() -> void:
 		return
 	paused = true
 	run.drop_finger()
-	chef.watch = Vector2.INF
 	var card := _card({"title": CookPlay.text("pause_title"), "animate": not Motion.reduced})
 	card.add(_dish_picture(150.0, false))  # cartão curto demais deixa o miolo da moldura vazar pelas laterais
 	card.add_text(CookPlay.text("pause_text"), &"SmallLabel")
@@ -436,7 +435,6 @@ func _handle_events() -> void:
 func _finish_round() -> void:
 	phase = "done"
 	run.drop_finger()
-	chef.watch = Vector2.INF
 	last_stars = run.stars()
 	best_stars = maxi(best_stars, last_stars)
 	_help_button.visible = false
@@ -807,12 +805,10 @@ func _gui_input(event: InputEvent) -> void:
 		if button.pressed:
 			stage.clear_trail()
 			run.press(at)
-			chef.watch = at
 			if run.stage == 0:
 				stage.trail_point(at)
 		else:
 			run.release(at)
-			chef.watch = Vector2.INF
 		_handle_events()
 		accept_event()
 		return
@@ -820,7 +816,6 @@ func _gui_input(event: InputEvent) -> void:
 	if motion != null and run.down:
 		var at := to_world(motion.position)
 		run.move(at)
-		chef.watch = at
 		if run.stage == 0:
 			stage.trail_point(at)
 		_handle_events()

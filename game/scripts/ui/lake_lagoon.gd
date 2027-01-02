@@ -896,11 +896,11 @@ func _puppy(delta: float) -> void:
 	var lake := scene.run.lake
 	var pup := scene.pup
 	var air := lake.phase == "air"
-	var w := {"hold": "holder", "pose": "watch", "tail": [4.0, 6.0, 0.0], "soft": true}
+	var w := {"hold": "holder", "pose": "watch", "tail": [4.0, 6.0, 0.0]}
 	if lake.state == "hooked":
 		_heave += delta * 9.0
 		var p := 0.5 - 0.5 * cos(_heave)
-		w = {"hold": "mouth", "pose": "pull_1" if p < 0.4 else "pull_2", "load": 0.6 + 0.4 * p, "dx": -4.0 * p, "tail": [14.0, 8.0, 10.0], "swap": 0.07}
+		w = {"hold": "mouth", "pose": "pull_1" if p < 0.4 else "pull_2", "load": 0.6 + 0.4 * p, "tail": [14.0, 8.0, 10.0]}
 	elif _scare_t > 0.0:
 		w = {"hold": "holder", "pose": "alert", "tail": [2.0, 3.0, 10.0]}
 	elif lake.phase == "bite":

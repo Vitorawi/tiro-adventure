@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://daadxjardqkqc"
-path="res://.godot/imported/lake_sad_tail.png-466a8745bb608136c3ae8ddb518ada8c.ctex"
+uid="uid://dmsiw44nusag2"
+path="res://.godot/imported/lake_tail_7.png-40c83373671bd57070a5e632eec30816.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/dogs/tiro/puppy/game/lake_sad_tail.png"
-dest_files=["res://.godot/imported/lake_sad_tail.png-466a8745bb608136c3ae8ddb518ada8c.ctex"]
+source_file="res://assets/sprites/dogs/tiro/puppy/game/lake_tail_7.png"
+dest_files=["res://.godot/imported/lake_tail_7.png-40c83373671bd57070a5e632eec30816.ctex"]
 
 [params]
 

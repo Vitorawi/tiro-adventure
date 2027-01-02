@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnt2nvujjfaif"
-path="res://.godot/imported/lake_joy_tail.png-829ff6048b1d6f7a54282bb1b701800a.ctex"
+uid="uid://2ilops04auje"
+path="res://.godot/imported/idle_0_blink.png-c2582e6902086f85093123a153e5d4b3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/dogs/tiro/puppy/game/lake_joy_tail.png"
-dest_files=["res://.godot/imported/lake_joy_tail.png-829ff6048b1d6f7a54282bb1b701800a.ctex"]
+source_file="res://assets/sprites/dogs/tiro/puppy/game/idle_0_blink.png"
+dest_files=["res://.godot/imported/idle_0_blink.png-c2582e6902086f85093123a153e5d4b3.ctex"]
 
 [params]
 

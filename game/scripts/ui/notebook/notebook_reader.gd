@@ -70,7 +70,6 @@ func rest(which: String) -> void:
 
 func _hop(p: float) -> void:
 	var at: Array = [0.0, 0.18, 0.48, 0.78, 1.0]
-	_body.scale = Vector2(HomeAnim.keys(at, [1.0, 1.07, 0.97, 1.04, 1.0], p, HomeAnim.EASE_OUT), HomeAnim.keys(at, [1.0, 0.9, 1.05, 0.95, 1.0], p, HomeAnim.EASE_OUT))
 	_body.position.y = HomeAnim.keys(at, [0.0, 0.0, -9.0, 0.0, 0.0], p, HomeAnim.EASE_OUT)
 
 
@@ -78,9 +77,6 @@ func _process(delta: float) -> void:
 	if Motion.reduced or not is_visible_in_tree():
 		return
 	_clock += delta
-	if not anim.busy("hop"):
-		var breath := (1.0 - cos(_clock * TAU / 2.6)) / 2.0
-		_body.scale = Vector2(1.0 + 0.007 * breath, 1.0 + 0.017 * breath)
 	_blink -= delta
 	if _blink <= 0.0:
 		if _pose == "look":

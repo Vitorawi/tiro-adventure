@@ -1014,9 +1014,8 @@ func _process(delta: float) -> void:
 			_haze.queue_redraw()
 		(_glow.material as ShaderMaterial).set_shader_parameter("clock", _age)
 		if not _dog_walks:
-			# Respira e, de vez em quando, dá um pulinho de quem quer brincar.
+			# De vez em quando, dá um pulinho de quem quer brincar.
 			var hop := clampf((fposmod(_age, 4.2) - 3.5) / 0.5, 0.0, 1.0)
-			_dog.scale = Vector2(1.0, 1.0 + sin(_age * 3.2) * 0.035)
 			_dog.position.y = _stand(int(_dog.get_meta("at", 0))).y - _dog.pivot_offset.y - sin(hop * PI) * 11.0
 		for i in _stages.size():
 			var icon := _stages[i].get_node("Icon") as Control

@@ -11,7 +11,7 @@ const PX := 3.0  ## pixels da peça por unidade de tela (360 u de largura)
 static var _meta: Dictionary = {}
 static var _tex: Dictionary = {}
 static var _swim: Shader
-## O Tiro da lagoa ("pup_<pose>" e "pup_<pose>_tail") vem do conjunto do cachorro, na fase em que ele está.
+## O Tiro da lagoa ("pup_<pose>", "pup_<pose>_blink" e o rabo em "pup_tail_0" a "_7") vem do conjunto do cachorro, na fase em que ele está.
 static var _dog := DogPoses.new("lake")
 
 
@@ -46,6 +46,7 @@ const SCENE := ["water", "shore", "jetty", "rod_holder", "bait_worm", "bait_doug
 const POSES := ["wag", "curious", "watch", "alert", "pull_0", "pull_1", "pull_2", "pull_3"]
 ## O que só um jeito de briga, um baú ou o fim usa: vem depois, com a lagoa já na tela.
 const LATER := ["anger", "steam", "chest_closed", "chest_open", "mud", "duel_goal", "duel_rail", "duel_stump", "fake", "orb_on", "orb_off", "boulder"]
+const BLINKS := ["wag", "curious", "watch", "alert", "sad", "pull_0"]  ## poses que têm o desenho de olhos fechados
 const LATER_POSES := ["super", "drag", "joy", "proud", "sad"]
 
 static var shiny := ""  ## o peixe raro desta pescaria: a mesma arte, com a cor dele
@@ -67,11 +68,15 @@ static func want_plan(plan: Dictionary, band: String) -> void:
 		list.append(face_piece(id))
 		list.append(fish_piece(id, true))
 	for pose: String in POSES:
-		list.append_array(["pup_" + pose, "pup_" + pose + "_tail"])
+		list.append("pup_" + pose)
+	for i in 8:
+		list.append("pup_tail_%d" % i)
 	_put(_queue, list)
 	list = LATER.duplicate()
 	for pose: String in LATER_POSES:
-		list.append_array(["pup_" + pose, "pup_" + pose + "_tail"])
+		list.append("pup_" + pose)
+	for pose: String in BLINKS:
+		list.append("pup_" + pose + "_blink")
 	_put(_later, list)
 
 

@@ -1548,14 +1548,12 @@ func _on_lift(id: String, point: Vector2) -> void:
 	if over and not _pot.glow:
 		_pot.squash(0.5)
 	_pot.glow = over
-	_chef.watch = at
 
 
 func _on_drop(id: String, point: Vector2) -> void:
 	var at := _canvas.get_global_transform().affine_inverse() * point
 	_ghost.visible = false
 	_pot.glow = false
-	_chef.watch = Vector2.INF
 	if at.y < _box_y:
 		put(_ingredient_of(id), at - Vector2(0, 32))
 

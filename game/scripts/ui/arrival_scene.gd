@@ -407,8 +407,7 @@ func _come_out() -> void:
 
 func _crouch() -> void:
 	_anim.run(&"peek", 150, func(p: float) -> void:
-		_peek.position.y = 9.0 * p
-		_peek.scale.y = lerpf(1.0, 0.97, p), HomeAnim.EASE_OUT, 0.0, _jump)
+		_peek.position.y = 9.0 * p, HomeAnim.EASE_OUT, 0.0, _jump)
 
 
 func _jump() -> void:
@@ -429,18 +428,14 @@ func _jump() -> void:
 		_air.rotation_degrees = lerpf(0.0, -5.0, rise) if up else lerpf(-5.0, 3.0, fall), HomeAnim.EASE_OUT, 0.0, _land)
 
 
-## Cai com amassadinho e poeira; dali em diante é o Tiro de verdade.
+## Cai no chão com poeira; dali em diante é o Tiro de verdade.
 func _land() -> void:
 	_tiro_target.show()
 	_box_behind()
 	_show_dog(true)
-	var dog := pet.get("_dog_sprite") as Control
-	dog.pivot_offset = dog.size * Vector2(0.5, 0.853)
-	_anim.run(&"dog", 360, func(p: float) -> void:
-		dog.scale = HomeAnim.keys([0.0, 0.5, 1.0], [Vector2(1.07, 0.88), Vector2(0.97, 1.04), Vector2.ONE], p))
 	_anim.run(&"air", 110, func(p: float) -> void:
 		_air.rotation = 0.0
-		_air.scale = Vector2(1.07, 0.88).lerp(Vector2(1.02, 0.94), p)
+		_air.scale = Vector2.ONE
 		_air.modulate.a = 1.0 - p)
 	_sparks(Vector2(_cx, _paws - 6.0), 8, 90.0)
 	_hearts(9, Vector2(_cx, _paws - HEAD_ABOVE_PAWS + 70.0))

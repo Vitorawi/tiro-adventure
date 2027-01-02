@@ -9,6 +9,7 @@ const AGAIN := 700.0       # da compra até o balão voltar a falar
 
 var shop := ""
 var _tiro: Control
+var _tiro_y := 0.0  # onde ele pisa
 var _moves: PetAnimator
 
 
@@ -55,6 +56,7 @@ func _show_stage() -> void:
 	_stage.add_child(_tiro)
 	super()
 	_tiro.position = Vector2((_view().x - _tiro.size.x) / 2.0, balloon.position.y + 10.0 - _tiro.size.y)
+	_tiro_y = _tiro.position.y
 	_tiro.pivot_offset = Vector2(_tiro.size.x / 2.0, _tiro.size.y)
 	_piece.size = Vector2(ITEM_PX, ITEM_PX)
 	_piece.pivot_offset = Vector2(ITEM_PX / 2.0, ITEM_PX)
@@ -87,7 +89,7 @@ func _dress() -> void:
 
 func _change_piece() -> void:
 	_dress()
-	_squash(_tiro, &"tiro")
+	_spring()
 
 
 func _on_action(kind: String) -> void:
@@ -104,7 +106,7 @@ func _on_action(kind: String) -> void:
 	else:
 		GameState.equip(id)
 		_moves.play_lesson_pose(&"wag_excited")
-	_squash(_tiro, &"tiro")
+	_spring()
 	_refresh()
 	_dress()
 
@@ -117,7 +119,14 @@ func _nudge() -> void:
 	if _piece.visible:
 		super()
 	else:
-		_anim.run(&"tiro", 150.0, func(p: float) -> void: _tiro.scale = Vector2(1.0 + 0.04 * sin(p * PI), 1.0 - 0.04 * sin(p * PI)), HomeAnim.LINEAR)
+		_spring(5.0)
+
+
+## Pulinho do Tiro inteiro: o desenho sobe e desce, nunca é esticado.
+func _spring(high: float = 12.0) -> void:
+	if Motion.reduced:
+		return
+	_anim.run(&"tiro", 300.0, func(p: float) -> void: _tiro.position.y = _tiro_y - sin(p * PI) * high, HomeAnim.LINEAR)
 
 
 func _after_paying() -> void:
@@ -129,7 +138,7 @@ func _after_landing() -> void:
 	if offer.begins_with("wear:"):
 		GameState.equip(offer.trim_prefix("wear:"))
 	_moves.play_lesson_pose(&"wag_excited")
-	_squash(_tiro, &"tiro")
+	_spring()
 	MissionFx.of(self).hearts(4, _tiro.get_global_rect().get_center() - Vector2(0.0, 60.0))
 	_anim.run(&"stay", AGAIN, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, func() -> void:
 		paid = false

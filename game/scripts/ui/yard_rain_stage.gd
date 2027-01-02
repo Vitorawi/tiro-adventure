@@ -853,7 +853,6 @@ func _render_tiro(alpha: float, delta: float) -> void:
 	_open_left = 0.15 if _catching_soon() else maxf(0.0, _open_left - delta)
 	var pose := "tiro_idle_0"
 	var front := true
-	var squash := Vector2.ONE
 	if run.stun > 0.0:
 		pose = "tiro_dizzy"
 	elif _ouch > 0.0:
@@ -881,16 +880,14 @@ func _render_tiro(alpha: float, delta: float) -> void:
 	elif _open_left > 0.0:
 		pose = "tiro_open"
 	else:
-		pose = "tiro_idle_%d" % (int(time / 1.1) % 2)
-	if pose.begins_with("tiro_idle") or pose == "tiro_open":
-		var breath := 0.0 if reduced else sin(time * 3.2) * 0.014
-		squash = Vector2(1.0 - breath * 0.6, 1.0 + breath)
+		# Parado é um desenho só, com as patas pregadas: o que se mexe são os olhos.
+		pose = "tiro_idle_blink" if not reduced and fmod(time, 2.9) < 0.12 else "tiro_idle_0"
 	var hop := 0.0
 	if pose == "tiro_joy" and not reduced:
 		hop = absf(sin(time * 9.0)) * 10.0
 	_pose = pose
 	_set_tex(_tiro_sprite, pose, "foot")
-	_tiro_sprite.scale = Vector2(_tiro_k(pose) * (1.0 if front else _face) * squash.x, _tiro_k(pose) * squash.y)
+	_tiro_sprite.scale = Vector2(_tiro_k(pose) * (1.0 if front else _face), _tiro_k(pose))
 	# Freando, o corpo inclina de leve para a frente.
 	var brake := clampf((absf(before) - absf(_speed)) / 500.0, 0.0, 1.0)
 	var want_tilt := 0.0 if reduced or front else brake * 0.07 * signf(before)
@@ -902,7 +899,7 @@ func _render_tiro(alpha: float, delta: float) -> void:
 	_tiro_shadow.scale = Vector2(THING_K * 1.55, THING_K * 1.4) * (1.0 - hop * 0.015)
 
 	# Cabeça sempre nivelada: o cesto só acompanha devagar a mudança de pose.
-	var head := _head_height(pose) * squash.y
+	var head := _head_height(pose)
 	_head = head if delta <= 0.0 else lerpf(_head, head, 1.0 - exp(-18.0 * delta))
 	_basket_x = px
 	_basket_y = ground_px() - hop - _head + SINK

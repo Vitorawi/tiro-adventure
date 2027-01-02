@@ -1707,20 +1707,13 @@ func _layout_actors() -> void:
 		foot.x += sin(_time * 38.0) * 1.6 * k
 	if _time < _stumble_until:
 		foot.x += 12.0 * k * clampf((_stumble_until - _time) / 0.55, 0.0, 1.0)
-	# Esticar no pulo, achatar no pouso, encolher ao abaixar (sem movimento reduzido: tudo igual).
+	# Falta desenhar o Tiro abaixado deste passeio antigo (Dentinhos em diante): por enquanto ele encolhe.
 	var sx := 1.0
 	var sy := 1.0
 	if not Motion.reduced:
 		if _duck_left > 0.0:
 			sx = 1.12
 			sy = 0.62
-		elif _time < _land_until:
-			var squash := clampf((_land_until - _time) / 0.14, 0.0, 1.0)
-			sx = 1.0 + 0.14 * squash
-			sy = 1.0 - 0.14 * squash
-		elif _h > 0.05 and _vy > 0.0:
-			sx = 0.94
-			sy = 1.08
 	elif _duck_left > 0.0:
 		sx = 1.1
 		sy = 0.62

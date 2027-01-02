@@ -76,9 +76,6 @@ func _process(delta: float) -> void:
 	if Motion.reduced or not is_visible_in_tree():
 		return
 	_clock += delta
-	if known:
-		var breath := (1.0 - cos(_clock * TAU / 2.4)) / 2.0
-		_dog.scale = Vector2(1.0 + 0.012 * breath, 1.0 - 0.015 * breath)
 	if not busy():
 		return
 	_left -= delta

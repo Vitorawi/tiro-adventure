@@ -1433,11 +1433,6 @@ func _render_fetcher(view: Dictionary, fetcher: Dictionary, alpha: float, delta:
 				7.0 * delta, (TROT_FPS if trot else GALLOP_FPS) * delta)
 	else:
 		view.phase = float(view.phase) + delta * (20.0 if float(view.cheer) > 0.0 else 10.0)
-	if moving != bool(view.get("was_moving", false)):
-		view["was_moving"] = moving
-		view["punch"] = 1.0
-		view["punch_start"] = moving
-	view["punch"] = maxf(0.0, float(view.get("punch", 0.0)) - delta * 6.0)
 	# De lado, vindo ou indo: só troca quando o outro movimento domina com folga (mesma fase nos três).
 	var way := str(view.get("way", "front"))
 	if moving:
@@ -1526,15 +1521,11 @@ func _render_fetcher(view: Dictionary, fetcher: Dictionary, alpha: float, delta:
 	body.scale = Vector2.ONE / PPU * float((_art.get(name, {}) as Dictionary).get("k", 1.0))
 	if friend:
 		body.scale = Vector2.ONE * (78.0 / float(texture.get_height()))
-	# Um achatadinho ao arrancar e ao frear.
-	var punch := 0.0 if reduced else sin(float(view.get("punch", 0.0)) * PI) * (0.1 if bool(view.get("punch_start", false)) else 0.13)
-	body.scale *= Vector2(1.0 + punch, 1.0 - punch)
 	node.position = at + Vector2(0, hop * s)
 	node.scale = Vector2(s, s)
 	node.z_index = depth(z) + 8
 	if friend and head_ball.visible:
 		head_ball.position = Vector2(-30.0 if flip else 30.0, -40.0)
-	body.rotation = 0.0
 	# A próxima bolinha que ele entrega é a bolona: já vem enorme na boca.
 	var big := carrying and bool(run.get("_giant_next"))
 	var unit := body.scale.y * PPU
@@ -1550,14 +1541,13 @@ func _render_fetcher(view: Dictionary, fetcher: Dictionary, alpha: float, delta:
 			mouth.x = -mouth.x
 		mouth *= unit
 	if big:
-		# A bolona na boca: enorme, e ele vem cambaleando.
+		# A bolona na boca: enorme, rolando de um lado para o outro.
 		head_ball.visible = true
 		head_ball.z_index = 1
 		head_ball.scale = Vector2.ONE * 2.1 * BALL_FIT / PPU
 		var side := mouth.x + (-9.0 if flip else 9.0) if name.begins_with("tiro_side") else (mouth.x if behind else (-42.0 if flip else 42.0))
 		head_ball.position = Vector2(side, (mouth.y - 8.0 if behind else -52.0) + sin(time * 14.0) * 3.0)
 		head_ball.rotation = time * 0.6
-		body.rotation = sin(time * 9.0) * (0.04 if reduced else 0.13)
 	else:
 		head_ball.rotation = 0.0
 		head_ball.scale = Vector2.ONE * BALL_FIT / PPU

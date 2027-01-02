@@ -76,7 +76,6 @@ func come(done := Callable()) -> void:
 	_play("run")
 	_anim.run(&"way", 430.0, func(p: float) -> void: _body.position = Vector2(lerpf(away, HOME, p), 0.0), HomeAnim.EASE_OUT, 90.0, func() -> void:
 		_rest()
-		_squash(320.0)
 		if done.is_valid():
 			done.call())
 
@@ -112,18 +111,13 @@ func paw() -> void:
 
 
 func chew() -> void:
-	_rest()
-	_anim.run(&"squash", 640.0, func(p: float) -> void:
-		_body.scale = HomeAnim.keys([0.0, 0.2, 0.4, 0.6, 0.8, 1.0], [Vector2.ONE, Vector2(1.09, 0.92), Vector2(0.95, 1.05), Vector2(1.09, 0.92), Vector2(0.95, 1.05), Vector2.ONE], p))
+	if here and _mode != "run":
+		_play("paw")
 
 
 ## A boca, na tela: para onde a comida voa.
 func mouth() -> Vector2:
 	return get_global_transform() * (_body.position + _dog.point("paw_0", "mouth"))
-
-
-func _squash(ms: float) -> void:
-	_anim.run(&"squash", ms, func(p: float) -> void: _body.scale = BagCell.squash(p))
 
 
 func _play(mode: String) -> void:

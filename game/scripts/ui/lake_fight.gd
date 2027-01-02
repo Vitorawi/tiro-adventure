@@ -484,11 +484,11 @@ func _events() -> void:
 				_squash_v += 4.0
 			"red":
 				_squash_v += 6.0
-				pup.kick(6.0, 1.5)
+				pup.kick(6.0)
 			"letgo":
 				_burst(LakePen.SUN, 10)
 				_squash_v -= 4.0
-				pup.kick(-7.0, 1.6)
+				pup.kick(-7.0)
 			"perfect":
 				_perfect = 0.6
 				_burst(LakePen.SUN, 10)
@@ -503,7 +503,7 @@ func _events() -> void:
 			"pump":
 				_tap_at = scene.clock
 				_bend_v += 7.0
-				pup.kick(7.0, -1.6)
+				pup.kick(7.0)
 				_super = 0.3
 				_fish_v -= 260.0
 				_jolt = 1.0
@@ -537,7 +537,7 @@ func _events() -> void:
 				_knot = 1.2
 				_why = str(e.why)
 				scene.shake = maxf(scene.shake, 0.4)
-				pup.kick(-10.0, 2.4)
+				pup.kick(-10.0)
 				_falls.append({"x": _knot_x(int(e.knots)), "y": scene.top + 24.0, "vx": 30.0, "vy": -90.0, "t": 0.0})
 			"goal":
 				_burst(LakePen.GOOD, 10)
@@ -923,13 +923,12 @@ func _animate(delta: float) -> void:
 ## O que o Tiro faz agora: pose, carga da vara e jeito do corpo. Na briga a vara está sempre na boca dele.
 func _tiro_want(delta: float) -> Dictionary:
 	var pup := scene.pup
-	var w := {"rod": _rod, "hold": "mouth", "pose": "pull_3", "load": 0.05, "tail": [5.0, 5.0, 4.0], "swap": 0.1}
+	var w := {"rod": _rod, "hold": "mouth", "pose": "pull_3", "load": 0.05, "tail": [5.0, 5.0, 4.0]}
 	var pull := clampf(_bend, 0.0, 1.2)
 	var hot := duel.danger()
 	if duel.state == "won":
 		if pup.hop_t > 0.36 and not scene.reduced:
 			pup.hop(20.0)
-			pup.kick(0.0, 2.0)
 		w.merge({"hold": "holder", "pose": "joy", "load": 0.7, "tail": [19.0, 15.0, 0.0]}, true)
 	elif duel.state == "lost":
 		w.merge({"hold": "holder", "pose": "sad", "load": 0.0, "tail": [1.5, 3.0, -9.0]}, true)
@@ -940,26 +939,26 @@ func _tiro_want(delta: float) -> Dictionary:
 		var pose := "pull_1"
 		if k > 0.0:
 			pose = "super" if duel.pump_count % 2 == 1 else "pull_2"
-		w.merge({"pose": pose, "swap": 0.05, "dx": -7.0 * k, "load": 0.5 + 0.55 * k, "tail": [13.0, 8.0, 12.0]}, true)
+		w.merge({"pose": pose, "load": 0.5 + 0.55 * k, "tail": [13.0, 8.0, 12.0]}, true)
 	elif _super > 0.0:
-		w.merge({"pose": "super", "dx": -6.0, "load": 1.0, "tail": [15.0, 7.0, 14.0]}, true)
+		w.merge({"pose": "super", "load": 1.0, "tail": [15.0, 7.0, 14.0]}, true)
 	elif hot > 0:
 		if duel.holding:
 			w.merge({"pose": "drag", "x": 86.0, "load": 0.95 + 0.3 * duel.heat, "shake": 0.7, "tail": [17.0, 5.0, 12.0]}, true)
 		else:
-			w.merge({"lean": -0.05, "load": 0.1, "tail": [9.0, 6.0, 8.0]}, true)
+			w.merge({"load": 0.1, "tail": [9.0, 6.0, 8.0]}, true)
 	elif duel.phase == "wait":
 		pass
 	elif not duel.holding:
-		w.merge({"lean": 0.05, "load": 0.0, "tail": [4.0, 5.0, 0.0]}, true)
+		w.merge({"load": 0.0, "tail": [4.0, 5.0, 0.0]}, true)
 	elif duel.on:  # puxa em ondas: a cabeça vai para trás e volta
 		_heave += delta * (5.0 + 2.0 * duel.pull)
 		var p := 0.5 - 0.5 * cos(_heave)
 		var hard := pull > 0.55
 		var pose := "pull_0" if p < 0.36 else ("pull_2" if hard and p > 0.78 else "pull_1")
-		w.merge({"pose": pose, "dx": -3.0 * p, "dy": 0.0 if hard else 4.0 * p, "load": 0.28 + 0.5 * pull + 0.2 * p, "tail": [8.0, 7.0, 8.0]}, true)
+		w.merge({"pose": pose, "load": 0.28 + 0.5 * pull + 0.2 * p, "tail": [8.0, 7.0, 8.0]}, true)
 	else:
-		w.merge({"pose": "pull_0", "lean": 0.07, "load": 0.25 + 0.6 * duel.heat, "tail": [6.0, 5.0, 4.0]}, true)
+		w.merge({"pose": "pull_0", "load": 0.25 + 0.6 * duel.heat, "tail": [6.0, 5.0, 4.0]}, true)
 	return w
 
 

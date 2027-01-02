@@ -847,13 +847,10 @@ func _draw_run() -> void:
 	var tilt := 0.0 if Motion.reduced else clampf(_dog_vx * 0.1, -0.25, 0.25)
 	var foot := base + Vector2(0, height * 0.5)
 	if _arc_t < _dizzy_until or air:
-		var stretch := Vector2(0.94, 1.08) if air and not Motion.reduced else Vector2.ONE
-		_run_dog.draw(_stage, "dizzy" if _arc_t < _dizzy_until else "air", foot - Vector2(0, lift), k, false, tilt, stretch, _tiro_alpha())
+		_run_dog.draw(_stage, "dizzy" if _arc_t < _dizzy_until else "air", foot - Vector2(0, lift), k, false, tilt, _tiro_alpha())
 	else:
-		# Corrida de costas; achata um pouquinho logo depois de pousar.
-		var land := clampf((_arc_t - _land_at) / 0.16, 0.0, 1.0)
-		var squash := Vector2.ONE if Motion.reduced else Vector2(1.0 + 0.12 * (1.0 - land), 1.0 - 0.14 * (1.0 - land))
-		_run_dog.draw(_stage, "back_%d" % (0 if Motion.reduced else step), foot, k, false, tilt, squash, _tiro_alpha())
+		# Corrida de costas.
+		_run_dog.draw(_stage, "back_%d" % (0 if Motion.reduced else step), foot, k, false, tilt, _tiro_alpha())
 	# Letras T-I-R-O já pegas, no canto de cima do palco.
 	var tile := 26.0 * k
 	for i in rules.letters.size():
@@ -1010,20 +1007,16 @@ func _draw_air() -> void:
 	var foot := base + Vector2(0, 50.0 * k - lift)
 	var alpha := _tiro_alpha()
 	var pose := "jump_0"
-	var squash := Vector2.ONE
 	if _arc_t < _dizzy_until or (holding and not air):
 		# Tonto, ou sentadinho com o que pegou na boca.
 		pose = "dizzy" if _arc_t < _dizzy_until else "hold"
 	elif air and not Motion.reduced:
-		# Pulo em quadros: sobe esticando, no alto abre as patas, cai e achata ao pousar.
+		# Pulo em quadros: sobe esticando, no alto abre as patas, cai e dobra as patas ao pousar.
 		var p := since / js
 		pose = "jump_%d" % (2 if p < 0.16 else (3 if p < 0.62 else (4 if p < 0.9 else 5)))
 	elif since < js + 0.14 and not Motion.reduced:
 		pose = "jump_6"
-	elif not Motion.reduced:
-		var breath := sin(_time * 3.4) * 0.025
-		squash = Vector2(1.0 - breath * 0.5, 1.0 + breath)
-	var xf := _air_dog.draw(_stage, pose, foot, k, false, 0.0, squash, alpha)
+	var xf := _air_dog.draw(_stage, pose, foot, k, false, 0.0, alpha)
 	if holding and pose != "dizzy":
 		var hold := _yard_tex(_air_file(_held))
 		var dest := Vector2(38.0, 38.0 * hold.get_height() / hold.get_width()) * k

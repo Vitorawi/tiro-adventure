@@ -53,19 +53,13 @@
       "pull_3": "lake_pull_3",
       "super": "lake_super",
       "drag": "lake_drag",
-      "wag_tail": "lake_wag_tail",
-      "curious_tail": "lake_curious_tail",
-      "watch_tail": "lake_watch_tail",
-      "alert_tail": "lake_alert_tail",
-      "joy_tail": "lake_joy_tail",
-      "proud_tail": "lake_proud_tail",
-      "sad_tail": "lake_sad_tail",
-      "pull_0_tail": "lake_pull_0_tail",
-      "pull_1_tail": "lake_pull_1_tail",
-      "pull_2_tail": "lake_pull_2_tail",
-      "pull_3_tail": "lake_pull_3_tail",
-      "super_tail": "lake_super_tail",
-      "drag_tail": "lake_drag_tail"
+      "tail_%d": ["lake_tail_%d", 8],
+      "wag_blink": "lake_wag_blink",
+      "curious_blink": "lake_curious_blink",
+      "watch_blink": "lake_watch_blink",
+      "alert_blink": "lake_alert_blink",
+      "sad_blink": "lake_sad_blink",
+      "pull_0_blink": "lake_pull_0_blink"
     }
   },
   "bag": {
@@ -98,7 +92,7 @@
     "pivot": "head",
     "poses": {
       "tiro_run_%d": ["run_%d", 8],
-      "tiro_idle_%d": ["idle_%d", 2],
+      "tiro_idle_%d": ["idle_%d", 2], "tiro_idle_blink": "idle_0_blink",
       "tiro_dizzy": "dizzy",
       "tiro_ouch": "ouch",
       "tiro_pour": "pour",
@@ -140,7 +134,7 @@
   "trick": {
     "k": 0.936,
     "poses": {
-      "sit_%d": ["sit_%d", 8],
+      "sit_0_blink": "sit_0_blink", "sit_%d": ["sit_%d", 8],
       "paw_%d": ["paw_%d", 6],
       "paw_6": "paw_2",
       "paw_7": "paw_7",
