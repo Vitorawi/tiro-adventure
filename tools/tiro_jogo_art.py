@@ -30,6 +30,8 @@ ANGLE = {"stay_toss": 0}
 # Bandana um pouco mais embaixo (px no desenho) onde ela cobria a boca; todo chapéu assenta SINK px no pelo.
 DROP = {"sit_0": 40, "sit_1": 40, "sit_2": 40, "sit_3": 40, "sit_5": 24, "sit_6": 24, "sit_7": 24, "paw_0": 30, "paw_1": 24}
 SINK = 20
+# Folhas em que o gerador soltou estrelinhas em volta do cachorro: só o corpo vale.
+ALONE = {("faces", "clumsy")}
 
 
 def old_points() -> dict:
@@ -41,19 +43,30 @@ def old_points() -> dict:
     return out
 
 
-def grab(sheet: str) -> dict:
+def grab(sheet: str, cells: list, alone: list = []) -> dict:
+    """Separa os cachorros da folha. Vale a ORDEM na fileira, não a grade: quem passa um pouco da linha continua inteiro."""
     rgba = np.array(Image.open(SRC / f"{sheet}.webp").convert("RGBA"))
     solid = rgba[..., 3] > 40
     lab, n = nd.label(solid)
     h, w = solid.shape
     idx = range(1, n + 1)
     area, mid = nd.sum(solid, lab, idx), nd.center_of_mass(solid, lab, idx)
-    cells = {}
+    dogs = [i for i in range(n) if area[i] > 0.25 * max(area)]
+    owner = {}
+    for row in (0, 1):
+        line = sorted((i for i in dogs if int(mid[i][0] // (h / 2)) == row), key=lambda i: mid[i][1])
+        want = sorted(c for c in cells if c // 4 == row)
+        if len(line) != len(want):
+            raise SystemExit(f"{sheet}: fileira {row + 1} tem {len(line)} cachorros separados e devia ter {len(want)}")
+        owner.update(zip(line, want))
+    parts = {c: [] for c in cells}
     for i in range(n):
-        if area[i] >= 300:
-            cells.setdefault(int(mid[i][1] // (w / 4)) + 4 * int(mid[i][0] // (h / 2)), []).append(i + 1)
+        if area[i] >= 300:   # pedaço solto (biscoito, borboleta) fica com o cachorro mais perto
+            near = i if i in owner else min(owner, key=lambda d: np.hypot(mid[d][0] - mid[i][0], mid[d][1] - mid[i][1]))
+            if near == i or owner[near] not in alone:
+                parts[owner[near]].append(i + 1)
     out = {}
-    for cell, labels in cells.items():
+    for cell, labels in parts.items():
         mask = nd.binary_dilation(np.isin(lab, labels), iterations=3)
         part = rgba.copy()
         part[..., 3] = np.where(mask & (part[..., 3] > 16), part[..., 3], 0)
@@ -81,12 +94,13 @@ def main() -> None:
     plan = json.loads((ART / "pranchas.json").read_text())   # gravado por tiro_jogo_pranchas.py
     OUT.mkdir(parents=True, exist_ok=True)
     old = old_points()
+    by_hand = json.loads((ART / "pontos_pose.json").read_text())
     sheets = {}
     for pose, cell in plan.items():
         sheets.setdefault(cell["sheet"], {})[pose] = cell
     images = {}
     for sheet, poses in sheets.items():
-        found = grab(sheet)
+        found = grab(sheet, [c["cell"] for c in poses.values()], [c["cell"] for p, c in poses.items() if (sheet, p) in ALONE])
         boxes = {pose: found[c["cell"]].getbbox() for pose, c in poses.items()}
         for pose, c in poses.items():
             im, at, d = hole(found[c["cell"]]) if sheet == "front" else (found[c["cell"]], None, 0)
@@ -131,6 +145,12 @@ def main() -> None:
                 spot = [round(M + fx * size[0]), round(M + fy * size[1])]
                 if key in ("hat", "neck"):
                     entry[key]["x"], entry[key]["y"] = spot
+                else:
+                    entry[key] = spot
+            # Medidos à mão no desenho novo: [x, y] ou, no chapéu e na bandana, [x, y, ângulo].
+            for key, spot in by_hand.get(pose, {}).items():
+                if key in ("hat", "neck"):
+                    entry[key].update(zip(("x", "y", "angle"), spot))
                 else:
                     entry[key] = spot
             if "hat" in entry:

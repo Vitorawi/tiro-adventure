@@ -125,6 +125,18 @@
       "down_%d": ["down_%d", 8]
     }
   },
+  "icon": {
+    "k": 1.0,
+    "poses": {
+      "sit": "sit_0",
+      "paw": "paw_4",
+      "lie_down": "down_3",
+      "roll": "roll_3",
+      "spin": "spin_2",
+      "jump": "jump_3",
+      "talk": "talk_5"
+    }
+  },
   "trick": {
     "k": 0.936,
     "poses": {

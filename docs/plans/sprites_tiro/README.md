@@ -32,6 +32,24 @@ nem crie um desenho dele só para uma tela: use uma pose que já existe ou acres
 - **Outro cachorro:** uma entrada nova em `dogs`, com as mesmas chaves, e `active`.
 - `DogArt.problems()` (testes `dog_art_test` e `content_test`) acusa pose ou arquivo que falta.
 
+## Receita das folhas (desenhos refeitos em 02/01/2027)
+
+Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência sempre". O desenho antigo nunca é referência de aparência.
+
+- Scenario, modelo `model_openai-gpt-image-2-5-sunburst`, 2304×1536, qualidade média, fundo transparente (5 a 6 CU por folha). Três imagens:
+  1. a home com a opção escolhida (`asset_Xpt5dS21BmxkoLA3N5NXawki`) e 2. a prova aprovada (`asset_4ZCFaLHxDa83xSVDTeCRtKXq`), as únicas
+  que mandam na aparência; 3. um guia cinza e borrado, só para pose, direção, posição e altura.
+- Pedir: filhote terrier peludo, costas pretas, cara, peito e patas dourados, tufo no alto, sem chapéu, lenço ou coleira, grade 4×2.
+- Sem o borrão, o modelo copia a cara do desenho antigo.
+- Pontos de boca, chapéu e bandana postos à mão: `tools/art/tiro/jogo/pontos_pose.json`; pé, rabo e lábio do cozinheiro e da pesca em
+  `pontos_extra.json`. Folha refeita muda a posição: confira com `python3 tools/tiro_jogo_art.py --folha <pasta>`.
+
+## Figura de cada truque
+
+`DogArt.trick_icon("sit")` é a figura usada em pedidos, prêmios, Caderno e crescer (cena `icon` do `dog_scenes.json`). Nas tabelas:
+`"@trick:sit"` (`quest_art.json`) e `"trick:sit"` (`codex.json`). Os `ui/trick/menu_<truque>.png` não existem mais. Só o aviso
+"Truque novo: Rola!" é um arquivo (`missions/open_rola.png`), feito da mesma pose por `tools/missoes_art.py`.
+
 ## O que ainda falta
 
 - De Dentinhos em diante os joguinhos ainda mostram o bebê (`game: "puppy"`), como já era.
