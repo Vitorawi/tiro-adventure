@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-- **02/01/2027, versão 0.1.9 preparada (branch `claude/project-thread-q81tfg`, NÃO enviada: espera o OK do Vitor):** junta o alto da cozinha, o Tiro do Caderno, os truques animados, o Dentinhos novo e a corrida em três pistas. Na fase Dentinhos a corrida ainda mostra o bebê (`"only": "puppy"` na cena `run` de `dog_scenes.json`; tirar quando as oito poses `run2_*` existirem). `growth_visual_test` falha só porque o Dentinhos ilustrado da home ainda não veste roupas nem usa o shader pixel.
+- **02/01/2027, versão 0.1.9 preparada (branch `claude/project-thread-q81tfg`, NÃO enviada: espera o OK do Vitor):** junta o alto da cozinha, o Tiro do Caderno, os truques animados, o Dentinhos novo e a corrida em três pistas. O Dentinhos já veste as roupas na home, faz os seis truques com quadros desenhados e corre de costas na corrida.
 
 - **02/01/2027, treino e show de truques mais profissionais (branch `claude/project-thread-gpvzhp`, não publicado):** cada truque é um clipe desenhado, o Tiro pisa na plataforma, fundos limpos. Ver o último parágrafo do `CLAUDE.md`. Falta: o Vitor ver e juntar à próxima versão.
 - **02/01/2027, corrida do quintal em três pistas (branch `claude/project-thread-71pvwn`, não publicado):** pronta com aula, 10 níveis e encaixe no caminho. Ver `docs/plans/corrida/01_JOGO.md`. Falta: o Vitor ver, o iPhone de verdade e as outras fases do Tiro.
