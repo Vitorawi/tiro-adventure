@@ -16,6 +16,10 @@ testar no aparelho como app de verdade e, mais tarde, para publicar na App Store
 - **Fonte de perto:** é a mesma página da Web. `tools/ios/fonte.py` põe os arquivos dentro do app e
   `tools/ios/FonteDePerto.swift` abre um navegador embutido por cima do jogo. Os dois conversam por arquivos em
   `Documents/fonte` (`pedido` e `resposta`). Se a cena não abrir, o jogo avisa e deixa tocar de novo.
+- **Tela de carregamento:** `tools/ios/Abertura.swift` repete a tela da Web (`docs/DEPLOY.md`) por cima do jogo, desde o
+  primeiro instante até a home aparecer. O jogo escreve em `Documents/abertura` a `fase` (qual desenho mostrar na próxima
+  vez) e `pronto` (depois do primeiro quadro). Sem aviso, ela sai sozinha em 60 s. `tools/ios/simulador.sh` filma as duas
+  aberturas.
 
 ## Uma vez só: ligar a conta da Apple
 

@@ -41,6 +41,8 @@ padrão de entrada**, também ao trocar o padrão ou excluir slots. A chave
 Sem dica, fase desconhecida ou armazenamento indisponível, usa a caixinha;
 o save continua exclusivamente no IndexedDB. Não há mudança no formato do save.
 
+O app de iPhone repete esta tela em `tools/ios/Abertura.swift`: mudou aqui, mude lá.
+
 Fontes PNG/prompts em `tools/art/loading/`; derivados leves em `game/web/loading/`
 (os sete WebPs somam cerca de 780 KiB). `tools/prepare_loading_art.py` requer
 Pillow e só precisa rodar se a arte mudar; preserva as fontes, recorta margens
