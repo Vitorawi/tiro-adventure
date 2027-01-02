@@ -297,7 +297,6 @@ func _build_scene() -> void:
 	_light = Node2D.new()
 	_light.name = "CeremonyLight"
 	_light.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_light.draw.connect(_draw_light)
 	_room.add_child(_light)
 	_halo = Sprite2D.new()
 	_halo.texture = art("burst")
@@ -375,7 +374,7 @@ func _process(delta: float) -> void:
 	_frame()
 	_marks.queue_redraw()
 	_light.visible = _shine > 0.0
-	_light.queue_redraw()
+	_pose_light()
 	_bg.modulate = Color.WHITE.lerp(Color(0.80, 0.70, 0.66), _shine)  # a luz dele manda na sala, sem apagar tudo
 
 
@@ -416,20 +415,12 @@ func _draw_marks() -> void:
 			_marks.draw_polyline(points, INK, 7.0, true)
 
 
-## A luz em volta dele: um clarão que gira devagar e uma coluna macia subindo do chão.
-func _draw_light() -> void:
+## A luz em volta dele: um clarão que gira devagar e respira.
+func _pose_light() -> void:
 	if _shine <= 0.0:
 		return
 	var tall := _dog.height
 	var mid := _dog.position - Vector2(0, tall * 0.5 + _dog.lift)
-	var wide := tall * 0.62
-	var top := Vector2(0, -tall * 1.9)
-	for layer_index in 4:
-		var w := wide * (1.0 - layer_index * 0.2)
-		var low := Color(1.0, 0.9, 0.55, 0.20 * _shine)
-		var none := Color(1.0, 0.9, 0.55, 0.0)
-		_light.draw_polygon([_dog.position + Vector2(-w, 0), _dog.position + Vector2(w, 0), _dog.position + Vector2(w * 0.8, 0) + top, _dog.position + Vector2(-w * 0.8, 0) + top],
-			[low, low, none, none])
 	_halo.position = mid
 	_halo.rotation = _clock * 0.45
 	_halo.scale = Vector2.ONE * tall * 2.5 * (1.0 + 0.05 * sin(_clock * 7.0)) / _halo.texture.get_width()
@@ -698,7 +689,7 @@ func _ring() -> void:
 
 
 func _swirl() -> void:
-	var kinds := ["leaf_1", "spark_small", "heart_small", "leaf_2", "spark_big", "leaf_3"]
+	var kinds := ["leaf_1", "spark_small", "heart_small", "leaf_1", "spark_big", "leaf_1"]
 	for i in 30:
 		var bit := {"art": art(kinds[i % kinds.size()]), "at": DOOR - Vector2(0, 10), "orbit": randf_range(150, 250), "turn": TAU * i / 7.0, "rise": randf_range(360, 620),
 			"size": randf_range(34, 58), "spin": randf_range(-2.5, 2.5), "life": randf_range(1.5, 2.1), "late": i * 0.055}
@@ -708,7 +699,7 @@ func _swirl() -> void:
 func _burst() -> void:
 	for i in 22:
 		var angle := -PI * (0.08 + 0.84 * i / 21.0)
-		_back_fx.add({"art": art(["heart_big", "spark_big", "leaf_1", "heart_small", "leaf_3"][i % 5]), "at": DOOR - Vector2(0, 150), "v": Vector2(cos(angle), sin(angle)) * randf_range(500, 860),
+		_back_fx.add({"art": art(["heart_big", "spark_big", "leaf_1", "heart_small", "leaf_1"][i % 5]), "at": DOOR - Vector2(0, 150), "v": Vector2(cos(angle), sin(angle)) * randf_range(500, 860),
 			"drag": 0.16, "g": 520.0, "size": randf_range(38, 62), "spin": randf_range(-4, 4), "life": randf_range(1.0, 1.5)})
 
 
