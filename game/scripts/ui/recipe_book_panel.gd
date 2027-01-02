@@ -14,7 +14,7 @@ extends Control
 
 const KEY := "recipe_book"
 const WIDE := 360.0
-const MIN_TALL := 737.0
+const MIN_TALL := 763.0
 const RACK_H := 90.0
 const CRATE_H := 194.0
 const BOTTOM := 276.0  # prateleira e caixa, até a barra
@@ -301,7 +301,7 @@ func _layout() -> void:
 	_v = size / zoom
 	_canvas.scale = Vector2.ONE * zoom
 	_canvas.size = _v
-	_box_y = _v.y - 78.0 - BOTTOM
+	_box_y = _v.y - ScreenBar.tall(_v.x) - BOTTOM
 	_make_place()
 	if not again:
 		_make_rack()
@@ -424,15 +424,12 @@ func _make_crate() -> void:
 func _make_bar() -> void:
 	_bar.name = "KitchenTabs"
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var art := SeedBox.pic(_bar, HomeUi.tex("tabbar"), Rect2(), "Board")
-	art.stretch_mode = TextureRect.STRETCH_SCALE
+	ScreenBar.art(_bar)
 	for data: Dictionary in KitchenPanel.kitchen_tabs():
 		var id := str(data.id)
-		var button := NotebookKit.tap(_bar, str(data.node), Rect2(0, 3, 70, 74), _on_tab.bind(id))
+		var button := NotebookKit.tap(_bar, str(data.node), Rect2(0, 0, 84, 100), _on_tab.bind(id))
 		_tabs[id] = KitchenPanel.tab_face(button, data)
-		(_tabs[id].on as Control).visible = id == "book"
-		(_tabs[id].off as Control).visible = id != "book"
-		button.set_meta("selected", id == "book")
+		(_tabs[id].tab as ScreenTab).set_on(id == "book")
 	if _tabs.has("skills"):
 		_tabs.skills.seal.call("show_fresh", KitchenSkills.unseen() != "")
 
@@ -449,17 +446,9 @@ func _place_parts() -> void:
 	(_types.get_node("View") as Control).clip_contents = false  # o brilho do escolhido passa da prateleira
 	_types.layout()
 	_crate.position = Vector2(_v.x / 2.0 - 178.0, _box_y + RACK_H + 6.0)
-	_bar.position = Vector2(0, _v.y - 78.0)
-	(_bar.get_node("Board") as Control).size = Vector2(_v.x, 112)
-	var gap := minf(104.0, (_v.x - 8.0) / _tabs.size())
-	var i := 0
-	for id: String in _tabs:
-		var button := _tabs[id].button as Button
-		button.size.x = minf(KitchenPanel.TAB_W, gap)
-		button.pivot_offset = button.size / 2.0
-		button.position.x = _v.x / 2.0 + (i - (_tabs.size() - 1) / 2.0) * gap - button.size.x / 2.0
-		(_tabs[id].face as Control).position.x = (button.size.x - KitchenPanel.TAB_W) / 2.0
-		i += 1
+	_bar.position = Vector2(0, _v.y - ScreenBar.tall(_v.x))
+	(_bar.get_node("Board") as Control).size = Vector2(_v.x, ScreenBar.tall(_v.x))
+	ScreenBar.place(_tabs.values().map(func(one: Dictionary) -> ScreenTab: return one.tab), _v.x)
 
 
 func _make_say() -> void:
@@ -482,7 +471,7 @@ func _enter() -> void:
 	_anim.run(&"rack", 420, func(p: float) -> void: _rack.position.y = _box_y + 220.0 * (1.0 - p), RISE, 40.0)
 	_anim.run(&"crate", 440, func(p: float) -> void: _crate.position.y = _box_y + RACK_H + 6.0 + 220.0 * (1.0 - p), RISE, 0.0)
 	if not _over_kitchen:
-		_anim.run(&"bar", 400, func(p: float) -> void: _bar.position.y = _v.y - 78.0 + 130.0 * (1.0 - p), RISE, 60.0)
+		_anim.run(&"bar", 400, func(p: float) -> void: _bar.position.y = _v.y - ScreenBar.tall(_v.x) + 130.0 * (1.0 - p), RISE, 60.0)
 	_types.enter(0.16)
 	_goods.enter(0.12)
 	_pour_in(0.5)

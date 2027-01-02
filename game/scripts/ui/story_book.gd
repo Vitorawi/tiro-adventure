@@ -1,20 +1,16 @@
 class_name StoryBook
 extends Control
-## "História completa" no visual madeira ilustrada: janela por cima da tela inteira (fundo escurecido, tocar fora
-## fecha) com o quadro de madeira, a placa "História", o X redondo e um cartão por capítulo (concluído compacto,
+## "História completa" no visual madeira ilustrada: caixa fechada dos pop-ups (`PopBox`; tocar fora
+## fecha) com o título, o X no canto e um cartão por capítulo (concluído compacto,
 ## atual com barra e passos, futuros apagados com cadeado). Abre com `StoryBook.open()` (host: nó "Main").
 
-const FRAME_SIDE := 8.0
-const BORDER := 30.0
 const PAD := 12.0
-const CLOSE_PX := 40.0
-const CLOSE_HIT := 44.0
 const BOOK_NAME := "StoryBook"
 
-var _frame: NinePatchRect
+var _frame: Control
 var _scroll: ScrollContainer
 var _catcher: Control
-var _plaque: Control
+var _title: Label
 var _close: Button
 var _current_card: Control
 
@@ -31,6 +27,10 @@ static func open() -> StoryBook:
 	var book := StoryBook.new()
 	book.name = BOOK_NAME
 	host.add_child(book)
+	host.call("set_row2_blocker", BOOK_NAME, true)
+	book.tree_exited.connect(func() -> void:
+		if is_instance_valid(host) and host.is_inside_tree():
+			host.call("set_row2_blocker", BOOK_NAME, false))
 	return book
 
 
@@ -41,7 +41,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
 	dim.name = "Dim"
-	dim.color = Palette.SCRIM
+	dim.color = Color(0, 0, 0, 0)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(_dim_input)
 	add_child(dim)
@@ -51,7 +51,8 @@ func _ready() -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_frame = MissionUi.frame(holder, "frame", Vector4(BORDER, BORDER, BORDER, BORDER), "Frame", Vector4.ZERO, false)
+	_frame = PopBox.wood("Frame")
+	holder.add_child(_frame)
 	_catcher = Control.new()
 	_catcher.name = "Catcher"
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -70,20 +71,12 @@ func _ready() -> void:
 	_fill_chapters(list)
 	_close = BagUi.plain_button(close)
 	_close.name = "StoryClose"
-	_close.custom_minimum_size = Vector2(CLOSE_HIT, CLOSE_HIT)
-	var art := TextureRect.new()
-	art.texture = MissionUi.tex("close")
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_close.add_child(art)
-	art.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	art.offset_left = -CLOSE_PX / 2.0
-	art.offset_right = CLOSE_PX / 2.0
-	art.offset_top = -CLOSE_PX / 2.0
-	art.offset_bottom = CLOSE_PX / 2.0
-	_close.pressed.connect(func() -> void: Motion.bounce(art))
+	_close.size = Vector2.ONE * PopBox.CLOSE
+	PopBox.close_art(_close)
+	_close.pressed.connect(func() -> void: Motion.bounce(_close.get_child(0) as Control))
+	_title = MissionUi.text("História", PopBox.TITLE_PX, Palette.WOOD_INK, 0)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	holder.add_child(_title)
 	holder.add_child(_close)
 	resized.connect(_layout)
 	_layout()
@@ -106,38 +99,22 @@ func _dim_input(event: InputEvent) -> void:
 		close()
 
 
-func _bar_top() -> float:
-	var top := INF
-	var host := get_parent()
-	if host != null:
-		for node_name: String in ["TabBarArt", "TabBar"]:
-			var bar := host.find_child(node_name, true, false) as Control
-			if bar != null and bar.is_visible_in_tree():
-				top = minf(top, bar.get_global_rect().position.y)
-	return top if top != INF else size.y - 96.0
-
-
 func _layout() -> void:
 	if size.x <= 0.0:
 		return
-	var top := Hud.HEIGHT - 6.0
-	var bottom := _bar_top() - 2.0
-	var width := size.x - 2.0 * FRAME_SIDE
-	_frame.position = Vector2(FRAME_SIDE, top)
-	_frame.size = Vector2(width, bottom - top) * 3.0
-	_catcher.position = Vector2(FRAME_SIDE, top)
-	_catcher.size = Vector2(width, bottom - top)
-	var inner := BORDER + PAD
-	_scroll.position = Vector2(FRAME_SIDE + inner, top + inner)
-	_scroll.size = Vector2(width - 2.0 * inner, bottom - top - 2.0 * inner)
-	if _plaque != null:
-		_plaque.get_parent().remove_child(_plaque)
-		_plaque.free()
-	_plaque = MissionUi.plaque("História", roundf(width * 0.66))
-	_plaque.position = Vector2(roundf(size.x / 2.0 - _plaque.size.x / 2.0), top - _plaque.size.y / 2.0)
-	_catcher.get_parent().add_child(_plaque)
-	_catcher.get_parent().move_child(_close, -1)
-	_close.position = Vector2(FRAME_SIDE + width - CLOSE_HIT + 2.0, top - CLOSE_HIT / 2.0 - 4.0)
+	var area := FrameCard.area()
+	var width := PopBox.width(size.x)
+	var box := Rect2(roundf((size.x - width) / 2.0), area.x, width, area.y - area.x)
+	_frame.position = box.position
+	_frame.size = box.size
+	_catcher.position = box.position
+	_catcher.size = box.size
+	_title.position = box.position + Vector2(60, PopBox.EDGE + PopBox.TITLE_Y)
+	_title.size = Vector2(width - 120.0, PopBox.TITLE_H)
+	var side := PopBox.EDGE + PAD
+	_scroll.position = box.position + Vector2(side, PopBox.TOP + 6.0)
+	_scroll.size = Vector2(width - 2.0 * side, box.size.y - PopBox.TOP - 6.0 - side)
+	_close.position = box.position + PopBox.close_at(width)
 
 
 func _scroll_to_current() -> void:

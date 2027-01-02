@@ -337,7 +337,7 @@ func part_whole() -> void:
 	await create_timer(0.6).timeout
 	for spark: CanvasItem in (view.get("_sparks") as Dictionary).values():
 		spark.hide()
-	for id: String in ["Toast", "MomentNotice", "RecenterButton"]:
+	for id: String in ["TopNotice", "MomentNotice", "RecenterButton"]:
 		var extra := main.find_child(id, true, false) as CanvasItem
 		if extra != null:
 			extra.modulate.a = 0.0

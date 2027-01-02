@@ -24,7 +24,7 @@ func shot(shot_name: String, seconds: float = 0.0) -> void:
 		await wait(seconds)
 	# Os avisos do desbloqueio de teste não entram na foto (o de "não coube" fica).
 	if not shot_name.begins_with("k_"):
-		for node: Node in [main.find_child("Toast", true, false), main.find_child("MomentNotice", true, false)]:
+		for node: Node in [main.find_child("TopNotice", true, false), main.find_child("MomentNotice", true, false)]:
 			if node is CanvasItem:
 				(node as CanvasItem).visible = false
 	await RenderingServer.frame_post_draw

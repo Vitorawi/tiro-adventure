@@ -75,10 +75,10 @@ func _save(tag: String) -> void:
 func _toast_shot(tag: String, wait: float = 0.6) -> void:
 	await create_timer(wait).timeout
 	await _save(tag)
-	var toast := main.get_node("Toast") as Control
+	var toast := notice.call("node_on_screen") as Control
 	var screen := root.get_visible_rect().size
-	_check(toast.visible, "[%s] aviso não está na tela" % tag)
-	if not toast.visible:
+	_check(toast != null, "[%s] aviso não está na tela" % tag)
+	if toast == null:
 		return
 	var rect := toast.get_global_rect()
 	var tab_top: float = main.size.y + (main.get("_tab_art") as Control).offset_top
@@ -86,9 +86,8 @@ func _toast_shot(tag: String, wait: float = 0.6) -> void:
 	_check(rect.end.y <= tab_top + 0.5, "[%s] aviso sobrepõe a barra de abas" % tag)
 	_check(rect.size.y >= 43.5, "[%s] altura %.1f < 44" % [tag, rect.size.y])
 	_check(rect.position.x >= 0.0 and rect.end.x <= screen.x, "[%s] aviso fora da tela" % tag)
-	var text := main.find_child("ToastText", true, false) as Label
 	_check(text.get_visible_line_count() >= text.get_line_count(), "[%s] texto cortado" % tag)
-	print("[%s] %dx%d aviso %s '%s' toque=%s" % [tag, screen.x, screen.y, rect, text.text, toast.mouse_filter == Control.MOUSE_FILTER_STOP])
+	print("[%s] %dx%d aviso %s '%s' toque=%s" % [tag, screen.x, screen.y, rect, notice.call("text_on_screen"), toast.mouse_filter == Control.MOUSE_FILTER_STOP])
 
 
 func _run() -> void:

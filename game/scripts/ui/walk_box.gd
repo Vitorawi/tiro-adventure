@@ -10,7 +10,7 @@ extends Control
 const LevelUi := preload("res://scripts/ui/leash_level_ui.gd")
 const WIDTH := 352.0
 const HEIGHT := 530.0             # o tamanho do desenho da caixa (BOX em tools/passeios_menu_art.py)
-const BAR := 78.0                 # a barra de baixo, no lugar das abas
+const BAR := ScreenBar.TALL                 # a barra de baixo, no lugar das abas
 const SIDE := 20.0
 const INNER := WIDTH - SIDE * 2.0
 const SLOP := 12.0
@@ -677,7 +677,7 @@ func _make_bar() -> void:
 ## A madeira da barra vai de ponta a ponta da tela; os botões ficam no meio.
 func _place_bar(wide: float) -> void:
 	_bar_art.position.x = (WIDTH - wide) / 2.0
-	_bar_art.size = Vector2(wide, 112)
+	_bar_art.size = Vector2(wide, BAR)
 
 
 ## Treinar e Diário só quando existem; Sair sempre.
@@ -693,14 +693,14 @@ func _fill_foot() -> void:
 	if _diary == null and GameState.progress.feature_unlocked("walk_diary"):
 		list.append(["WalkDiaryButton", "Diário", PICS + "photo.png", open_diary])
 	list.append(["CloseBox", "Sair", KitchenPanel.KDIR + "tab_out.png", close])
-	const STEP := 104.0
+	var faces: Array = []
 	for i in list.size():
-		var x := WIDTH / 2.0 + (i - (list.size() - 1) / 2.0) * STEP - KitchenPanel.TAB_W / 2.0
-		var one := _plain(str(list[i][0]), Rect2(x, 3, KitchenPanel.TAB_W, 74), list[i][3])
+		var one := _plain(str(list[i][0]), Rect2(0, 0, 84, 100), list[i][3])
 		_foot.add_child(one)
-		(KitchenPanel.tab_face(one, {"id": "walk", "text": list[i][1], "icon": list[i][2]}).on as Control).visible = false
+		faces.append(ScreenBar.tab(one, str(list[i][1]), load(str(list[i][2])) as Texture2D))
 		if str(list[i][0]) == "WalkDiaryButton" and WalkDiaryBook.any_new():
-			Marks.pin_novelty(one, Vector2(KitchenPanel.TAB_W - 14.0, 12), 24.0)
+			Marks.pin_novelty(faces[i], Vector2(27, 13), 24.0)
+	ScreenBar.place(faces, WIDTH)
 
 
 # --- O diário ------------------------------------------------------------------------------

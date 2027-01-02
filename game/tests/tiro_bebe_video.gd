@@ -43,7 +43,7 @@ func _grab() -> void:
 func _frame() -> void:
 	if not is_instance_valid(main):
 		return
-	for id: String in ["Toast", "MomentNotice"]:
+	for id: String in ["TopNotice", "MomentNotice"]:
 		var notice := main.find_child(id, true, false) as CanvasItem
 		if notice != null:
 			notice.modulate.a = 0.0

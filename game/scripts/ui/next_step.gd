@@ -205,11 +205,16 @@ func holding() -> bool:
 
 ## Aviso na faixa: {text, icon, tone, tint}. Quem controla o tempo é o `Notice`.
 func show_notice(data: Dictionary) -> void:
-	var icon: Texture2D = data.icon
-	_notice = {"key": "notice:" + str(data.text), "item": icon, "text": str(data.text), "tone": str(data.get("tone", "")),
-		"tint": data.get("tint", TIRO_TINT), "notice": true}
-	_notice.merge(data.get("look", {}), true)
+	_notice = notice_content(data)
 	_sync()
+
+
+## O que a faixa mostra para um aviso `{text, icon, tone, tint, look}`; é a mesma conta aqui e na faixa por cima das telas.
+static func notice_content(data: Dictionary) -> Dictionary:
+	var content := {"key": "notice:" + str(data.text), "item": data.icon, "text": str(data.text), "tone": str(data.get("tone", "")),
+		"tint": data.get("tint", TIRO_TINT), "notice": true}
+	content.merge(data.get("look", {}), true)
+	return content
 
 
 func clear_notice() -> void:

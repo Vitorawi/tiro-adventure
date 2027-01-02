@@ -24,7 +24,7 @@ func _quiet() -> void:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer: (node as CanvasLayer).hide()
 	state._mark_all_seen()
-	for child: Node in main.find_children("Toast", "", true, false):
+	for child: Node in main.find_children("TopNotice", "", true, false):
 		(child as CanvasItem).hide()
 
 

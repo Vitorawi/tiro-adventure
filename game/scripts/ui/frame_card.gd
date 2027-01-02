@@ -1,13 +1,11 @@
 class_name FrameCard
 extends Control
-## Casca COMPACTA das janelas de comemoração, de prêmio e de compra no padrão "v2" (o mesmo do fogão, Livro de receitas,
-## Caderninho, Crescimento e Hoje): a moldura `cv_frame` com a placa de título no topo, o X redondo `cv_close` e o miolo creme,
-## mas do tamanho do CONTEÚDO (não tela cheia), centrada na vertical entre o HUD e a barra de abas, com a largura da tela − 8
-## (como o `FramePanel`). A moldura estica só a faixa do meio, então qualquer altura serve.
+## Casca das janelas de comemoração, de prêmio, de confirmação e de compra: a caixa fechada de todo pop-up (`PopBox`), do
+## tamanho do CONTEÚDO, no meio da tela entre o HUD e a barra de abas.
 ##
 ## Uso: `var card := FrameCard.new(titulo, on_close, com_x)`, `card.fit(altura_do_conteudo)`, monte o conteúdo dentro de
 ## `card.body` (um Control do tamanho do miolo creme menos a folga `PAD`) e posicione com `card.position = Vector2(x, FrameCard.rest_y(card.size.y))`.
-## Nós: `Art` (moldura), `RibbonTitle` (texto da placa, uma ou duas linhas, nunca abaixo de 14 px), `CloseButton` (X de 44 px
+## Nós: `Art` (a madeira), `RibbonTitle` (o título, uma ou duas linhas, nunca abaixo de 14 px), `CloseButton` (X de 44 px
 ## de toque) e `Body`. Nenhuma regra mora aqui.
 ##
 ## Peças estáticas para os corpos (todas a partir dos PNG `cv_*` do `CookV2`, reduzidos UMA vez para o tamanho de uso, então
@@ -15,18 +13,11 @@ extends Control
 ## `locked` = bloqueado, que ainda recebe o toque e explica), `pill` e `skin_chip` (pílulas com ícone + número), `card` (cartão
 ## `cv_card`/`cv_card_on`), `disc` (bolinha creme com ícone), `lock_icon`, `check_icon`, `dim`, `attach_bar` (barra fina de rolagem).
 
-const PAD := 8.0                  # folga entre o miolo creme e o conteúdo
+const PAD := 12.0                 # folga entre o miolo creme e o conteúdo
 const MIN_CONTENT := 80.0         # a moldura de 150 + 110 px da fonte não deixa o miolo menor que isso
-const MAX_WIDTH := 420.0
-const SOURCE_WOOD := 590.0        # largura da madeira na fonte (14..603)
-const SOURCE_ART := 618.0
-const SOURCE_LEFT := 14.0
 const TAP := 44.0
 const BAR_W := 8.0
-const TITLE_W := 150.0
-const TITLE_H := 38.0
 const TITLE_MIN := 14
-const TITLE_LIFT := 5.0           # a letra desta fonte fica baixa na linha: sobe para o meio exato da madeira da placa
 
 static var _scaled: Dictionary = {}
 static var _lock: Texture2D
@@ -35,7 +26,6 @@ static var _check: Texture2D
 var body: Control
 var on_close := Callable()
 var with_close := true
-var kf := 1.0
 
 var _title := ""
 var _width := 0.0
@@ -51,9 +41,8 @@ func _init(title_text: String = "", close_call: Callable = Callable(), close_vis
 	on_close = close_call
 	with_close = close_visible
 	_width = panel_width()
-	kf = _width / SOURCE_WOOD
 	name = "CardPanel"
-	mouse_filter = Control.MOUSE_FILTER_STOP  # o toque dentro da janela nunca chega ao fundo escurecido
+	mouse_filter = Control.MOUSE_FILTER_STOP  # o toque dentro da janela nunca chega ao fundo
 	body = Control.new()
 	body.name = "Body"
 	body.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -63,7 +52,8 @@ func _init(title_text: String = "", close_call: Callable = Callable(), close_vis
 
 
 func _ready() -> void:
-	_art = CookV2.box(self, "frame", _art_rect(), [0, CookV2.F_TOP_BAND, 0, CookV2.F_BOT_BAND], kf, "Art")
+	_art = PopBox.wood()
+	add_child(_art)
 	move_child(_art, 0)
 	_build_title()
 	if with_close:
@@ -79,26 +69,22 @@ static func screen() -> Vector2:
 
 
 static func panel_width() -> float:
-	return maxf(280.0, minf(screen().x - 8.0, MAX_WIDTH))
-
-
-static func _k() -> float:
-	return panel_width() / SOURCE_WOOD
+	return PopBox.width(screen().x)
 
 
 ## Do canto da madeira até o miolo creme (esquerda e direita).
 static func in_l() -> float:
-	return (CookV2.F_CREAM_L - CookV2.F_WOOD_L) * _k()
+	return PopBox.EDGE
 
 
-## Do topo da madeira (a placa) até o miolo creme.
+## Do topo da madeira até onde o conteúdo começa (embaixo do título).
 static func in_top() -> float:
-	return (CookV2.F_PLAQUE_BOT - 4) * _k()
+	return PopBox.TOP - PAD
 
 
 ## Do miolo creme até a borda de baixo da madeira.
 static func in_bot() -> float:
-	return (1400 - CookV2.F_CREAM_BOT) * _k()
+	return PopBox.EDGE
 
 
 ## Largura útil do corpo (miolo creme menos a folga dos dois lados).
@@ -147,21 +133,17 @@ func content_height() -> float:
 	return _content_h
 
 
-func _art_rect() -> Rect2:
-	return Rect2(-SOURCE_LEFT * kf, 0.0, SOURCE_ART * kf, size.y)
-
-
 func _layout() -> void:
 	if _art == null:
 		return
-	CookV2.place(_art, _art_rect())
+	_art.size = size
 	var body_w := inner_width()
 	body.position = Vector2(floorf((size.x - body_w) / 2.0), roundf(in_top() + PAD))  # inteiros: pixel art e texto nítidos
 	body.size = Vector2(body_w, maxf(0.0, roundf(size.y - in_top() - in_bot() - PAD * 2.0)))
 	if _ribbon != null:
-		_ribbon.position = Vector2(size.x / 2.0 - TITLE_W / 2.0 + 0.5, 41.0 * kf - TITLE_H / 2.0 - TITLE_LIFT)
+		_ribbon.position = Vector2(PopBox.EDGE + 26.0, PopBox.EDGE + PopBox.TITLE_Y)
 	if _close_button != null:
-		_close_button.position = Vector2(size.x - 20.0, 60.0 * kf) - Vector2(TAP, TAP) / 2.0
+		_close_button.position = PopBox.close_at(size.x)
 
 
 ## Troca o título da placa.
@@ -182,10 +164,10 @@ func _build_title() -> void:
 	_ribbon = Control.new()
 	_ribbon.name = "Ribbon"
 	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ribbon.size = Vector2(TITLE_W, TITLE_H)
+	_ribbon.size = Vector2(_width - 2.0 * (PopBox.EDGE + 26.0), PopBox.TITLE_H)
 	add_child(_ribbon)
 	# Cabe em uma linha; senão quebra em duas, sempre a partir de 20 px e nunca abaixo de 14.
-	_title_label = CookV2.txt(_ribbon, _title, Rect2(0, 0, TITLE_W, TITLE_H), 20, CookV2.PLAQUE_TEXT, HORIZONTAL_ALIGNMENT_CENTER, TITLE_MIN, 2, CookV2.PLAQUE_OUTLINE, 3, "RibbonTitle")
+	_title_label = CookV2.txt(_ribbon, _title, Rect2(Vector2.ZERO, _ribbon.size), PopBox.TITLE_PX, Palette.WOOD_INK, HORIZONTAL_ALIGNMENT_CENTER, TITLE_MIN, 2, Color.TRANSPARENT, 0, "RibbonTitle")
 
 
 func _build_close() -> void:
@@ -193,19 +175,19 @@ func _build_close() -> void:
 		if on_close.is_valid():
 			on_close.call())
 	_close_button.name = "CloseButton"
-	_close_button.custom_minimum_size = Vector2(TAP, TAP)
-	_close_button.size = Vector2(TAP, TAP)
-	CookV2.contained(_close_button, "close", Vector2(TAP, TAP) / 2.0, 36.0, "Art")
+	_close_button.custom_minimum_size = Vector2.ONE * PopBox.CLOSE
+	_close_button.size = Vector2.ONE * PopBox.CLOSE
+	PopBox.close_art(_close_button)
 	add_child(_close_button)
 
 
 # --- Peças ---------------------------------------------------------------------------------------
 
-## Fundo escurecido que cobre a tela; `on_tap` (se houver) é chamado ao tocar fora da janela.
+## Camada sem cor que cobre a tela (pop-up não escurece o jogo); `on_tap` (se houver) é chamado ao tocar fora da janela.
 static func dim(parent: Node, on_tap: Callable = Callable()) -> ColorRect:
 	var result := ColorRect.new()
 	result.name = "Dim"
-	result.color = Palette.SCRIM
+	result.color = Color.TRANSPARENT
 	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(result)
 	if on_tap.is_valid():

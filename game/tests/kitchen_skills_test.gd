@@ -74,9 +74,9 @@ func _earned_in_kitchen() -> void:
 	state.call("chef_add", 12)
 	root.get_node("Events").emit_signal("state_changed")  # no jogo, quem dá o ponto é uma ação, que já avisa
 	await wait(0.9)
-	var banner := main.find_child("GoldNotice", true, false) as Control
+	var banner := main.find_child("TopNotice", true, false) as Control
 	check((find("SkillsButton").find_child("Seal", true, false) as Control).visible, "o botão ganha o selo de novidade")
-	check(banner.is_visible_in_tree() and not (main.find_child("Toast", true, false) as Control).visible, "o aviso é a faixa dourada, não a pílula de texto")
+	check(banner.is_visible_in_tree(), "o aviso é a faixa dourada, não a pílula de texto")
 	await shot("b_aviso", 0.2)
 	await tap(banner.find_child("StepOpen", true, false))
 	await wait(1.0)
@@ -94,7 +94,7 @@ func _earned_at_home() -> void:
 	main.call("_chef_notice", 2)
 	await wait(1.0)
 	var strip: Node = main.get("_hud").next_step.strip
-	check(str(main.get("_notice").call("node_on_screen").name) != "GoldNotice", "na aba Tiro o aviso usa a própria faixa")
+	check(str(main.get("_notice").call("node_on_screen").name) != "TopNotice", "na aba Tiro o aviso usa a própria faixa")
 	await tap(strip.find_child("StepOpen", true, false))
 	await wait(2.5)
 	check(_skills_on(), "Ver leva à cozinha, já nas habilidades")

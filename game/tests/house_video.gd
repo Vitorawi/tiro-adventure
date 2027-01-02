@@ -103,7 +103,7 @@ func _build_finger() -> void:
 		tap_age += root.get_process_delta_time()
 		finger.queue_redraw()
 		# Os atalhos DEV soltam avisos que ninguém veria jogando: fora do filme.
-		for id: String in ["Toast", "MomentNotice"]:
+		for id: String in ["TopNotice", "MomentNotice"]:
 			var notice := main.find_child(id, true, false) as CanvasItem if is_instance_valid(main) else null
 			if notice != null:
 				notice.modulate.a = 0.0)

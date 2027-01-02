@@ -96,7 +96,7 @@ func shot(shot_name: String, delay: float = 0.6) -> void:
 	_measure(shot_name)
 	if not shots:
 		return
-	for hidden_name: String in ["Toast", "MomentNotice"]:
+	for hidden_name: String in ["TopNotice", "MomentNotice"]:
 		var extra := main.find_child(hidden_name, true, false) as CanvasItem
 		if extra: extra.hide()
 	RenderingServer.render_loop_enabled = true

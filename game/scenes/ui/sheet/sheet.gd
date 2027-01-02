@@ -40,14 +40,16 @@ var _last_y := 0.0
 var _last_msec := 0
 var _velocity := 0.0
 var _close_button: Button
+var _lift := 0.0  # quanto o painel fica acima da base da tela
 var _wood := false  # folha em madeira ilustrada (opt-in do conteúdo: meta `sheet_wood`)
 var _wood_art: Node2D
+var _close_holder: Node2D
 var _bare := false  # o conteúdo desenha a própria moldura, título e X (meta `sheet_bare`): sem alça, cabeçalho nem fundo
 
 
 func _ready() -> void:
 	hide()
-	_dim.color = Palette.SCRIM
+	_dim.color = Color(0, 0, 0, 0)  # pop-up não escurece a tela; o fundo só segura o toque
 	_dim.gui_input.connect(_on_dim_input)
 	# Botão redondo com o ícone "✕" próprio (a fonte pixel art não tem o glifo).
 	_make_close_button()
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_panel.gui_input.connect(_panel_input)
 	_content_holder.minimum_size_changed.connect(_queue_fit)
 	resized.connect(_queue_fit)
+	resized.connect(_fit_wood)
 	Events.sheet_requested.connect(open)
 	Events.sheet_close_requested.connect(close)
 
@@ -108,7 +111,8 @@ func open(title: String, content: Control) -> void:
 		var factory: Callable = content.get_meta("sheet_actions")
 		for action: Control in factory.call():
 			%Header.add_child(action)
-			%Header.move_child(action, _close_button.get_index())
+			if not _wood:
+				%Header.move_child(action, _close_button.get_index())
 			_header_actions.append(action)
 	_size_meta = str(content.get_meta("sheet_size", "auto"))
 	_content_holder.add_child(content)
@@ -217,6 +221,9 @@ func _stop_tweens() -> void:
 
 ## Altura máxima: o topo da folha nunca sobe acima de `Hud.SHEET_TOP`, para o aviso e a linha 2 ficarem livres.
 func _tall_height() -> float:
+	if _boxed():
+		var area := FrameCard.area()
+		return area.y - area.x - PopBox.CLOSE / 2.0
 	return size.y - float((load("res://scripts/ui/hud.gd") as GDScript).get_script_constant_map()["SHEET_TOP"])
 
 
@@ -238,10 +245,21 @@ func _target_height() -> float:
 	return tall
 
 
-## Encosta o painel embaixo com a altura `height` (sem animar).
+## Põe o painel no lugar com a altura `height` (sem animar).
 func _place(height: float) -> void:
-	_panel.offset_top = -height
-	_panel.offset_bottom = 0.0
+	_lift = _box_lift(height)
+	_panel.offset_top = -height - _lift
+	_panel.offset_bottom = -_lift
+
+
+## As caixas fechadas (madeira e as que trazem a própria) ficam no meio, entre o HUD e a barra de abas; só a folha branca
+## das ferramentas DEV encosta embaixo.
+func _boxed() -> bool:
+	return _wood or _bare
+
+
+func _box_lift(height: float) -> float:
+	return maxf(size.y - FrameCard.rest_y(height) - height, 0.0) if _boxed() else 0.0
 
 
 ## Conteúdo ou tela mudou de tamanho: mede de novo depois do layout.
@@ -259,20 +277,20 @@ func _queue_fit() -> void:
 	if absf(target - _height) <= RESIZE_MIN and (target <= _height or not overflowing):
 		return  # evita oscilações, mas nunca ignora crescimento que deixa a fala/botão cortados
 	_height = target
-	_animate_top(-target)
+	_animate_top()
 
 
-## Leva o `offset_top` ao valor dado (e o `offset_bottom` a 0) com tween curto.
-func _animate_top(top: float, back: bool = false) -> void:
+## Leva o painel ao lugar da altura atual com tween curto.
+func _animate_top(back: bool = false) -> void:
 	_stop_tweens()
+	_lift = _box_lift(_height)
 	if Motion.reduced:
-		_panel.offset_top = top
-		_panel.offset_bottom = 0.0
+		_place(_height)
 		_dim.modulate.a = 1.0
 		return
 	var tween := create_tween().set_parallel()
-	var move := tween.tween_property(_panel, "offset_top", top, Motion.RESIZE)
-	var settle := tween.tween_property(_panel, "offset_bottom", 0.0, Motion.RESIZE)
+	var move := tween.tween_property(_panel, "offset_top", -_height - _lift, Motion.RESIZE)
+	var settle := tween.tween_property(_panel, "offset_bottom", -_lift, Motion.RESIZE)
 	tween.tween_property(_dim, "modulate:a", 1.0, Motion.RESIZE)
 	for step: PropertyTweener in [move, settle]:
 		if back:
@@ -330,9 +348,9 @@ func _drag_move(y: float) -> void:
 	if delta >= 0.0:
 		# Para baixo: o painel inteiro acompanha o dedo e o fundo clareia.
 		_panel.offset_top = _drag_top0 + delta
-		_panel.offset_bottom = delta
+		_panel.offset_bottom = delta - _lift
 		_dim.modulate.a = clampf(1.0 - delta / maxf(_height, 1.0), 0.0, 1.0)
-	else:
+	elif not _boxed():
 		# Para cima: o painel cresce até a altura alta.
 		_panel.offset_bottom = 0.0
 		_panel.offset_top = maxf(_drag_top0 + delta, -_tall_height())
@@ -355,12 +373,12 @@ func _drag_end(y: float) -> void:
 		else:
 			_dismiss(_panel.position.y)
 		return
-	if delta < -8.0 and (delta < -_height * 0.1 or speed < -FLICK) and _height < _tall_height() - 1.0:
+	if not _boxed() and delta < -8.0 and (delta < -_height * 0.1 or speed < -FLICK) and _height < _tall_height() - 1.0:
 		_pulled_tall = true
 		_height = _target_height()
-		_animate_top(-_height, true)
+		_animate_top(true)
 		return
-	_animate_top(-_height, true)  # volta ao lugar
+	_animate_top(true)  # volta ao lugar
 
 
 func _on_dim_input(event: InputEvent) -> void:
@@ -371,102 +389,84 @@ func _on_dim_input(event: InputEvent) -> void:
 
 # --- Madeira ilustrada (opt-in) -------------------------------------------------------
 
-const WOOD_SIDE := 6.0  # a moldura passa da borda da tela dos lados e embaixo (some fora), sobra só a madeira de cima
-const WOOD_BOTTOM := 64.0
-const WOOD_MARGIN := Vector4(24.0, 18.0, 24.0, 14.0)  # espaço do conteúdo: esq, cima, dir, baixo
-const WOOD_BORDER := 14.0  # canto do NinePatch, em pixels finais
+const WOOD_PAD := 12.0  # do miolo creme ao conteúdo
 
 
 ## Botão de fechar: o redondo liso de sempre ou o X de madeira (`mission_close.png`, alvo 44). Mantém o nome `CloseButton`.
 func _make_close_button() -> void:
-	var old := _close_button
-	var index := -1
-	if old != null:
-		index = old.get_index()
-		%Header.remove_child(old)
-		old.free()
+	if _close_button != null:
+		_close_button.get_parent().remove_child(_close_button)
+		_close_button.free()
 	if _wood:
 		_close_button = BagUi.plain_button(close)
-		_close_button.custom_minimum_size = Vector2(44, 44)
-		var art := TextureRect.new()
-		art.texture = MissionUi.tex("close")
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_SCALE
-		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_close_button.add_child(art)
-		art.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		art.offset_left = -20.0
-		art.offset_right = 20.0
-		art.offset_top = -20.0
-		art.offset_bottom = 20.0
-		_close_button.pressed.connect(func() -> void: Motion.bounce(art))
+		_close_button.size = Vector2.ONE * PopBox.CLOSE
+		PopBox.close_art(_close_button)
+		_close_button.pressed.connect(func() -> void: Motion.bounce(_close_button.get_child(0) as Control))
+		_close_holder.add_child(_close_button)
 	else:
 		_close_button = UiKit.ctl_button("x", close, 32, "sunken")
+		%Header.add_child(_close_button)
 	_close_button.name = "CloseButton"
-	%Header.add_child(_close_button)
-	if index >= 0:
-		%Header.move_child(_close_button, index)
 
 
-## Liga/desliga a madeira: moldura de madeira com papel creme (NinePatch 1/3 desenhado por um Node2D que o
-## PanelContainer não organiza), título marrom na fonte da madeira e X de madeira. Folhas comuns ficam como estavam.
+## Liga/desliga a caixa fechada dos pop-ups (`PopBox`): madeira em volta inteira, título no meio do creme e X no canto.
 func _set_wood(on: bool) -> void:
 	if on == _wood:
 		return
 	_wood = on
+	_handle.visible = not on
 	if on:
 		var margins := StyleBoxEmpty.new()
-		margins.content_margin_left = WOOD_MARGIN.x
-		margins.content_margin_top = WOOD_MARGIN.y
-		margins.content_margin_right = WOOD_MARGIN.z
-		margins.content_margin_bottom = WOOD_MARGIN.w
+		margins.set_content_margin_all(PopBox.EDGE + WOOD_PAD)
+		margins.content_margin_top = PopBox.EDGE + PopBox.TITLE_Y
 		_panel.add_theme_stylebox_override("panel", margins)
+		# Node2D: o PanelContainer não organiza a madeira (atrás) nem o X (na frente).
 		_wood_art = Node2D.new()
 		_wood_art.name = "WoodArt"
-		_wood_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		var frame := NinePatchRect.new()
-		frame.name = "Frame"
-		frame.texture = StepCardUi.tex("frame")
-		frame.patch_margin_left = roundi(WOOD_BORDER * 3.0)
-		frame.patch_margin_right = roundi(WOOD_BORDER * 3.0)
-		frame.patch_margin_top = roundi(WOOD_BORDER * 3.0)
-		frame.patch_margin_bottom = roundi(WOOD_BORDER * 3.0)
-		frame.scale = Vector2.ONE / 3.0
-		_wood_art.add_child(frame)
+		_wood_art.add_child(PopBox.wood())
 		_panel.add_child(_wood_art)
 		_panel.move_child(_wood_art, 0)
+		_close_holder = Node2D.new()
+		_close_holder.name = "CloseHolder"
+		_panel.add_child(_close_holder)
 		_panel.resized.connect(_fit_wood)
-		_fit_wood()
 		_title.theme_type_variation = &""
-		_title.theme = HomeUi.theme(26, Palette.WOOD_INK)
+		_title.theme = HomeUi.theme(PopBox.TITLE_PX, Palette.WOOD_INK)
+		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
 		_panel.remove_theme_stylebox_override("panel")
 		if _panel.resized.is_connected(_fit_wood):
 			_panel.resized.disconnect(_fit_wood)
-		if is_instance_valid(_wood_art):
-			_panel.remove_child(_wood_art)
-			_wood_art.free()
-		_wood_art = null
 		_title.theme = null
 		_title.theme_type_variation = &"TitleLabel"
+		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_make_close_button()
-	_handle.queue_redraw()
+	if not on and is_instance_valid(_wood_art):
+		_wood_art.free()
+		_close_holder.free()
+		_wood_art = null
+		_close_holder = null
+	_fit_wood()
 
 
+## A largura da caixa é a de todo pop-up; a madeira e o X acompanham o tamanho do painel.
 func _fit_wood() -> void:
-	if not is_instance_valid(_wood_art):
-		return
-	var frame := _wood_art.get_child(0) as NinePatchRect
-	_wood_art.position = Vector2(-WOOD_SIDE, 0.0)
-	frame.size = Vector2(_panel.size.x + WOOD_SIDE * 2.0, _panel.size.y + WOOD_BOTTOM) * 3.0
+	var side := (size.x - PopBox.width(size.x)) / 2.0 if _wood else 0.0
+	if not is_equal_approx(_panel.offset_left, side):
+		_panel.offset_left = side
+		_panel.offset_right = -side
+	if _wood:
+		(_wood_art.get_child(0) as Control).size = _panel.size
+		_close_button.position = PopBox.close_at(_panel.size.x)
 
 
 ## Folha "nua" (meta `sheet_bare`): o conteúdo traz a moldura, o título e o X. A folha só prende embaixo, esconde
 ## alça/cabeçalho e tira o fundo; tocar fora e puxar a faixa de cima para baixo continuam fechando.
 func _set_bare(on: bool) -> void:
 	_bare = on
-	%Handle.visible = not on
+	_handle.visible = not on and not _wood
+	# O X dessa caixa passa da borda dela.
+	(%ContentHolder.get_parent() as ScrollContainer).clip_contents = not on
 	%Header.visible = not on
 	if on:
 		var none := StyleBoxEmpty.new()
