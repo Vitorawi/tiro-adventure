@@ -133,16 +133,15 @@ static func art_paths(show: bool, hat: String, cats: bool = true) -> Array[Strin
 	var images: Dictionary = TiroFigure.art().images
 	for name: String in images:
 		if name.begins_with("hat_"):
-			if name == "hat_" + hat:
+			if name.trim_suffix("_back") == "hat_" + hat:
 				out.append(PLAY + name + ".png")
 			continue
 		if not show and (name.begins_with("bloblo") or (name.begins_with("lais") and not cats)):
 			continue
-		# A bandana tem um desenho por pose: só quando ele está com ela. O gatinho só onde pode aparecer.
-		if (name.begins_with("neck_") and hat != "bandana") or (name.begins_with("cat_") and not cats):
+		# O gatinho só onde pode aparecer.
+		if name.begins_with("cat_") and not cats:
 			continue
-		var file := str((images[name] as Dictionary).get("file", name))
-		var path := PLAY + file + ".png"
+		var path := TiroFigure.path_of(name)
 		if not out.has(path):
 			out.append(path)
 	var field := "field_show" if show else "field_aula"
@@ -607,7 +606,7 @@ func _air(pose: String) -> float:
 	var info := TiroFigure.info(pose)
 	if info.is_empty():
 		return 0.0
-	return maxf(0.0, float(info.foot[1]) - float(info.size[1])) / float(_art.px_per_unit) * unit
+	return maxf(0.0, float(info.foot[1]) - float(info.size[1])) / float(_art.px_per_unit) * unit * float(info.get("k", 1.0))
 
 
 func _step_tiro(delta: float) -> void:

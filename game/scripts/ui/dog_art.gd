@@ -7,7 +7,12 @@ extends RefCounted
 
 const PATH := "res://data/dogs.json"
 
+const UNIT_PX := 447.0   # altura dele sentado de frente, nos desenhos dos joguinhos com u = 1
+const SCENES := "res://data/dog_scenes.json"
+
 static var _data: Dictionary = {}
+static var _scenes: Dictionary = {}
+static var _poses: Dictionary = {}
 
 
 static func data() -> Dictionary:
@@ -63,11 +68,85 @@ static func mini_frames() -> int:
 	return int(dog().map.mini_frames)
 
 
+# --- Joguinhos ------------------------------------------------------------------------------------------------------
+# Um conjunto só de poses (`game` do corpo) para todos os joguinhos. Cada pose diz os seus pontos: `foot` (chão, meio do
+# corpo), `mouth`, `head` ou `hat`, e `u`, o tamanho do cachorro naquele desenho. Quem desenha usa k da cena / u, e ele sai
+# do mesmo tamanho em toda pose. Quem usa o quê: `data/dog_scenes.json`.
+
+static func _poses_data() -> Dictionary:
+	if _poses.is_empty():
+		_poses = JSON.parse_string(FileAccess.get_file_as_string(str(body(str(dog().game_body)).game)))
+	return _poses
+
+
+static func scenes() -> Dictionary:
+	if _scenes.is_empty():
+		_scenes = JSON.parse_string(FileAccess.get_file_as_string(SCENES))
+	return _scenes
+
+
+static func pose_info(pose_id: String) -> Dictionary:
+	return _poses_data().images.get(pose_id, {})
+
+
+static func pose_path(pose_id: String) -> String:
+	return str(_poses_data().dir) + pose_id + ".png"
+
+
+static func pose(pose_id: String) -> Texture2D:
+	return load(pose_path(pose_id)) as Texture2D
+
+
+static func pose_point(pose_id: String, key: String) -> Vector2:
+	var at: Array = pose_info(pose_id).get(key, [0, 0])
+	return Vector2(float(at[0]), float(at[1]))
+
+
+## Quanto ampliar a pose para o cachorro sair com `size` px de altura sentado (o tamanho 1 tem `UNIT_PX`).
+static func pose_scale(pose_id: String, size: float) -> float:
+	return size / UNIT_PX / float(pose_info(pose_id).get("u", 1.0))
+
+
+## Os nomes que a cena usa -> pose do conjunto.
+static func cast(scene: String) -> Dictionary:
+	var out := {}
+	var wanted: Dictionary = scenes()[scene].poses
+	for name: String in wanted:
+		if wanted[name] is Array:
+			for i in int(wanted[name][1]):
+				out[name % i] = str(wanted[name][0]) % i
+		else:
+			out[name] = str(wanted[name])
+	return out
+
+
+## Põe as poses dele na tabela de desenhos de um joguinho: caminho inteiro em `file`, pontos e `k` (escala da pose).
+static func dress(scene: String, images: Dictionary) -> void:
+	var rule: Dictionary = scenes()[scene]
+	var names := cast(scene)
+	for name: String in names:
+		var entry := pose_info(names[name]).duplicate(true)
+		entry["file"] = pose_path(names[name])
+		entry["k"] = float(rule.k) / float(entry.u)
+		if str(rule.get("pivot", "")) == "head" and entry.has("head"):
+			entry["body"] = entry.foot
+			entry["foot"] = [entry.head[0], entry.foot[1]]
+		images[name] = entry
+
+
 ## Arquivos que a ficha cita e não existem (para o teste de conteúdo).
 static func problems() -> Array[String]:
 	var out: Array[String] = []
 	for name: String in data().dogs:
 		_check(data().dogs[name], name, out)
+	for scene: String in scenes():
+		if scene.begins_with("_"):
+			continue
+		for pose_id: String in cast(scene).values():
+			if pose_info(pose_id).is_empty():
+				out.append("%s: falta a pose %s" % [scene, pose_id])
+			elif not ResourceLoader.exists(pose_path(pose_id)):
+				out.append("%s: falta o desenho %s" % [scene, pose_path(pose_id)])
 	return out
 
 

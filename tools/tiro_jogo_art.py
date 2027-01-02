@@ -4,14 +4,15 @@ Entrada: tools/art/tiro/jogo/fonte/<folha>.webp + as pranchas de pose (tools/tir
 Saída: game/assets/sprites/dogs/tiro/puppy/game/<pose>.png e game/data/dog_tiro_puppy.json (tamanho e pontos de cada pose).
 Todas as poses saem no MESMO tamanho de cachorro: `u` diz a escala de cada desenho. O tamanho em cada joguinho mora em data/dog_scenes.json.
 Depois: godot --headless --path game --import. Uso: python3 tools/tiro_jogo_art.py [--folha /tmp/conferir]"""
-import json, subprocess, sys, tempfile
+import json, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "tools/art/tiro/jogo/fonte"
+ART = ROOT / "tools/art/tiro/jogo"
+SRC = ART / "fonte"
 OUT = ROOT / "game/assets/sprites/dogs/tiro/puppy/game"
 DATA = ROOT / "game/data/dog_tiro_puppy.json"
 M = 3            # folga em volta do desenho
@@ -24,7 +25,11 @@ UNIT = {"run": 0.625, "front": 0.685, "back": 0.66, "yard": 0.68, "leap": 0.66, 
         "lake_a": 0.75, "lake_b": 0.72}
 POSE_UNIT = {"dizzy": 0.86}
 # Pontos acertados à mão, em fração da caixa do desenho (x, y a partir do canto de cima).
-FIX = {}
+FIX = {"stay_toss": {"hat": (0.5, 0.17)}}
+ANGLE = {"stay_toss": 0}
+# Bandana um pouco mais embaixo (px no desenho) onde ela cobria a boca; todo chapéu assenta SINK px no pelo.
+DROP = {"sit_0": 40, "sit_1": 40, "sit_2": 40, "sit_3": 40, "sit_5": 24, "sit_6": 24, "sit_7": 24, "paw_0": 30, "paw_1": 24}
+SINK = 20
 
 
 def old_points() -> dict:
@@ -73,9 +78,7 @@ def hole(im: Image.Image) -> tuple:
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run([sys.executable, str(ROOT / "tools/tiro_jogo_pranchas.py"), tmp], check=True)
-        plan = json.loads((Path(tmp) / "pranchas.json").read_text())
+    plan = json.loads((ART / "pranchas.json").read_text())   # gravado por tiro_jogo_pranchas.py
     OUT.mkdir(parents=True, exist_ok=True)
     old = old_points()
     sheets = {}
@@ -110,15 +113,33 @@ def main() -> None:
                 hat = dict(ref["hat"])
                 hat["x"], hat["y"] = carry((hat["x"], hat["y"]))
                 entry["hat"] = hat
+            if "neck" in ref:
+                neck = dict(ref["neck"])
+                neck["x"], neck["y"] = carry((neck["x"], neck["y"]))
+                entry["neck"] = neck
+            # Na folha "stand" o pé antigo ficava embaixo da cabeça; aqui `foot` é sempre o meio do corpo e `head` diz onde ela está.
+            if "body" in entry:
+                entry["foot"][0] = entry.pop("body")[0]
+            if sheet == "run":
+                hx = round(canvas.width * 0.70)
+                col = np.array(canvas)[:, hx - 4:hx + 5, 3].max(axis=1)
+                entry["head"] = [hx, int(np.argmax(col > 120)) + 9]
             if at:
                 entry["mouth"] = [round(M + (at[0] - x0) * k), round(M + (at[1] - y0) * k)]
                 entry["hole_d"] = round(d * k)
             for key, (fx, fy) in FIX.get(pose, {}).items():
                 spot = [round(M + fx * size[0]), round(M + fy * size[1])]
-                if key == "hat":
-                    entry["hat"]["x"], entry["hat"]["y"] = spot
+                if key in ("hat", "neck"):
+                    entry[key]["x"], entry[key]["y"] = spot
                 else:
                     entry[key] = spot
+            if "hat" in entry:
+                turn = np.radians(ANGLE.get(pose, entry["hat"]["angle"]))
+                entry["hat"]["angle"] = ANGLE.get(pose, entry["hat"]["angle"])
+                entry["hat"]["x"] = round(entry["hat"]["x"] - SINK * float(np.sin(turn)))
+                entry["hat"]["y"] = round(entry["hat"]["y"] + SINK * float(np.cos(turn)))
+            if "neck" in entry:
+                entry["neck"]["y"] += DROP.get(pose, 0)
             images[pose] = entry
     lines = ",\n    ".join(f'"{k}": {json.dumps(v)}' for k, v in images.items())
     DATA.write_text('{\n  "_": "Gerado por tools/tiro_jogo_art.py. Pontos em px de cada pose: foot = chao entre as patas.",\n'

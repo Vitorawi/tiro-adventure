@@ -169,6 +169,7 @@ func setup(run_ref: YardBall.Run, extra_u: float, duo_id: String, has_squeak: bo
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ART))
 	_art = (parsed as Dictionary).get("images", {})
+	DogArt.dress("ball", _art)
 	for name: String in _art:
 		tex(name)
 	_tex["hand"] = load(HAND)
@@ -254,7 +255,8 @@ func tex(name: String) -> Texture2D:
 	var found: Variant = _tex.get(name)
 	if found == null:
 		var entry: Dictionary = _art.get(name, {})
-		found = load(DIR + str(entry.get("file", name + ".png"))) as Texture2D
+		var file := str(entry.get("file", name + ".png"))
+		found = load(file if file.begins_with("res://") else DIR + file) as Texture2D
 		_tex[name] = found
 	return found
 
@@ -1521,7 +1523,7 @@ func _render_fetcher(view: Dictionary, fetcher: Dictionary, alpha: float, delta:
 	var foot := _anchor(name, "foot") if not friend else Vector2(texture.get_width() * 0.5, texture.get_height() - 4)
 	body.offset = -Vector2(float(texture.get_width()) - foot.x if flip else foot.x, foot.y)
 	body.flip_h = flip
-	body.scale = Vector2.ONE / PPU
+	body.scale = Vector2.ONE / PPU * float((_art.get(name, {}) as Dictionary).get("k", 1.0))
 	if friend:
 		body.scale = Vector2.ONE * (78.0 / float(texture.get_height()))
 	# Um achatadinho ao arrancar e ao frear.

@@ -1,7 +1,7 @@
 class_name TiroFigure
 extends Node2D
-## O Tiro ilustrado dos truques (quadros de `ui/trick/play`, âncoras em `data/trick_play_art.json`) com a fantasia presa na cabeça
-## (ou no pescoço: a bandana tem um desenho por pose, `neck_<pose>`, já com o que passa na frente dela).
+## O Tiro ilustrado dos truques (poses dos joguinhos, pelo `DogArt`; chapéus em `ui/trick/play`) com a fantasia presa na cabeça
+## (ponto `hat` da pose) ou, a bandana, no pescoço (ponto `neck`).
 ## A origem do nó é o chão entre as patas; `unit` = pixels de tela por unidade (1 u = 1 px a 360 de largura).
 ## Usado pelo jogo (`TrickGameStage`) e pelos menus (`TrickGameUi`). Sem regra nenhuma: só desenha `pose` e `hat`.
 
@@ -20,6 +20,7 @@ var _hat: Sprite2D
 static func art() -> Dictionary:
 	if _art.is_empty():
 		_art = JSON.parse_string(FileAccess.get_file_as_string("res://data/trick_play_art.json"))
+		DogArt.dress("trick", _art.images)
 	return _art
 
 
@@ -27,9 +28,14 @@ static func info(id: String) -> Dictionary:
 	return art().images.get(id, {})
 
 
+static func path_of(id: String) -> String:
+	var file := str(info(id).get("file", id))
+	return file if file.begins_with("res://") else str(art().dir) + file + ".png"
+
+
 static func texture(id: String) -> Texture2D:
 	if not _textures.has(id):
-		var path := str(art().dir) + str(info(id).get("file", id)) + ".png"
+		var path := path_of(id)
 		_textures[id] = load(path) if ResourceLoader.exists(path) else null
 	return _textures[id]
 
@@ -78,7 +84,7 @@ func point(anchor: String) -> Vector2:
 
 
 func _scale() -> float:
-	return unit / float(art().px_per_unit)
+	return unit / float(art().px_per_unit) * float(info(pose).get("k", 1.0))
 
 
 ## Refaz quadro, chapéu e escala (chame depois de mexer em `squash` ou `unit`).
@@ -90,23 +96,19 @@ func refresh() -> void:
 	_body.texture = texture(pose)
 	_body.offset = -foot
 	_body.scale = squash * _scale()
-	var spot: Dictionary = data.get("hat", {"hide": true})
-	var piece := info("hat_" + hat)
-	if bool(piece.get("neck", false)):
-		var scarf := info("neck_" + str(data.get("file", pose)))
-		_hat.visible = not scarf.is_empty()
-		if _hat.visible:
-			_hat.texture = texture("neck_" + str(data.get("file", pose)))
-			_hat.offset = -Vector2(float(scarf.at[0]), float(scarf.at[1]))
-			_hat.position = Vector2.ZERO
-			_hat.rotation = 0.0
-			_hat.scale = _body.scale
-		return
+	var id := "hat_" + hat
+	var piece := info(id)
+	var spot: Dictionary = data.get("neck" if bool(piece.get("neck", false)) else "hat", {"hide": true})
+	if bool(spot.get("back", false)):
+		id += "_back"   # de costas: só o nó
+		piece = info(id)
 	_hat.visible = not piece.is_empty() and not bool(spot.get("hide", false))
 	if not _hat.visible:
 		return
-	_hat.texture = texture("hat_" + hat)
+	_hat.texture = texture(id)
 	_hat.offset = -Vector2(float(piece.base[0]), float(piece.base[1]))
 	_hat.position = (Vector2(float(spot.x), float(spot.y)) - foot) * _scale() * squash
 	_hat.rotation = deg_to_rad(float(spot.angle))
 	_hat.scale = squash * float(piece.width_u) * unit / float(piece.size[0]) * float(spot.get("scale", 1.0))
+	if spot.has("squash"):
+		_hat.scale *= Vector2(float(spot.squash[0]), float(spot.squash[1]))

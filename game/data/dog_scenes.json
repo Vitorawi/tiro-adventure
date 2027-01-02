@@ -1,0 +1,55 @@
+{
+  "_leia": "Como cada joguinho usa as poses do cachorro. k = tamanho dele na cena (px da cena para um cachorro de tamanho 1). poses = nome usado na cena -> pose do conjunto comum (ou [pose, quantos] quando o nome tem %d). pivot head = o ponto de apoio fica embaixo da cabeca. Vale para qualquer cachorro. So o DogArt le este arquivo. Ver docs/plans/sprites_tiro/README.md.",
+  "ball": {
+    "k": 0.475,
+    "poses": {
+      "tiro_side_%d": ["run_%d", 8],
+      "tiro_front_%d": ["front_%d", 8],
+      "tiro_back_%d": ["back_%d", 8],
+      "tiro_jump_%d": ["leap_%d", 4],
+      "tiro_watch_%d": ["watch_%d", 4],
+      "tiro_scratch_%d": ["scratch_%d", 2],
+      "tiro_ready_0": "ready_0",
+      "tiro_ready_1": "ready_0",
+      "tiro_happy": "joy",
+      "tiro_dizzy": "dizzy",
+      "tiro_flop": "flop",
+      "tiro_butterfly": "cross"
+    }
+  },
+  "rain": {
+    "k": 0.699,
+    "pivot": "head",
+    "poses": {
+      "tiro_run_%d": ["run_%d", 8],
+      "tiro_idle_%d": ["idle_%d", 2],
+      "tiro_dizzy": "dizzy",
+      "tiro_ouch": "ouch",
+      "tiro_pour": "pour",
+      "tiro_turn": "turn",
+      "tiro_joy": "joy",
+      "tiro_open": "open"
+    }
+  },
+  "trick": {
+    "k": 0.936,
+    "poses": {
+      "sit_%d": ["sit_%d", 8],
+      "paw_%d": ["paw_%d", 6],
+      "paw_6": "paw_2",
+      "paw_7": "paw_7",
+      "roll_%d": ["roll_%d", 8],
+      "spin_%d": ["spin_%d", 8],
+      "jump_%d": ["jump_%d", 8],
+      "talk_%d": ["talk_%d", 8],
+      "down_%d": ["down_%d", 8],
+      "look_up": "look_up",
+      "stay_%d": ["stay_%d", 2],
+      "stay_toss": "stay_toss",
+      "puzzled": "puzzled",
+      "chew": "chew",
+      "bow": "bow",
+      "clumsy": "clumsy"
+    }
+  }
+}

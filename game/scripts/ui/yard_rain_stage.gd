@@ -221,6 +221,7 @@ func load_art() -> void:
 	if _art.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ART))
 		_art = (parsed as Dictionary).get("images", {})
+		DogArt.dress("rain", _art)
 
 
 func art_names() -> Array[String]:
@@ -288,7 +289,8 @@ func tex(name: String) -> Texture2D:
 	var found: Variant = _tex.get(name)
 	if found == null:
 		var entry: Dictionary = _art.get(name, {})
-		found = load(DIR + str(entry.get("file", name + ".png"))) as Texture2D
+		var file := str(entry.get("file", name + ".png"))
+		found = load(file if file.begins_with("res://") else DIR + file) as Texture2D
 		_tex[name] = found
 	return found
 
@@ -437,7 +439,7 @@ func _build_tiro() -> void:
 	_tiro = Node2D.new()
 	_tiro.z_index = Z_TIRO
 	add_child(_tiro)
-	_tiro_sprite = _sprite(_tiro, "tiro_idle_0", Vector2.ZERO, "foot", TIRO_K)
+	_tiro_sprite = _sprite(_tiro, "tiro_idle_0", Vector2.ZERO, "foot", _tiro_k("tiro_idle_0"))
 	_head = _head_height("tiro_idle_0")
 	_glow = Sprite2D.new()
 	_glow.texture = _soft
@@ -453,7 +455,12 @@ func _build_tiro() -> void:
 
 
 func _head_height(pose: String) -> float:
-	return (_anchor(pose, "foot").y - _anchor(pose, "head").y) * TIRO_K
+	return (_anchor(pose, "foot").y - _anchor(pose, "head").y) * _tiro_k(pose)
+
+
+## Escala dele nesta pose (cada desenho diz o próprio tamanho).
+func _tiro_k(pose: String) -> float:
+	return TIRO_K * float((_art.get(pose, {}) as Dictionary).get("k", 1.0))
 
 
 func _build_magpie() -> void:
@@ -883,14 +890,14 @@ func _render_tiro(alpha: float, delta: float) -> void:
 		hop = absf(sin(time * 9.0)) * 10.0
 	_pose = pose
 	_set_tex(_tiro_sprite, pose, "foot")
-	_tiro_sprite.scale = Vector2(TIRO_K * (1.0 if front else _face) * squash.x, TIRO_K * squash.y)
+	_tiro_sprite.scale = Vector2(_tiro_k(pose) * (1.0 if front else _face) * squash.x, _tiro_k(pose) * squash.y)
 	# Freando, o corpo inclina de leve para a frente.
 	var brake := clampf((absf(before) - absf(_speed)) / 500.0, 0.0, 1.0)
 	var want_tilt := 0.0 if reduced or front else brake * 0.07 * signf(before)
 	_tilt = lerpf(_tilt, want_tilt, 1.0 - exp(-14.0 * delta)) if delta > 0.0 else 0.0
 	_tiro.position = Vector2(px, ground_px() - hop)
 	_tiro.rotation = _tilt
-	var body := (_anchor(pose, "body").x - _anchor(pose, "foot").x) * TIRO_K * (1.0 if front else _face)
+	var body := (_anchor(pose, "body").x - _anchor(pose, "foot").x) * _tiro_k(pose) * (1.0 if front else _face)
 	_tiro_shadow.position = Vector2(px + body, ground_px() - 2.0)
 	_tiro_shadow.scale = Vector2(THING_K * 1.55, THING_K * 1.4) * (1.0 - hop * 0.015)
 

@@ -9,6 +9,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 import passeio_art as pa          # só as funções; nada é gravado por importar
+from tiro_cena import drop_dog
 
 ROOT = pa.ROOT
 SRC = ROOT / "tools" / "art" / "bolinha_v3" / "fonte"
@@ -448,6 +449,7 @@ def animals() -> None:
 
 
 def write_meta() -> None:
+    drop_dog("ball", meta, OUT)   # as poses dele são do conjunto único
     head = ('{\n  "_": "Gerado por tools/bolinha_v3_art.py. Pixels de cada imagem; px_per_unit 3 (field: 3.2). '
             'Peças e Tiro olham para a direita.",\n  "px_per_unit": 3,\n'
             '  "dir": "res://assets/sprites/ui/yard/ball/",\n  "images": {\n')

@@ -4,6 +4,7 @@
   "dogs": {
     "tiro": {
       "name": "Tiro",
+      "game_body": "puppy",
       "bodies": {
         "puppy": {
           "home": {
@@ -30,6 +31,7 @@
             "growth": "res://assets/sprites/ui/growth/dog_puppy.png",
             "growth_pencil": "res://assets/sprites/ui/growth/dog_puppy_pencil.png"
           },
+          "game": "res://data/dog_tiro_puppy.json",
           "map": {
             "sprites": "res://assets/sprites/characters/tiro_world_puppy/"
           }
