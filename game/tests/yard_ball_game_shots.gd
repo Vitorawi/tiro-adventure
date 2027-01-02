@@ -147,7 +147,7 @@ func _fresh(level: int, seen_tutorial: bool) -> void:
 	state.set("test_time", T0)
 	state.get("progress").seen["intro"] = true
 	state.call("finish_fishing_tutorial")
-	state.get("growth").phase = "puppy"
+	state.get("growth").phase = (OS.get_environment("SHOT_PHASE") if OS.has_environment("SHOT_PHASE") else "puppy")
 	state.call("dev_content_day", 15)
 	state.get("week").play["ball_level"] = level
 	if seen_tutorial:

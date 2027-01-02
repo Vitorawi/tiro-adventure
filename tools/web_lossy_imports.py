@@ -33,7 +33,7 @@ ART = [
     "assets/sprites/ui/lake", "assets/sprites/ui/cook_together", "assets/sprites/ui/cook_ui", "assets/sprites/ui/cook_v2",
     "assets/sprites/ui/ceremony", "assets/sprites/ui/intro", "assets/sprites/ui/recipe_book", "assets/sprites/ui/home",
     "assets/sprites/ui/album/frames", "assets/sprites/ui/album/book", "assets/sprites/ui/album/sketch", "assets/sprites/areas/farm", "assets/sprites/ui/horta", "assets/sprites/areas/house/apartment",
-    "assets/sprites/dogs/tiro/puppy/map", "assets/sprites/dogs/tiro/puppy/game", "assets/sprites/characters/iso", "assets/sprites/areas/house/casa",
+    "assets/sprites/dogs/tiro/puppy/map", "assets/sprites/dogs/tiro/puppy/game", "assets/sprites/dogs/tiro/dentinhos/game", "assets/sprites/dogs/tiro/dentinhos/ui", "assets/sprites/characters/iso", "assets/sprites/areas/house/casa",
     "assets/sprites/ui/missions", "assets/sprites/ui/day", "assets/sprites/ui/market", "assets/sprites/ui/pen", "assets/sprites/ui/bag",
     "assets/sprites/ui/kitchen", "assets/sprites/ui/marks", "assets/sprites/ui/workshop",
     "assets/sprites/ui/growth", "assets/sprites/ui/notebook", "assets/sprites/ui/orchard", "assets/sprites/areas/park/praca",

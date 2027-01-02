@@ -47,7 +47,7 @@ func _run() -> void:
 	state.set("test_time", T0)
 	state.get("progress").seen["intro"] = true
 	state.call("finish_fishing_tutorial")
-	state.get("growth").phase = "puppy"
+	state.get("growth").phase = (OS.get_environment("SHOT_PHASE") if OS.has_environment("SHOT_PHASE") else "puppy")
 	state.call("dev_content_day", 15)
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)

@@ -161,16 +161,34 @@ def blinks(images: dict, out: Path, home: Path) -> None:
 
 
 def clips(images: dict, out: Path) -> None:
-    """Clipes filmados (`clipes.json`: nome, caixa, quadros, escala, pe): uma caixa só por clipe, patas sempre no mesmo lugar."""
-    folder = base.SRC / "clipes"
-    for clip, info in json.loads((folder / "clipes.json").read_text()).items():
-        sheet = Image.open(folder / f"{clip}.webp").convert("RGBA")
-        w, h = info["caixa"]
-        for i in range(info["quadros"]):
-            small = shrink(sheet.crop((i % 5 * w, i // 5 * h, i % 5 * w + w, i // 5 * h + h)), info["escala"])
-            small.save(out / f"{info['name']}_{i}.png", optimize=True)
-            images[f"{info['name']}_{i}"] = {"size": list(small.size), "u": 1.0,
-                                             "foot": [round(M + info["pe"][0] * info["escala"]), round(M + info["pe"][1] * info["escala"])]}
+    """Clipes: dos vídeos (todo vídeo começa no mesmo desenho: escala, chão e meio saem dele, uma caixa só por clipe, patas sempre
+    no mesmo lugar) e `copias`, feitos com as poses das folhas enquanto não há vídeo (só apontam para o desenho, sem repetir o arquivo)."""
+    import tiro_home_art as home
+    plan = json.loads((base.SRC / "clipes/clipes.json").read_text())
+    for clip, info in plan["videos"].items():
+        frames = home.matte(ROOT / info["video"], True)
+        rest = home.box(frames[0])
+        k, floor, middle = base_height(images) / (rest[3] - rest[1]), rest[3], (rest[0] + rest[2]) / 2
+        boxes = [home.box(frames[i]) for i in info["quadros"]]
+        x0, y0, x1, y1 = [f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max))]
+        for i, n in enumerate(info["quadros"]):
+            small = shrink(frames[n].crop((x0, y0, x1, y1)), k)
+            small.save(out / f"{clip}_{i}.png", optimize=True)
+            at = lambda p: [round(M + (p[0] - x0) * k), round(M + (p[1] - y0) * k)]
+            row = info["pontos"][i]
+            hat, neck = dict(zip("xy", at(row["hat"]))), dict(zip("xy", at(row["neck"])))
+            hat.update(angle=row["hat"][2], scale=1.0, hide=False)
+            neck.update(angle=row["neck"][2], squash=[1, row["neck"][3] if len(row["neck"]) > 3 else 1])
+            images[f"{clip}_{i}"] = {"size": list(small.size), "u": 1.0, "foot": at((middle, floor)), "mouth": at(row["mouth"]),
+                                     "hat": hat, "neck": neck}
+    for clip, poses in plan["copias"].items():
+        for i, pose in enumerate(poses):
+            images[f"{clip}_{i}"] = {"file": pose, **images[pose]}
+
+
+def base_height(images: dict) -> float:
+    """Altura dele sentado nas folhas: os clipes saem do mesmo tamanho."""
+    return images["sit_7"]["foot"][1] - M
 
 
 def check(images: dict, pup: dict, sheets: dict, out: Path, to: Path) -> None:

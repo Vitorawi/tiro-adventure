@@ -42,6 +42,7 @@ func _run() -> void:
 	if scene_kind in ["briga", "chamar"]:
 		game_opts.merge({"trial": id, "trial_hooked": scene_kind == "briga", "trial_diff": diff, "trial_piece": str(opt("ajuda", "")), "seed": seed_value})
 	var game: Control = game_script.call("open", root, game_opts)
+	if OS.has_environment("SHOT_PHASE"): state.call("dev_set_phase", OS.get_environment("SHOT_PHASE"))
 	await process_frame
 	var known := {}
 	if not opts.has("ensina"):

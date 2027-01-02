@@ -69,7 +69,7 @@ Regra do Vitor: "só a pose em si, porém tem que ser o Tiro da referência semp
 
 ## O que ainda falta
 
-- De Dentinhos em diante os joguinhos ainda mostram o bebê (`game: "puppy"`), como já era.
+- De Aventureiro em diante os joguinhos ainda mostram o bebê (`game: "puppy"`); o Dentinhos já tem o dele (abaixo).
 - O passeio de coleira (depois do Dentinhos) usa os desenhos antigos; só o endereço já está na ficha (`walk`).
 - As ilustrações de cena do Álbum, da história e das ajudas são pinturas inteiras com o Tiro dentro; não trocam pela ficha.
 
@@ -99,6 +99,26 @@ carinho na cabeça e barriga para cima (deitar, ficar e levantar). Aprovadas pel
 - **Falta:** comer, banho, bolinha e dormir deitado. Enquanto isso entram `reactions` (olhinhos fechados e cabeça de lado) e ele dorme sentado.
   As roupas ainda não aparecem na home desta fase (as camadas antigas são do desenho em pixel).
 - Teste `dentinhos_home_test`; fotos e filme `tests/dentinhos_home_shots.gd` (`-- --frames`).
+
+## Dentinhos nos joguinhos (02/01/2027)
+
+O Dentinhos tem o conjunto inteiro dele: 154 poses de folha, rabo da pesca, piscadas e os clipes, com os MESMOS nomes do bebê. Corpo `dentinhos`
+em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 191 créditos para tudo.
+
+- **Aparência:** sempre as poses aprovadas da home (`asset_XaysgbHn8LTXBg9YHBGKcPup`) e a folha sentado aprovada (`asset_R5wft8AZPCva3vH1eXR8JAwi`) como
+  imagens 1 e 2, e um guia cinza das poses do bebê como imagem 3 (só para pose e lugar). Nunca dê o bebê nítido de referência: ele puxa a cara.
+- **Folhas** em `tools/art/tiro/jogo/dentinhos/fonte/` e acertos em `ajustes.json` (escala, tamanho, pontos à mão). `python3 tools/tiro_jogo_fases.py
+  dentinhos [--folha /tmp/x]` recorta tudo e, com `--folha`, mostra o bebê e ele lado a lado com boca, chapéu, lenço, rabo e dentes marcados.
+  Os pontos vêm do bebê pela mesma fração da caixa. Outra fase: mesma pasta com outro nome.
+- **Clipes** (`fonte/clipes/clipes.json`): `wag`, `hop`, `look` e `bliss` saem de vídeos (16 créditos cada; dois são da home). `sitdown`, `give`, `lie`,
+  `belly`, `turn` e `bark` ainda são `copias`: trocam entre as poses das folhas (campo `file` na ficha, sem repetir arquivo). Para ficarem lisos como
+  os do bebê, faltam seis vídeos (uns 96 créditos).
+- **Cerimônia:** `DogArt.pose(..., fase)` abre poses de outra fase; `DogArt.has_own_game(fase)` diz se ela tem os clipes. `Pup.dress` troca de corpo no
+  mesmo quadro do movimento.
+- **Figuras soltas** (rostinho, carinhas do paladar, leitor, tela do crescer colorida e a lápis): `tools/art/tiro/figuras/dentinhos/` +
+  `python3 tools/tiro_figuras_art.py dentinhos` → `dogs/tiro/dentinhos/ui/`.
+- **Ver numa fase:** `SHOT_PHASE=teething` nas capturas da cozinha, lagoa, Bolinha, Chuva e menus de truque; `trick_hat_sheet.gd -- --phase=teething`.
+- **Falta:** passeio de coleira (ainda o desenho antigo) e o pequeno do mapa (de propósito, por enquanto).
 
 ## Mapa completo: todo lugar com o Tiro até Dentinhos (02/01/2027)
 

@@ -1,5 +1,5 @@
 extends SceneTree
-## Folha de conferência (não é teste): cada quadro dos clipes dos truques com uma fantasia. `-- --hat=party --out=pasta`.
+## Folha de conferência (não é teste): cada quadro dos clipes dos truques com uma fantasia. `-- --hat=party --out=pasta --phase=teething`.
 
 func _initialize() -> void:
 	_go.call_deferred()
@@ -15,6 +15,9 @@ func _go() -> void:
 			out = arg.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var figure: GDScript = load("res://scripts/ui/tiro_figure.gd")
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--phase="):
+			(load("res://scripts/ui/dog_art.gd") as GDScript).set("phase", arg.trim_prefix("--phase="))
 	var images: Dictionary = figure.call("art").images
 	for hat: String in hats:
 		var view := SubViewport.new()

@@ -105,9 +105,11 @@ class Pup extends Node2D:
 	var height := 200.0
 	var lift := 0.0
 	var drawn := false      # tem os clipes?
+	var who := ""           # a fase que ele está mostrando
 	var still := false      # "Menos animação": o primeiro quadro, parado
 	var running := false    # o passo segue o chão andado
 	var clip := ""
+	var _shown := ""
 	var _line: Array = []   # [pose, quadros por segundo] até chegar ao laço
 	var _cycle: Array = []
 	var _at := 0.0          # quadro do laço (com fração)
@@ -138,11 +140,15 @@ class Pup extends Node2D:
 
 	## O corpo desta fase: os clipes do conjunto, ou o desenho parado.
 	func dress(def: Dictionary) -> void:
-		drawn = str(def.body) == "puppy"
+		drawn = DogArt.has_own_game(str(def.id))
 		if drawn:
+			var grew := who != str(def.id)
+			who = str(def.id)
 			art.material = null
 			if clip == "":
 				rest()
+			elif grew and _shown != "":
+				_show(_shown)   # o mesmo quadro do movimento, no corpo novo
 			return
 		clip = ""
 		art.texture = DogLook.pose_texture(str(def.body))
@@ -161,15 +167,18 @@ class Pup extends Node2D:
 		return drawn and not _line.is_empty()
 
 	## Abre aos poucos os desenhos dos próximos movimentos.
-	func prepare(names: Array) -> void:
+	func prepare(names: Array, phase_id: String) -> void:
+		if not DogArt.has_own_game(phase_id):
+			return
 		for id: String in names:
 			for i in int(COUNT[id]):
-				_queue.append("%s_%d" % [id, i])
+				_queue.append("%s:%s_%d" % [phase_id, id, i])
 
 	## Solta da memória um movimento que não volta mais.
 	func forget(id: String) -> void:
-		for i in int(COUNT[id]):
-			_kept.erase("%s_%d" % [id, i])
+		for key: String in _kept.keys():
+			if key.get_slice(":", 1).begins_with(id + "_"):
+				_kept.erase(key)
 
 	## Sentado no lugar, abanando o rabo e piscando.
 	func rest() -> void:
@@ -232,15 +241,19 @@ class Pup extends Node2D:
 		_last = position
 
 	func _show(pose_id: String) -> void:
-		if not _kept.has(pose_id): _kept[pose_id] = DogArt.pose(pose_id)
-		art.texture = _kept[pose_id]
-		_foot = DogArt.pose_point(pose_id, "foot")
-		_unit = DogArt.pose_scale(pose_id, 1.0)
+		_shown = pose_id
+		art.texture = _open("%s:%s" % [who, pose_id])
+		_foot = DogArt.pose_point(pose_id, "foot", who)
+		_unit = DogArt.pose_scale(pose_id, 1.0, who)
+
+	func _open(key: String) -> Texture2D:
+		if not _kept.has(key):
+			_kept[key] = DogArt.pose(key.get_slice(":", 1), key.get_slice(":", 0))
+		return _kept[key]
 
 	func _process(delta: float) -> void:
 		if not _queue.is_empty():
-			var next: String = _queue.pop_front()
-			if not _kept.has(next): _kept[next] = DogArt.pose(next)
+			_open(_queue.pop_front())
 		if running:
 			_ran += position.distance_to(_last)
 			_last = position
@@ -592,7 +605,9 @@ func _step_intro() -> void:
 	_zoom = 0.50 * _k
 	_scene.modulate.a = 0.0
 	_tween().tween_property(_scene, "modulate:a", 1.0, 0.4)
-	_dog.prepare(["wag", "hop", "run", "sitdown", "look", "bliss"])
+	_dog.prepare(["wag", "hop", "run", "sitdown", "look", "bliss"], str(_before.id))
+	if str(_after.id) != str(_before.id):
+		_dog.prepare(["bliss", "wag", "hop"], str(_after.id))
 	_look(Vector2(480, 1500), 0.53, 1.5)
 	_say("come")
 	_tween().tween_property(_hint, "modulate:a", 1.0, 0.4).set_delay(1.4)

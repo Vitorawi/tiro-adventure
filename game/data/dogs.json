@@ -8,7 +8,7 @@
       "phases": {
         "newborn": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 58},
         "puppy": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 64},
-        "teething": {"home": "young", "game": "puppy", "map": "young", "height": 70, "clips": "res://data/dog_home_dentinhos.json"},
+        "teething": {"home": "young", "game": "dentinhos", "map": "young", "height": 70, "clips": "res://data/dog_home_dentinhos.json"},
         "explorer": {"home": "young", "game": "puppy", "map": "young", "height": 75},
         "young": {"home": "adult", "game": "puppy", "map": "mocinho", "height": 80},
         "adult": {"home": "adult", "game": "puppy", "map": "adult", "height": 84}
@@ -56,6 +56,24 @@
           },
           "map": {
             "sprites": "res://assets/sprites/characters/tiro_world_puppy/"
+          }
+        },
+        "dentinhos": {
+          "home": {
+            "growth": "res://assets/sprites/dogs/tiro/dentinhos/ui/growth.png",
+            "growth_pencil": "res://assets/sprites/dogs/tiro/dentinhos/ui/growth_pencil.png",
+            "reader": "res://assets/sprites/dogs/tiro/dentinhos/ui/reader.png",
+            "pictures": {
+              "face": "res://assets/sprites/dogs/tiro/dentinhos/ui/face.png",
+              "taste_liked": "res://assets/sprites/dogs/tiro/dentinhos/ui/taste_liked.png",
+              "taste_odd": "res://assets/sprites/dogs/tiro/dentinhos/ui/taste_odd.png",
+              "taste_grimace": "res://assets/sprites/dogs/tiro/dentinhos/ui/taste_grimace.png"
+            }
+          },
+          "game": "res://data/dog_tiro_dentinhos.json",
+          "walk": {
+            "run": "res://assets/sprites/ui/leash/course/",
+            "other": "res://assets/sprites/ui/leash/"
           }
         },
         "young": {

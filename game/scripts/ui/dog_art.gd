@@ -125,8 +125,15 @@ static func game_body() -> String:
 	return str(stage().game)
 
 
-static func _poses_data() -> Dictionary:
-	var id := game_body()
+## Esta fase tem os clipes dela (abanar, pulinho, sentar...)? As outras ainda pegam emprestado o conjunto do filhote.
+static func has_own_game(phase_id: String) -> bool:
+	var row := stage(phase_id)
+	return str(row.game) == str(row.home) or str(row.get("clips", "")) != ""
+
+
+## `of_phase` nas funções de pose: outra fase que não a de agora (a cerimônia mostra a velha e a nova).
+static func _poses_data(of_phase: String = "") -> Dictionary:
+	var id := str(stage(of_phase).game)
 	if not _sets.has(id):
 		_sets[id] = JSON.parse_string(FileAccess.get_file_as_string(str(body(id).game)))
 	return _sets[id]
@@ -138,26 +145,26 @@ static func scenes() -> Dictionary:
 	return _scenes
 
 
-static func pose_info(pose_id: String) -> Dictionary:
-	return _poses_data().images.get(pose_id, {})
+static func pose_info(pose_id: String, of_phase: String = "") -> Dictionary:
+	return _poses_data(of_phase).images.get(pose_id, {})
 
 
-static func pose_path(pose_id: String) -> String:
-	return str(_poses_data().dir) + pose_id + ".png"
+static func pose_path(pose_id: String, of_phase: String = "") -> String:
+	return str(_poses_data(of_phase).dir) + str(pose_info(pose_id, of_phase).get("file", pose_id)) + ".png"   # `file`: usa o desenho de outra pose
 
 
-static func pose(pose_id: String) -> Texture2D:
-	return load(pose_path(pose_id)) as Texture2D
+static func pose(pose_id: String, of_phase: String = "") -> Texture2D:
+	return load(pose_path(pose_id, of_phase)) as Texture2D
 
 
-static func pose_point(pose_id: String, key: String) -> Vector2:
-	var at: Array = pose_info(pose_id).get(key, [0, 0])
+static func pose_point(pose_id: String, key: String, of_phase: String = "") -> Vector2:
+	var at: Array = pose_info(pose_id, of_phase).get(key, [0, 0])
 	return Vector2(float(at[0]), float(at[1]))
 
 
 ## Quanto ampliar a pose para o cachorro sair com `size` px de altura sentado (o tamanho 1 tem `UNIT_PX`).
-static func pose_scale(pose_id: String, size: float) -> float:
-	return size / UNIT_PX / float(pose_info(pose_id).get("u", 1.0))
+static func pose_scale(pose_id: String, size: float, of_phase: String = "") -> float:
+	return size / UNIT_PX / float(pose_info(pose_id, of_phase).get("u", 1.0))
 
 
 ## Os nomes que a cena usa -> pose do conjunto.
