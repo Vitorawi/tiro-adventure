@@ -74,7 +74,7 @@ func _run() -> void:
 			for texture: Texture2D in animator._frames[clip]:
 				check(texture.resource_path.ends_with("reference.png") if look.body == "puppy" else texture.resource_path.begins_with(look.dir_pet), "quadro do corpo certo")
 		var walker: AnimatedSprite2D = pet.get("_away_walker")
-		check(walker.sprite_frames.get_frame_texture("walk", 0).resource_path == look.idle_front if look.body == "puppy" else walker.sprite_frames.get_frame_texture("walk", 0).resource_path.begins_with(look.dir_world), "passeio atualizado")
+		check(walker.sprite_frames.get_frame_texture("walk", 0).resource_path == str(load("res://scripts/ui/dog_art.gd").call("front")) if look.body == "puppy" or not own.is_empty() else walker.sprite_frames.get_frame_texture("walk", 0).resource_path.begins_with(look.dir_world), "passeio atualizado")
 		for item: CanvasItem in [animator._target, hud_head, walker, small._target]:
 			if look.body == "puppy" or (not own.is_empty() and item.material == null):
 				check(item.material == null, "Tiro ilustrado sem shader pixel")

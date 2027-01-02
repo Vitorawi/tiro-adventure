@@ -1039,13 +1039,13 @@ func _build_away_view() -> void:
 func _refresh_away_look() -> void:
 	if _away_walker == null: return
 	var look := GameState.dog_look()
-	if _away_body != look.body:
-		_away_body = look.body
+	if _away_body != DogArt.front():
+		_away_body = DogArt.front()
 		var frames := SpriteFrames.new()
 		frames.add_animation("walk")
 		frames.set_animation_speed("walk", 8.0)
-		if look.body == "puppy":
-			var picture: Texture2D = load(str(look.idle_front))
+		if look.body == "puppy" or not DogArt.home_clips().is_empty():
+			var picture: Texture2D = load(DogArt.front())
 			frames.add_frame("walk", picture)
 			_away_walker.scale = Vector2.ONE * (108.0 / picture.get_height())
 		else:

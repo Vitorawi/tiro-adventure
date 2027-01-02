@@ -3,8 +3,10 @@
 
 Entrada: tools/art/tiro/home/<fase>/fonte/<clipe>.mp4
 Saída:   game/assets/sprites/dogs/tiro/<fase>/home/<clipe>.png e game/data/dog_home_<fase>.json (GERADOS, não editar à mão).
-Uso:     python3 tools/tiro_home_art.py      (precisa de ffmpeg, numpy, Pillow e scipy); depois `--import` e
+Uso:     python3 tools/tiro_home_art.py [fase]    (padrão: dentinhos; precisa de ffmpeg, numpy, Pillow e scipy); depois `--import` e
          `python3 tools/web_lossy_imports.py`.
+Outra fase: os números abaixo são os do Dentinhos; só o que for diferente vai em tools/art/tiro/home/<fase>/ajustes.json
+         ({"home": {"TALL": 600, "CLIPS": {...}}, "roupas": {"ITEMS": {...}}}).
 
 Todo vídeo começa no mesmo desenho, então a escala e o chão saem do primeiro quadro da respiração e valem para todos:
 as patas ficam no mesmo lugar em todos os clipes. Nenhum quadro é esticado ou torcido.
@@ -16,7 +18,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parent.parent
-PHASE = "dentinhos"
+PHASE = next((a for i, a in enumerate(sys.argv) if i and a[:1] != "-" and sys.argv[i - 1] != "--conferir"), "dentinhos")
 CANVAS = (1016, 857)        # o mesmo quadro virtual da home do filhote
 CENTER_X, FOOT_Y, TALL = 507, 734, 575   # o filhote tem 529 de altura; no Dentinhos ele é um pouco maior
 HEAD = 0.56                 # até onde vai a cabeça (parte da altura dele)
@@ -39,6 +41,18 @@ EXTRA = {
 # O que ainda não foi desenhado nesta fase -> o clipe que entra no lugar.
 ALIASES = {}   # os do filhote (PUPPY_ALIASES) já servem; aqui só o que for diferente
 REACTIONS = {"feed": "close_eyes", "bathe": "head_tilt", "play": "head_tilt"}
+
+
+def adjust(names, part):
+    """Troca os números de um script pelos da fase (ajustes.json); chaves com número voltam a ser número."""
+    file = ROOT / f"tools/art/tiro/home/{PHASE}/ajustes.json"
+    for name, value in (json.loads(file.read_text(encoding="utf-8")).get(part, {}) if file.exists() else {}).items():
+        if name not in names:
+            sys.exit(f"{file}: {part}.{name} não existe")
+        names[name] = {int(k) if k.isdigit() else k: v for k, v in value.items()} if isinstance(value, dict) else value
+
+
+adjust(globals(), "home")
 
 
 def ear_tip(a, pad=24):

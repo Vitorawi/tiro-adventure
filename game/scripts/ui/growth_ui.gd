@@ -459,8 +459,8 @@ static func _build_history(box: VBoxContainer) -> void:
 			polaroid.name = "CeremonyPhoto_" + str(phase.id)
 			row.add_child(polaroid)
 		elif phase.visited:
-			var photo := UiKit.icon(load(str(phase.art.portrait)), 48)
-			if str(phase.body) != "puppy":
+			var photo := UiKit.icon(load(DogArt.head(str(phase.id))), 48)
+			if not DogLook.is_illustrated(photo.texture):
 				photo.material = DogLook.material()
 				(photo.material as ShaderMaterial).set_shader_parameter("coat", float(phase.coat))
 			row.add_child(photo)
@@ -578,7 +578,8 @@ static func silhouette(phase: Dictionary, completed: int, ready: bool, node_name
 	holder.clip_contents = filled_hero
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var image := UiKit.icon(DogLook.pose_texture(str(phase.body)), px)
+	var own := DogArt.stage(str(phase.id)).has("clips")   # ilustrado da fase: sombra inteira, sem acender partes
+	var image := UiKit.icon(load(DogArt.front(str(phase.id))) if own else DogLook.pose_texture(str(phase.body)), px)
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var material := ShaderMaterial.new()
 	material.shader = load("res://assets/shaders/silhouette.gdshader")
@@ -588,11 +589,11 @@ static func silhouette(phase: Dictionary, completed: int, ready: bool, node_name
 	material.set_shader_parameter("ready", ready)
 	material.set_shader_parameter("reduced", Motion.reduced)
 	var regions: Array[Vector4] = []
-	for part: String in ["ears", "tail", "legs"]:
+	for part: String in ([] if own else ["ears", "tail", "legs"]):
 		for rect: Array in phase.art.parts.get(part, []):
 			var scale := Vector2(3, 3) if str(phase.body) == "puppy" else Vector2.ONE
 			regions.append(Vector4(rect[0]*scale.x, rect[1]*scale.y, rect[2]*scale.x, rect[3]*scale.y))
-	material.set_shader_parameter("ear_count", phase.art.parts.get("ears", []).size())
+	material.set_shader_parameter("ear_count", 0 if own else phase.art.parts.get("ears", []).size())
 	material.set_shader_parameter("part_count", regions.size())
 	regions.resize(8)
 	material.set_shader_parameter("parts", regions)
