@@ -242,9 +242,6 @@
         "requirements": {
           "quests": [
             "cart_crate"
-          ],
-          "owned": [
-            "farm"
           ]
         }
       },
@@ -272,9 +269,6 @@
         "requirements": {
           "quests": [
             "cart_crate"
-          ],
-          "owned": [
-            "farm"
           ]
         },
         "upgrades": [

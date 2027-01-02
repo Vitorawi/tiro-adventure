@@ -131,7 +131,7 @@ func _run() -> void:
 	state.call("reset")
 	state.progress.seen["intro"] = true
 	state.call("dev_set_phase", "puppy")
-	_claim_before({"": "week_cart_order", "ring": "teeth_3_ring"}.get(scene, "week_bridge"))
+	_claim_before({"": "week_cart_order", "ring": "teeth_3_ring"}.get(scene, "week_fish"))
 	for lesson: Dictionary in db.week_tutorials:
 		if not lesson.get("box", false) or scene != "" and lesson.id != {"stuck": "box_tip", "known": "box_known", "one": "box_one", "buy": "box_buy", "more": "box_more", "help": "box_help", "ring": "box_ring"}.get(scene):
 			state.week.tutorial[lesson.id] = {"done": true}

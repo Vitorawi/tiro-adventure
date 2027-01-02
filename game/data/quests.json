@@ -3146,7 +3146,7 @@
   "week_market": {
     "npc": "bloblo",
     "name": "A banca da vovó",
-    "dialogue": "Venda quatro cenouras e leve semente de abóbora e aveia.",
+    "dialogue": "Venda quatro cenouras e leve uma semente de abóbora. A aveia é presente meu!",
     "bye": "Olha só, moedinhas!",
     "goals": [
       {
@@ -3160,16 +3160,13 @@
         "key": "buy:week_pumpkin_seed",
         "target": 1,
         "label": "Comprar semente de abóbora"
-      },
-      {
-        "type": "stat",
-        "key": "buy:week_oat",
-        "target": 1,
-        "label": "Comprar aveia"
       }
     ],
     "rewards": {
-      "coins": 20
+      "coins": 20,
+      "items": {
+        "oat": 2
+      }
     },
     "kind": "main",
     "chapter": 2,
@@ -3186,10 +3183,6 @@
       "buy:week_pumpkin_seed": {
         "world": "farm",
         "place": "shop:week_pumpkin_seed"
-      },
-      "buy:week_oat": {
-        "world": "farm",
-        "place": "shop:week_oat"
       }
     }
   },
@@ -3308,35 +3301,9 @@
   },
   "week_book": {
     "npc": "bloblo",
-    "name": "O Livro de receitas",
-    "dialogue": "Tudo o que você cozinha fica no meu Livro de receitas. Dê uma olhada!",
-    "bye": "Agora é todo seu!",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "open:recipes",
-        "target": 1,
-        "label": "Abrir o Livro de receitas"
-      }
-    ],
-    "rewards": {
-      "items": {
-        "egg": 1,
-        "potato": 1
-      }
-    },
-    "kind": "main",
-    "chapter": 8,
-    "order": 10,
-    "go": {
-      "notebook": "recipes"
-    }
-  },
-  "week_star_dish": {
-    "npc": "bloblo",
     "name": "Prato caprichado",
-    "dialogue": "Todo prato do Livro fica melhor com capricho. Toque em Junto e cozinhe comigo até ganhar 2 estrelas!",
-    "bye": "Que capricho!",
+    "dialogue": "Meu Livro guarda tudo o que você faz. Agora capriche: toque em Junto e ganhe 2 estrelas!",
+    "bye": "Que capricho! Vai pro Livro.",
     "goals": [
       {
         "type": "stat",
@@ -3352,7 +3319,7 @@
     },
     "kind": "main",
     "chapter": 8,
-    "order": 15,
+    "order": 10,
     "go": {
       "world": "house",
       "place": "stove"
@@ -3529,12 +3496,8 @@
         "label": "Ir à lagoa"
       }
     ],
-    "rewards": {
-      "items": {
-        "bait_worm": 2
-      }
-    },
-    "kind": "main",
+    "rewards": {},
+    "kind": "retired",
     "chapter": 6,
     "order": 10,
     "go": {
@@ -3545,7 +3508,7 @@
   "week_fish": {
     "npc": "bloblo",
     "name": "O primeiro peixe",
-    "dialogue": "Pesque dois peixes. Um deles já pode ir para a panela.",
+    "dialogue": "A lagoa fica depois da ponte. Use a minha vara de bambu e pesque dois peixes!",
     "bye": "Que peixão bonito!",
     "goals": [
       {
@@ -3557,7 +3520,8 @@
     ],
     "rewards": {
       "items": {
-        "potato": 2
+        "potato": 2,
+        "bait_worm": 2
       }
     },
     "kind": "main",
@@ -3713,7 +3677,7 @@
   "week_paw": {
     "npc": "bloblo",
     "name": "Dá a pata",
-    "dialogue": "Agora, Dá a pata! Junte 3 estrelas nas aulas. Cada aula gasta um biscoito.",
+    "dialogue": "Agora, Dá a pata! E treine mais o Senta: com 8 estrelas ele chega ao nível 2.",
     "bye": "Toca aqui, Tiro!",
     "goals": [
       {
@@ -3721,6 +3685,12 @@
         "key": "trick:paw",
         "target": 3,
         "label": "3 estrelas no Dá a pata"
+      },
+      {
+        "type": "stat",
+        "key": "trick:sit",
+        "target": 8,
+        "label": "Senta: 8 estrelas"
       }
     ],
     "rewards": {
@@ -3731,6 +3701,12 @@
     "kind": "main",
     "chapter": 8,
     "order": 30,
+    "goal_go": {
+      "trick:sit": {
+        "world": "farm",
+        "place": "week_training"
+      }
+    },
     "go": {
       "world": "farm",
       "place": "week_training"
@@ -3779,7 +3755,8 @@
     ],
     "rewards": {
       "items": {
-        "oat": 2
+        "carrot": 2,
+        "potato": 1
       }
     },
     "kind": "main",
@@ -3852,7 +3829,7 @@
     "npc": "merchant",
     "name": "Caixa nível 3",
     "dialogue": "Chegou caixa nova! Suba para o nível 3. No 4, eu tenho um presente para o Tiro.",
-    "bye": "Nível 3! Falta um para o presente.",
+    "bye": "Nível 3! Leve um xampu para ele.",
     "goals": [
       {
         "type": "stat",
@@ -3869,7 +3846,9 @@
       }
     ],
     "rewards": {
-      "coins": 15
+      "items": {
+        "puppy_shampoo": 1
+      }
     },
     "kind": "main",
     "chapter": 9,
@@ -3913,7 +3892,7 @@
   "week_bath": {
     "npc": "lais",
     "name": "Banho de filhote",
-    "dialogue": "O Feirante trouxe xampu de filhote. Vamos caprichar na espuma?",
+    "dialogue": "O Feirante deu um xampu de filhote! Vamos caprichar na espuma?",
     "bye": "Que pelo macio!",
     "goals": [
       {
@@ -3949,7 +3928,7 @@
   "week_down": {
     "npc": "bloblo",
     "name": "Deita",
-    "dialogue": "Para o show, ensine o Deita e treine mais o Senta, até o nível 2.",
+    "dialogue": "Falta o Deita para o show! Junte 3 estrelas nas aulas dele.",
     "bye": "Que fofura deitadinho!",
     "goals": [
       {
@@ -3957,12 +3936,6 @@
         "key": "trick:lie_down",
         "target": 3,
         "label": "3 estrelas no Deita"
-      },
-      {
-        "type": "stat",
-        "key": "trick:sit",
-        "target": 8,
-        "label": "Senta: 8 estrelas"
       }
     ],
     "rewards": {
@@ -3971,12 +3944,6 @@
     "kind": "main",
     "chapter": 10,
     "order": 10,
-    "goal_go": {
-      "trick:sit": {
-        "world": "farm",
-        "place": "week_training"
-      }
-    },
     "go": {
       "world": "farm",
       "place": "week_training"
@@ -4011,14 +3978,14 @@
   "week_gate": {
     "npc": "lais",
     "name": "Abra o portão",
-    "dialogue": "O portão do quintal só abre com 8 estrelas. Faltou alguma? É só jogar a fase de novo!",
+    "dialogue": "O portão do quintal só abre com 12 estrelas. Faltou alguma? É só jogar a fase de novo!",
     "bye": "Abriu! Tem até baú!",
     "goals": [
       {
         "type": "stat",
         "key": "path_stars",
-        "target": 8,
-        "label": "Juntar 8 estrelas"
+        "target": 12,
+        "label": "Juntar 12 estrelas"
       },
       {
         "type": "stat",
@@ -4052,7 +4019,10 @@
       }
     ],
     "rewards": {
-      "coins": 25
+      "coins": 30,
+      "items": {
+        "oat_biscuit": 3
+      }
     },
     "kind": "main",
     "chapter": 10,

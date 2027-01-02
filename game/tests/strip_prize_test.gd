@@ -231,6 +231,7 @@ func _take_one() -> void:
 
 
 func _take_all() -> void:
+	state.set("unlimited_storage", true)  # o cesto do atalho já vem cheio de prêmios
 	await _queue("foto:1", "bloblo", {"coins": 15})
 	await _queue("foto:2", "lais", {"coins": 40, "items": {"carrot": 3}})
 	await _queue("foto:3", "merchant", {"coins": 10, "items": {"egg": 1}})
@@ -243,6 +244,7 @@ func _take_all() -> void:
 	await _tap_at(point)
 	check(_coins() == coins + 65, "Pegar tudo paga a soma uma vez (%d)" % (_coins() - coins))
 	check(state.get("inventory").count("carrot") == carrots + 3 and state.get("inventory").count("egg") == eggs + 1, "e os itens")
+	state.set("unlimited_storage", false)
 	check((state.call("prizes_waiting") as Array).is_empty() and strip.call("state") != "prize", "a dourada saiu")
 
 

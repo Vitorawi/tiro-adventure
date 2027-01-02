@@ -231,8 +231,8 @@ static func _quest(id: String, kind: String) -> Dictionary:
 		if missing.is_empty():
 			steps.append(_step(steps.size(), text, GameState.goal_value(goal), int(goal.get("target", 1)), goal))
 		else:
-			steps.append(_step(steps.size(), str(missing.label), int(missing.have), int(missing.need),
-				{"type": "growth_req", "key": str(missing.id), "req": missing}, TaskHelp.describe("growth_req", str(missing.id)).target))
+			steps.append(_step(steps.size(), str(missing.get("ask", missing.label)), int(missing.have), int(missing.need),
+				{"type": "growth_req", "key": str(missing.id), "req": missing}, {"meal": true} if str(missing.get("counter", "")) == "well_fed_day" else TaskHelp.describe("growth_req", str(missing.id)).target))
 	var npc := str(quest.get("npc", ""))
 	var entry := _entry("quest:" + id, kind, npc if npc != "" else "tiro", str(quest.name), steps, quest.get("rewards", {}), 0)
 	entry["quest"] = id

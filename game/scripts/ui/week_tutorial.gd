@@ -865,7 +865,7 @@ func _invent_target(id: String) -> Rect2:
 func _can_announce(lesson: Dictionary) -> bool:
 	match str(lesson.id):
 		"pair": return not GameState.week_routine_pairs().is_empty()
-		"soup": return GameState.quest_unlocked("week_bridge")
+		"soup": return GameState.quest_unlocked("week_fish")
 		_: return true
 
 

@@ -71,15 +71,17 @@ func _run() -> void:
 	check(int(round.level) == 1, "jogar de novo repete a fase escolhida")
 	state.call("cancel_yard_round", int(round.id))
 
-	# 4. A porteira: fecha a fase 6 até ter 8 estrelas; abrir paga o baú uma vez.
+	# 4. A porteira: fecha a fase 6 até ter 12 estrelas; abrir paga o baú uma vez.
 	_give("catch", 2, 1)
 	_give("ball", 3, 1)
 	state.week.play["path_stars"] = {"ball:1": 2, "catch:1": 1, "ball:2": 1, "catch:2": 1, "ball:3": 1}
 	check(int(state.call("yard_stars_total")) == 6 and not bool(state.call("yard_stage_open", 5)), "com 6 estrelas a fase depois da porteira não abre")
-	check(str(state.call("open_yard_gate", 0).get("error", "")) == "Faltam 2 estrelas.", "a porteira diz quanto falta")
+	check(str(state.call("open_yard_gate", 0).get("error", "")) == "Faltam 6 estrelas.", "a porteira diz quanto falta")
 	_give("ball", 1, 3)
-	_give("catch", 1, 2)
-	check(int(state.call("yard_stars_total")) == 8 and not bool(state.call("yard_stage_open", 5)), "8 estrelas: dá para abrir, mas a fase espera a porteira")
+	_give("catch", 1, 3)
+	_give("ball", 2, 3)
+	_give("catch", 2, 2)
+	check(int(state.call("yard_stars_total")) == 12 and not bool(state.call("yard_stage_open", 5)), "12 estrelas: dá para abrir, mas a fase espera a porteira")
 	check(str(state.call("open_yard_gate", 1).get("error", "")) != "", "não pula porteira")
 	var coins := int(state.get("coins"))
 	var opened: Dictionary = state.call("open_yard_gate", 0)
@@ -90,7 +92,7 @@ func _run() -> void:
 	# 5. Salvar e carregar guarda estrelas e porteiras; quem já tinha nível antes do caminho fica com 2 estrelas.
 	var saved: Dictionary = state.call("to_dict")
 	state.call("from_dict", saved)
-	check(int(state.call("yard_stars_total")) == 8 and int(state.call("yard_gates_open")) == 1, "o save guarda o caminho")
+	check(int(state.call("yard_stars_total")) == 12 and int(state.call("yard_gates_open")) == 1, "o save guarda o caminho")
 	_fresh()
 	state.week.play["ball_level"] = 4
 	check(int(state.call("yard_stage_stars", "ball", 3)) == 2 and int(state.call("yard_stage_stars", "ball", 4)) == 0, "save antigo: níveis passados valem 2 estrelas")
@@ -136,11 +138,11 @@ func _run() -> void:
 	check(menu.find_child("YardRun", true, false) == null, "a Corrida não mora mais no menu")
 	(menu.find_child("PathTab", true, false) as Button).pressed.emit()
 	# Porteira pronta: tocar abre e paga.
-	state.week.play["path_stars"] = {"ball:1": 3, "catch:1": 3, "ball:2": 2, "catch:2": 1, "ball:3": 1}
+	state.week.play["path_stars"] = {"ball:1": 3, "catch:1": 3, "ball:2": 3, "catch:2": 2, "ball:3": 1}
 	state.week.play["ball_level"] = 4
 	state.week.play["rain_level"] = 3
 	menu.call("_refresh")
-	check(str((menu.find_child("Gate_0", true, false) as Control).get_meta("state")) == "ready", "com 10 estrelas a porteira chama")
+	check(str((menu.find_child("Gate_0", true, false) as Control).get_meta("state")) == "ready", "com 12 estrelas a porteira chama")
 	coins = int(state.get("coins"))
 	(menu.find_child("Gate_0", true, false) as Button).pressed.emit()
 	check(int(state.get("coins")) == coins + 20 and str((menu.find_child("Gate_0", true, false) as Control).get_meta("state")) == "open", "tocar abre a porteira e entrega o baú")
@@ -179,8 +181,10 @@ func _story() -> void:
 	check(str(progress.current_main_quest()) == "week_gate", "depois vem o portão: " + str(progress.current_main_quest()))
 	_give("ball", 1, 3)
 	_give("catch", 1, 3)
+	_give("ball", 2, 3)
+	_give("catch", 2, 3)
 	state.call("_changed")
-	check(progress.stat("path_stars") == 8 and str(progress.current_main_quest()) == "week_gate", "8 estrelas: falta abrir")
+	check(progress.stat("path_stars") == 12 and str(progress.current_main_quest()) == "week_gate", "12 estrelas: falta abrir")
 	check(not state.call("open_yard_gate", 0).has("error") and str(progress.current_main_quest()) == "week_show", "abriu o portão: vem o show")
 	state.call("_dev_complete_quest", "week_show")
 	var old: Dictionary = state.call("to_dict")

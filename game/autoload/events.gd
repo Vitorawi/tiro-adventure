@@ -103,6 +103,7 @@ signal meal_stored(period: String)
 signal stored_meal_eaten(period: String)
 ## Prato do motor feito pela primeira vez (E03): chave `dish:<tipo>:<ingredientes>` e nome.
 signal recipe_piece_found(id: String, count: int)
+signal key_dish_ready(group_id: String)  # prato com ovo, fruta... pronto, que ele ainda precisa provar para crescer
 signal recipe_title_up(type_id: String, level: int)  # título novo de um tipo de prato no Livro (1 a 5)
 signal dish_discovered(key: String, dish_name: String)
 signal silk_up(level: int)

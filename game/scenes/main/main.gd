@@ -155,6 +155,7 @@ func _ready() -> void:
 	_refresh_guide()
 	Events.moment_gained.connect(_on_moment_gained)
 	Events.recipe_title_up.connect(_recipe_title_notice)
+	Events.key_dish_ready.connect(_key_dish_notice)
 	var row2_timer := Timer.new()
 	row2_timer.wait_time = 0.2
 	row2_timer.autostart = true
@@ -1008,6 +1009,15 @@ func _day_complete_notice() -> void:
 func _courage_notice(level: int) -> void:
 	var text := str(Database.courage.get("level_notice", "O Tiro está {name}!")).replace("{name}", GameState.courage_name(level))
 	_notice.notify("gold", text, CourageUi.art("courage", "courage_medal_%d" % level), Callable(), {"tag": "Coragem"})
+
+
+## Prato que o crescimento pede, feito e ainda não provado: lembra e leva à roda da comida.
+func _key_dish_notice(group_id: String) -> void:
+	var group: Dictionary = Database.growth.key_groups[group_id]
+	_notice.notify("gold", "Ele quer provar o prato com %s!" % str(group.name), GrowthUi.step_art({"type": "dish_key", "group": group_id}), func() -> void:
+		ActionTray.close_current(true)
+		CookPanel.close_current(true)
+		Places.go({"screen": "pet", "care": "feed"}), {"tag": "Para crescer", "btn_text": "Dar"})
 
 
 ## Nível de cozinheiro: a habilidade que chegou, na faixa dourada; "Ver" mostra ela na cozinha.
