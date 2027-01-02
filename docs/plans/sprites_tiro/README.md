@@ -37,3 +37,11 @@ nem crie um desenho dele só para uma tela: use uma pose que já existe ou acres
 - De Dentinhos em diante os joguinhos ainda mostram o bebê (`game: "puppy"`), como já era.
 - O passeio de coleira (depois do Dentinhos) usa os desenhos antigos; só o endereço já está na ficha (`walk`).
 - As ilustrações de cena do Álbum, da história e das ajudas são pinturas inteiras com o Tiro dentro; não trocam pela ficha.
+
+## Animar de verdade (clipes, 02/01/2027)
+
+Poses desenhadas uma a uma não viram movimento: em laço o cachorro "samba". Distorcer a imagem também não vale (recusado).
+Para um movimento novo: vídeo curto no Scenario a partir do desenho sentado do conjunto (primeiro e último quadro iguais, câmera
+parada, fundo liso), escolher os quadros bons, tirar o fundo e guardar a tira em `tools/art/tiro/jogo/fonte/clipes/<clipe>.webp`
+com a ficha em `clipes.json`. `tools/tiro_jogo_art.py` (`clips`) recorta todos na mesma caixa, então as patas não andam.
+Prontos no Filhotinho: `wag`, `look`, `bliss`, `hop`, `sitdown`. Nos `.import` novos: com perda 0,8 e mipmaps ligados.
