@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / 'game/assets/sprites/characters/tiro_pet_puppy_animaref'
+TARGET = ROOT / 'game/assets/sprites/dogs/tiro/puppy/home'
 CLIPS_GD = ROOT / 'game/scripts/ui/animaref_clips.gd'
 OUT_GD = ROOT / 'game/scripts/ui/animaref_pack.gd'
 # Eating clips were already drawn ~1.5x bigger on screen, so they keep more.

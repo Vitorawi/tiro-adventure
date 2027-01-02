@@ -253,13 +253,13 @@ func _build_dogs() -> void:
 	_next = null
 	_level = -1.0
 	_shadow(_now_spot)
-	_now = art(_now_spot, load(DIR + "dog_%s.png" % body_of(str(info.phase))), Rect2(), "NowDog")
+	_now = art(_now_spot, load(DogArt.home(body_of(str(info.phase)), "growth")), Rect2(), "NowDog")
 	if info.over: return
 	_glow = art(_next_spot, load(DIR + "glow.png"), Rect2(), "Glow")
 	_shadow(_next_spot)
 	var coming := body_of(str(info.phase) if info.shining else str(info.next.id))
-	_next = art(_next_spot, load(DIR + "dog_%s.png" % coming), Rect2(), "NextDog")
-	_paint.set_shader_parameter("pencil", load(DIR + "dog_%s_pencil.png" % coming))
+	_next = art(_next_spot, load(DogArt.home(coming, "growth")), Rect2(), "NextDog")
+	_paint.set_shader_parameter("pencil", load(DogArt.home(coming, "growth_pencil")))
 	_next.material = _paint
 
 

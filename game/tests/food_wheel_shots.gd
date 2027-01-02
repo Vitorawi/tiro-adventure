@@ -82,7 +82,7 @@ func _run() -> void:
 	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world.add_child(room)
 	var dog := TextureRect.new()
-	dog.texture = load("res://assets/sprites/characters/tiro_pet_puppy_illustrated/idle_breathe/frame_00.png")
+	dog.texture = load("res://assets/sprites/dogs/tiro/puppy/home/reference.png")
 	dog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dog.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dog.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

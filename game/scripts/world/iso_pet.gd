@@ -5,7 +5,6 @@ extends IsoFigure
 ## torcido: só troca de quadro, com uma passagem curta entre vistas. Mesma API que o `DogWorld` usa na `IsoFigure`.
 ## Arte e dados gerados por tools/iso_pet_art.py; regras em docs/plans/isometrico/05_TIRO_BEBE.md.
 
-const PET_PATH := "res://data/iso_pet.json"
 const PET_VIEWS: Array[String] = ["s", "se", "e", "ne", "n"]
 const PET_YAW: Array[float] = [0.0, 45.0, 90.0, 135.0, 180.0]
 ## Giro (graus) que separa uma vista da seguinte, folga para trocar e tempo mínimo em cada uma.
@@ -116,8 +115,8 @@ class Shown:
 static func pet_data() -> Dictionary:
 	if _pets.is_empty():
 		_pets = {"bodies": {}}
-		if FileAccess.file_exists(PET_PATH):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PET_PATH))
+		if FileAccess.file_exists(DogArt.map_path("pet_data")):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DogArt.map_path("pet_data")))
 			if parsed is Dictionary and parsed.has("bodies"):
 				_pets = parsed
 	return _pets

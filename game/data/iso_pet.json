@@ -1,4 +1,4 @@
-{"_leia":"Gerado por tools/iso_pet_art.py; não editar à mão. Coordenadas em px do atlas, contadas a partir do chão embaixo do corpo.","bodies":{"puppy":{"atlas":"res://assets/sprites/characters/iso/tiro_bebe_quadros.png","height_px":168,"height":64,"stride":0.5,"rest":0.35,"views":{"s":{"yaw":0,"offset":0.0294,"stand":
+{"_leia":"Gerado por tools/iso_pet_art.py; não editar à mão. Coordenadas em px do atlas, contadas a partir do chão embaixo do corpo.","bodies":{"puppy":{"atlas":"res://assets/sprites/dogs/tiro/puppy/map/tiro_bebe_quadros.png","height_px":168,"height":64,"stride":0.5,"rest":0.35,"views":{"s":{"yaw":0,"offset":0.0294,"stand":
 {"rect":[1113,530,133,168],"at":[-66.22,-155.94],"head":[1.13,-154.84]},"walk":[
 {"rect":[1661,1045,131,164],"at":[-63.83,-153.4],"head":[2.67,-152.88]},
 {"rect":[1796,1045,133,164],"at":[-65.39,-155.58],"head":[1.95,-154.27]},

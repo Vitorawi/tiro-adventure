@@ -64,7 +64,7 @@ func show_project(id: String) -> void:
 ## Pelagem de seda: cartão curto; confete só a partir do nível II. O presente já entrou.
 func show_silk(level: int) -> void:
 	var def: Dictionary = Database.growth.silk.levels[level - 1]
-	var card := _open({"title": "Mais brilho!", "ribbon": Palette.HONEY, "icon": load(str(Database.growth.bodies.adult.portrait)),
+	var card := _open({"title": "Mais brilho!", "ribbon": Palette.HONEY, "icon": load(DogArt.home("adult", "portrait")),
 		"scroll_name": "CelebrationScroll", "confetti": level > 1, "haptic": "success"})
 	card.add_text(str(def.name), &"StrongLabel")
 	card.add_chips(ProgressionUi.reward_chips(def.get("rewards", {})))

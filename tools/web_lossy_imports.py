@@ -21,7 +21,7 @@ QUALITY = "0.8"
 GLOBS = [
     "assets/sprites/ui/album/illustrated/*.png.import",
     "assets/sprites/ui/album/rarities/*/*.png.import",
-    "assets/sprites/characters/tiro_pet_puppy_animaref/*.png.import",
+    "assets/sprites/dogs/tiro/puppy/home/*.png.import",
 ]
 # Ilustrações dos minijogos e das telas (24/12/2026: o pacote tinha voltado a 242 MB e o iPhone reiniciou no meio
 # de um jogo). Pasta nova de arte ilustrada: acrescente aqui. Peça pequena (< 128x128) fica sem perda: não pesa.
@@ -32,13 +32,13 @@ ART = [
     "assets/sprites/ui/lake", "assets/sprites/ui/cook_together", "assets/sprites/ui/cook_ui", "assets/sprites/ui/cook_v2",
     "assets/sprites/ui/ceremony", "assets/sprites/ui/intro", "assets/sprites/ui/recipe_book", "assets/sprites/ui/home",
     "assets/sprites/ui/album/frames", "assets/sprites/ui/album/book", "assets/sprites/ui/album/sketch", "assets/sprites/areas/farm", "assets/sprites/ui/horta", "assets/sprites/areas/house/apartment",
-    "assets/sprites/characters/tiro_pet_puppy_illustrated", "assets/sprites/characters/iso", "assets/sprites/areas/house/casa",
+    "assets/sprites/dogs/tiro/puppy/map", "assets/sprites/characters/iso", "assets/sprites/areas/house/casa",
     "assets/sprites/ui/missions", "assets/sprites/ui/day", "assets/sprites/ui/market", "assets/sprites/ui/pen", "assets/sprites/ui/bag",
     "assets/sprites/ui/kitchen", "assets/sprites/ui/marks", "assets/sprites/ui/workshop",
     "assets/sprites/ui/growth", "assets/sprites/ui/notebook", "assets/sprites/ui/orchard", "assets/sprites/areas/park/praca",
 ]
 ART_MIN = 128 * 128
-KEEP_DIRS = ("tiro_pet_puppy_illustrated/idle_breathe",)
+KEEP_DIRS = ()
 KEEP_LOSSLESS = {"idle_breathe.png.import", "reference.png.import",
                  "reference_front.png.import", "reference_head.png.import"}
 

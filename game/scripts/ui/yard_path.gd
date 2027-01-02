@@ -55,7 +55,6 @@ const PARTS: Array[Dictionary] = [
 const GATE := Vector2(371, 158)   # a mesma em todos os trechos
 const POSTS := 54.0
 const PICS := "res://assets/sprites/ui/missions/"
-const DOG := "res://assets/sprites/ui/map/tirinho_%d.png"
 const GRASS := Color("aeb03a")
 const INK := Color("6e3b1a")
 const WOOD := Color("8a4a1e")     # contorno de madeira do papel e das etiquetas
@@ -375,7 +374,7 @@ func _fill() -> void:
 		_gates.append(_make_gate(i))
 	for i in range(_spots.size() - 1, -1, -1):
 		_stages.push_front(_make_stage(_path.stages[i]))
-	_dog = SeedBox.pic(_track, _pic(DOG % 0), Rect2(0, 0, 62, 54), "PathTiro")
+	_dog = SeedBox.pic(_track, _pic(DogArt.mini(0)), Rect2(0, 0, 62, 54), "PathTiro")
 	_dog.pivot_offset = Vector2(31, 50)
 	_make_soon()
 	_make_asked()
@@ -981,7 +980,7 @@ func _walk_dog(to: int, unlocks: bool = false) -> void:
 	tween.tween_method(walk, 0.0, 1.0, clampf(absf(ends[1] - ends[0]) / 120.0, 0.5, 2.2)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void:
 		_dog_walks = false
-		_dog.texture = _pic(DOG % 0)
+		_dog.texture = _pic(DogArt.mini(0))
 		if unlocks:
 			_unlock(to)
 		_pulse_ready_gate())
@@ -1019,7 +1018,7 @@ func _process(delta: float) -> void:
 		return
 	if _dog_walks:
 		_dog_frame += delta * 14.0
-		_dog.texture = _pic(DOG % (int(_dog_frame) % 9))
+		_dog.texture = _pic(DogArt.mini(int(_dog_frame)))
 	if not Motion.reduced and _view.visible:
 		# Só o que está na janela se mexe: o resto do caminho fica quieto.
 		for layer in _layers:

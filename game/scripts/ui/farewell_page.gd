@@ -99,7 +99,7 @@ func _build_scene() -> void:
 	var table := tall - 92.0
 	for role: String in ["bloblo", "lais", "tiro"]:
 		var served: bool = GameState.week.farewell.has(role) and _flying != role
-		var texture: Texture2D = load(str(FACES[role])) if FACES.has(role) else load("res://assets/sprites/ui/growth/dog_%s.png" % GrowthPage.body_of(GameState.growth.phase))
+		var texture: Texture2D = load(str(FACES[role])) if FACES.has(role) else load(DogArt.home(GrowthPage.body_of(GameState.growth.phase), "growth"))
 		var high := minf(232.0, table - 70.0) if role != "tiro" else 176.0
 		var broad := high * texture.get_width() / texture.get_height()
 		var face := GrowthPage.art(_scene, texture, Rect2(size.x * float(PLACES[role]) - broad / 2.0, table - high + (34.0 if role != "tiro" else 58.0), broad, high), "Face_" + role)

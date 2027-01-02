@@ -16,6 +16,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTE = os.path.join(RAIZ, "tools", "art", "mapa", "fonte")
 JOGO = os.path.join(RAIZ, "game", "assets", "sprites", "ui", "map")
+TIRINHO = os.path.join(RAIZ, "game", "assets", "sprites", "dogs", "tiro", "puppy", "map")
 
 # caixa de cada desenho na folha (contorno medido, com 2 px de folga)
 LUGARES = {
@@ -242,7 +243,8 @@ def main():
         if a.prototipo:
             im.save(os.path.join(dest, nome + ".webp"), quality=88, method=4)
         else:
-            im.save(os.path.join(dest, nome + ".png"))
+            # O Tirinho é desenho do cachorro: mora com os outros dele (data/dogs.json).
+            im.save(os.path.join(TIRINHO if nome.startswith("tirinho_") else dest, nome + ".png"))
         print(nome, im.size)
     ter = Image.open(os.path.join(FONTE, "terreno_1.png")).convert("RGB")
     ter.save(os.path.join(dest, "terreno.webp"), quality=86, method=4)
