@@ -41,7 +41,6 @@ func _run() -> void:
 	await create_timer(3.2).timeout
 	await process_frame
 	await process_frame
-	(main.get("_toast") as Control).hide()
 	nature = worlds.find_child("WorldCard_nature", true, false)
 	check(not nature.disabled, "Cartão libera conforme história")
 	_shot("worlds_select")

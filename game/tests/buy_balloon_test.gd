@@ -144,7 +144,10 @@ func _map_lock() -> void:
 	check(mark.is_visible_in_tree() and lock.visible and lock.get("alive") and not mark.get("can_buy"), "sem moedas o cadeado está no balãozinho")
 	lock.call("rattle")
 	check(lock.texture == null, "tocado, ele se mexe")
-	await wait(0.8)
+	# O balancinho de quem está vivo pode emendar no toque: espera até ele sossegar.
+	for i in 25:
+		await wait(0.1)
+		if lock.texture != null: break
 	check(lock.texture != null, "e volta a ficar inteiro")
 	state.coins = 52
 	state._changed()
