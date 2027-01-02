@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 FOTOS="$PWD/build/ios-fotos"; mkdir -p "$FOTOS"
 # Simulado, o jogo leva minutos para abrir: só aqui a tela de carregamento espera o aviso sem desistir.
-sed -i '' 's/desistencia = 120.0/desistencia = 900.0/' build/ios/TiroAdventure/dummy.swift
+sed -i '' 's/desistencia = 30.0/desistencia = 900.0/' build/ios/TiroAdventure/dummy.swift
 grep -q "desistencia = 900.0" build/ios/TiroAdventure/dummy.swift
 xcodebuild build -project build/ios/TiroAdventure.xcodeproj -scheme TiroAdventure -configuration Release \
 	-sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build/ios-sim \
