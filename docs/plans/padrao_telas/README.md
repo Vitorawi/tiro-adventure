@@ -34,6 +34,9 @@ A conquista de momento continua sendo o ícone que voa ao rostinho.
 - **Já tinham a barra do jogo:** Tiro, Mapa, Missões, Mochila, depósitos, Crescimento, Dia e noite, compra, galinheiro, conversa, almoço.
 - **Barra convertida:** fogão (Cozinhar, Inventar, Habilidades), Livro, bancada e estações, banca, caixa do Feirante, Caderninho, caminho do quintal, passeios.
 - **Pop-up convertido:** Lugares, Como fazer, História, Configurações, cartões (capítulo, truque, presente).
+- **O padrão é a navegação, não o miolo** (02/01/2027: "o álbum ficou feio com esses containers marrons, era bem mais
+  bonito antes e clean"). Tela de papel (Álbum, almanaque) continua papel limpo: plaquinhas claras, fotos coladas, nada
+  de caixa de madeira marrom por dentro. A madeira é da borda dos pop-ups e das telas de trabalho.
 - **Com o menu do jogo e seta:** Álbum (Capa, setas e bolinhas de página no pé do livro), almanaque (abas dos fundos na
   lateral), mapa da lagoa (Almanaque e Ajuda no alto, `BackArrow.corner`), Crescimento e Dia e noite.
 - **Segunda leva, caixa:** sementes, truques, Nina, pomar e Brincar, sempre acima das abas (`PopBox.tabs_top`).

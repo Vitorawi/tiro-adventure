@@ -211,14 +211,14 @@ func _run() -> void:
 		state.dev_seal_photo("f_friend")
 		state.claim_album_page(0)
 		album.open("first_days")
-		await pause(0.6)
+		await pause(2.5)
 		await shot("pagina_1")
 		book().call("turn_to", 0)
 		await pause(2.5)
 		await shot("capa")
 		for i in range(2, (book().get("views") as Array).size()):
 			book().call("turn_to", i)
-			await pause(0.7)
+			await pause(2.5)
 			await shot("pagina_%d" % i)
 		# Virando com o dedo.
 		book().call("turn_to", 2)
