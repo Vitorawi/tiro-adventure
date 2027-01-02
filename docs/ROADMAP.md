@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+- **02/01/2027, nuvem (branch `claude/project-thread-elvmhm`, desligada, não publicado):** servidor de contas, jogos salvos e histórico, painel e o jogo ligado a ele. Falta: OK do Vitor para ligar no TestFlight, medir no iPhone, telas de conta, e-mail (domínio e plano pago), texto de privacidade e servidor do jogo publicado. Ver `docs/plans/nuvem/README.md`.
+
 **Comprar do Feirante na mesma cena da Encomenda (02/01/2027, só na branch `claude/project-thread-mp2xlb`, em cima da 0.1.7, esperando o Vitor ver).** Pedido dele: trocar de aba e mudar "só a interface da compra em si", com o mesmo personagem e o mesmo fundo. Na carroça existe UMA cena, a da `BoxBoard` (Feirante, fundo, nível, moedas, "?" e balão), em todas as abas; `BoxBoard.set_shop(true)` só esconde o que é da caixa (`_job`) e a `MarketStall` põe o balcão no lugar dela (`_shared`). Fala, comemoração e moedas da compra passam pela `BoxBoard` (`shop_say`, `cheer`, `land_coins`); o "?" em Comprar volta à Encomenda e explica. As bancas da vovó e da Vila não mudaram. `SAVE_VERSION` 47.
 
 - **02/01/2027, tela da caixa do Feirante mais limpa (branch `claude/project-thread-mp2xlb`, não publicado):** barra de baixo inteira em qualquer altura, nível num marcador pequeno com balãozinho. Ver o último parágrafo do `CLAUDE.md`. Falta: o Vitor ver e juntar à próxima versão.

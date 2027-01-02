@@ -16,8 +16,8 @@
       "triggers": { "crons": ["20 7 * * *"] }, // 4h20 em São Paulo
       "vars": { "CANAL": "dev", "TETO_LINHAS_DIA": "30000", "GUARDAR_DIAS": "90" },
       "d1_databases": [
-        { "binding": "CONTAS", "database_name": "tiro-contas-dev", "database_id": "local-contas", "migrations_dir": "migrations/contas" },
-        { "binding": "HISTORICO", "database_name": "tiro-historico-dev", "database_id": "local-historico", "migrations_dir": "migrations/historico" }
+        { "binding": "CONTAS", "database_name": "tiro-contas-dev", "database_id": "b13a10fe-a8f4-419c-8710-e870d46833e4", "migrations_dir": "migrations/contas" },
+        { "binding": "HISTORICO", "database_name": "tiro-historico-dev", "database_id": "ab3ad27d-ac19-4910-b335-11fe1deff040", "migrations_dir": "migrations/historico" }
       ]
     }
   }
