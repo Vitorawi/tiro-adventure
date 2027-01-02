@@ -448,9 +448,6 @@ static func _build_history(box: VBoxContainer) -> void:
 	box.add_theme_constant_override("separation", 8)
 	var personality := PillarUi.personality_title()
 	box.add_child(personality)
-	var heading := StepCardUi.wood("Caderneta", 22)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(heading)
 	for phase: Dictionary in info.phases:
 		var card := StepCardUi.inner_card(box, "GrowthCard_" + str(phase.id), Vector4i(14, 10, 14, 12))
 		card.add_theme_constant_override("separation", 4)

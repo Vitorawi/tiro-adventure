@@ -123,6 +123,8 @@ func tap_tab(id: StringName) -> void:
 func clean(after: String) -> void:
 	for own: Array in [["banca", "CloseButton"], ["Álbum", "CloseAlbum"], ["Caderninho", "Tab_sair"], ["Livro de receitas", "CloseButton"], ["fogão", "CloseButton"], ["brincar", "CloseBox"], ["passeios", "CloseBox"], ["Mochila por cima", "CloseButton"], ["Crescimento", "CloseButton"], ["Dia e noite", "CloseButton"]]:
 		var over := (screens[own[0]][2] as Callable).call() as Control
+		while over != null and over.find_child(own[1], true, false) == null:  # a barra das páginas mora no `FramePanel`
+			over = over.get_parent() as Control
 		if over != null:
 			(over.find_child(own[1], true, false) as Button).pressed.emit()
 			await until(func() -> bool: return not shown(own[0]))

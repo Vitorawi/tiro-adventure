@@ -1,7 +1,7 @@
 # Padrão de telas
 
 Pedido do Vitor (01/01/2027): "a gente ter uma ótima arquitetura de padrão de tela". Vale do começo do jogo até Dentinhos.
-Situação: piloto pronto na branch `claude/project-thread-thboh7`; a troca do resto espera o OK dele.
+Situação: aplicado em todas as telas na branch `claude/project-thread-thboh7` (ele tocou "Aplicar em tudo"); nada publicado.
 
 ## Os quatro tipos
 
@@ -20,9 +20,18 @@ A conquista de momento continua sendo o ícone que voa ao rostinho.
 - **Já tinham a barra do jogo:** Tiro, Mapa, Missões, Mochila, depósitos, Crescimento, Dia e noite, compra, galinheiro, conversa, almoço.
 - **Barra convertida:** fogão (Cozinhar, Inventar, Habilidades), Livro, bancada e estações, banca, caixa do Feirante, Caderninho, caminho do quintal, passeios.
 - **Pop-up convertido:** Lugares, Como fazer, História, Configurações, cartões (capítulo, truque, presente).
-- **Falta a barra:** Álbum, almanaque, lagoa.
-- **Falta a caixa fechada:** sementes, menu de truques, Brincar. Ver também a roda de comida e de banho.
-- **Falta acertar:** nome da saída no código (CloseButton, CloseBox, Tab_sair, LakeExit, AlmanacBack...); X dos minijogos no mesmo canto.
+- **Segunda leva, barra:** Álbum (Capa, Anterior, Próxima, Sair), almanaque, lagoa, Crescimento e Dia e noite (`bar_tabs()` da página, posta pelo `FramePanel._place_bar`).
+- **Segunda leva, caixa:** sementes, truques, Nina, pomar e Brincar, sempre acima das abas (`PopBox.tabs_top`).
+- **Cozinha:** Habilidades mora no canto superior direito (`SkillsButton`); a barra ficou com quatro botões.
+
+## Setas e X (regra dele, 01/01/2027)
+
+- Tela cheia sai pelo **Sair** da barra de baixo. Nunca por X ou seta no alto.
+- Submenu (aberto de dentro de outra tela) volta pela **seta** do canto de cima à esquerda: `BackArrow.make(pai, nome, ação, lugar)`.
+  Numa folha: `content.set_meta("sheet_back", ação)` (Caderneta, detalhe de encomenda, treino da Nina).
+- **X** só em pop-up, no canto de cima à direita: `PopBox.close_art/close_at`.
+- Exceção: o X dos minijogos, que quer dizer "parar".
+- Cartão de prato: nada abaixo de `KitchenCard.FOOT` (76) pode ter texto; ali moram estrelas, rostinho e o que falta.
 
 ## Tela nova
 

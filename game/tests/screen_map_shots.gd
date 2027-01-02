@@ -96,6 +96,17 @@ func _cases() -> Dictionary:
 		"pomar": _named("pomar"),
 		"conversa": _named("conversa"),
 		"fogao": _named("fogão"),
+		"fogao_nomes": func() -> void:  # nomes de três linhas, com rostinho e estrelas
+			var known: Dictionary = state.get("week").dishes
+			known.clear()
+			for item: String in ["potato", "pumpkin", "carrot", "corn", "oat", "banana"]:
+				state.get("inventory").call("add", item, 6)
+			for one: String in ["petisco:batata+abobora", "biscoito:batata+abobora", "sopinha:cenoura+batata+abobora", "mingau:aveia+banana", "papinha:batata+abobora", "petisco:abobora+milho"]:
+				known["dish:" + one] = {"stars": 1 + known.size() % 3, "made": 2, "day": 1}
+				state.get("progress").stats["feed:dish_" + one.replace(":", "_") + "_1"] = 1
+				state.get("growth").tastes["dish_" + one.replace(":", "_") + "_1"] = ["liked", "odd", "grimace"][known.size() % 3]
+			await open("fogão"),
+		"caderneta": func() -> void: ui("growth_ui").call("history"),
 		"fogao_inventar": func() -> void:
 			await open("fogão")
 			await wait(0.4)
