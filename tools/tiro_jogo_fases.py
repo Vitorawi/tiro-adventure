@@ -167,23 +167,42 @@ def clips(images: dict, out: Path) -> None:
     plan = json.loads((base.SRC / "clipes/clipes.json").read_text())
     for clip, info in plan["videos"].items():
         frames = home.matte(ROOT / info["video"], True)
-        rest = home.box(frames[0])
+        rest = home.box(frames[info.get("regua", 0)])   # nos 4:3 o desenho so acerta a altura no fim: `regua` -1
         k, floor, middle = base_height(images) / (rest[3] - rest[1]), rest[3], (rest[0] + rest[2]) / 2
         boxes = [home.box(frames[i]) for i in info["quadros"]]
         x0, y0, x1, y1 = [f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max))]
         for i, n in enumerate(info["quadros"]):
-            small = shrink(frames[n].crop((x0, y0, x1, y1)), k)
+            drawn = frames[n].crop((x0, y0, x1, y1))
+            drop = 0
+            if info.get("assenta"):   # deitado de lado o video deixa um vao: o desenho inteiro desce ate encostar
+                drop = max(0, floor - boxes[i][3])
+                moved = Image.new("RGBA", drawn.size)
+                moved.paste(drawn, (0, round(drop)))
+                drawn = moved
+            small = shrink(closed(drawn, boxes[i][3] >= frames[n].height - 1), k)
             small.save(out / f"{clip}_{i}.png", optimize=True)
-            at = lambda p: [round(M + (p[0] - x0) * k), round(M + (p[1] - y0) * k)]
+            at = lambda p: [round(M + (p[0] - x0) * k), round(M + (p[1] + drop - y0) * k)]
             row = info["pontos"][i]
             hat, neck = dict(zip("xy", at(row["hat"]))), dict(zip("xy", at(row["neck"])))
             hat.update(angle=row["hat"][2], scale=1.0, hide=False)
-            neck.update(angle=row["neck"][2], squash=[1, row["neck"][3] if len(row["neck"]) > 3 else 1])
-            images[f"{clip}_{i}"] = {"size": list(small.size), "u": 1.0, "foot": at((middle, floor)), "mouth": at(row["mouth"]),
+            neck.update(angle=row["neck"][2], squash=row["neck"][3:5] or [1, 1], **({"back": True} if row.get("back") else {}))
+            images[f"{clip}_{i}"] = {"size": list(small.size), "u": 1.0, "foot": [round(M + (middle - x0) * k), round(M + (floor - y0) * k)], "mouth": at(row["mouth"]),
                                      "hat": hat, "neck": neck}
     for clip, poses in plan["copias"].items():
         for i, pose in enumerate(poses):
             images[f"{clip}_{i}"] = {"file": pose, **images[pose]}
+
+
+def closed(im: Image.Image, cut: bool) -> Image.Image:
+    """A pata que passou da borda de baixo do video ganha o contorno escuro de volta."""
+    if not cut:
+        return im
+    a = np.array(im)
+    line = a[-4:, :, 3] > 120
+    a[-4:, :, :3][line] = (34, 24, 20)
+    solid = base.nd.binary_erosion(a[-1, :, 3] > 120, iterations=5)
+    a[-3:, ~solid, 3] = 0
+    return Image.fromarray(a)
 
 
 def base_height(images: dict) -> float:
