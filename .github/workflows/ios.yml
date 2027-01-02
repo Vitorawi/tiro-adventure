@@ -67,6 +67,7 @@ jobs:
           rm godot.zip modelos.zip
 
       - name: Gerar o projeto do Xcode
+        timeout-minutes: 15 # leva de 3 a 8; às vezes o Godot trava importando no Mac Intel
         env:
           CANAL: ${{ inputs.canal || 'dev' }}
           NUMERO: ${{ github.run_number }}.${{ github.run_attempt }}
