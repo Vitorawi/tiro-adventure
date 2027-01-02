@@ -15,6 +15,7 @@ static var phase := "newborn"   # a fase de agora; quem escreve é o GrowthState
 static var _data: Dictionary = {}
 static var _scenes: Dictionary = {}
 static var _home_clips: Dictionary = {}
+static var _walks: Dictionary = {}   # corpo -> passeio de coleira
 static var _sets: Dictionary = {}   # corpo -> conjunto de poses dos joguinhos
 
 
@@ -98,6 +99,31 @@ static func taste(reaction: String) -> String:
 
 
 ## Passear junto: `name` é "tiro_run_0", "tiro_proud"... ("" se não existe). `run` = passeio de plataforma, `other` = o resto.
+## A fase tem o passeio dela (`walk.data`, gerado por tools/tiro_passeio_fases.py)? Vazio = usa o do filhote.
+static func walk_data() -> Dictionary:
+	var id := str(stage().game)
+	if not _walks.has(id):
+		var file := str((body(id).walk as Dictionary).get("data", ""))
+		_walks[id] = JSON.parse_string(FileAccess.get_file_as_string(file)) if file != "" else {}
+	return _walks[id]
+
+
+## Tamanho, pé e argola da coleira de um desenho do passeio; vazio no filhote (pontos em leash_course_art.json).
+static func walk_info(name: String) -> Dictionary:
+	return walk_data().get("images", {}).get(name, {})
+
+
+## Quantos desenhos tem a passada: "run" (corrida) ou "walk" (andar).
+static func walk_frames(clip: String) -> int:
+	return int(walk_data().get(clip + "_frames", 8 if clip == "run" else 6))
+
+
+## O desenho da passada depois de `strides` passadas inteiras.
+static func walk_step(clip: String, strides: float) -> String:
+	var count := walk_frames(clip)
+	return "tiro_%s_%d" % [clip, posmod(floori(strides * count), count)]
+
+
 static func walk_path(name: String) -> String:
 	var walk: Dictionary = body(str(stage().game)).walk
 	for folder: String in [walk.run, walk.other]:

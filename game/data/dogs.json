@@ -72,8 +72,9 @@
           },
           "game": "res://data/dog_tiro_dentinhos.json",
           "walk": {
-            "run": "res://assets/sprites/ui/leash/course/",
-            "other": "res://assets/sprites/ui/leash/"
+            "run": "res://assets/sprites/dogs/tiro/dentinhos/walk/",
+            "other": "res://assets/sprites/dogs/tiro/dentinhos/walk/",
+            "data": "res://data/dog_walk_dentinhos.json"
           }
         },
         "young": {

@@ -107,7 +107,7 @@ static func release() -> void:
 
 ## Desenho da corrida do Tiro para `ran` px de chão.
 static func dog_frame(ran: float, stride: float = STRIDE) -> Texture2D:
-	return art(DogArt.walk_path("tiro_run_%d" % (int(ran / stride * 8.0) % 8)))
+	return art(DogArt.walk_path(DogArt.walk_step("run", ran / stride)))
 
 
 func _init() -> void:
@@ -188,7 +188,7 @@ func _draw_actors() -> void:
 	var middle := size.x * 0.5 + (32.0 if lais and moving else 0.0)  # a Laís não passa por trás dos selos
 	var up := sin(_hop * PI) * 13.0
 	if not moving:
-		_figure(art(DogArt.walk_path("tiro_sniff_%d" % (int(_clock / 0.12) % 2))), Vector2(middle, foot_y), 50.0, Vector2(0.5, 0.98))
+		_figure(art(DogArt.walk_path("tiro_sniff_%d" % (int(_clock / (0.12 if DogArt.walk_data().is_empty() else 0.6)) % 2))), Vector2(middle, foot_y), 50.0, Vector2(0.5, 0.98))
 		return
 	if FALLING.has(route):
 		_draw_petals(FALLING[route])
@@ -203,13 +203,21 @@ func _draw_actors() -> void:
 	var girl := _figure(art(RUN + "lais_run_%d.png" % index), Vector2(middle - 38.0, foot_y), 92.0, Vector2(0.5, 0.985))
 	var dog := _figure(dog_frame(_ran), Vector2(middle + 38.0, foot_y), 62.0, dog_anchor, up)
 	var hand := girl.position + girl.size * Vector2(0.852, 0.455)
-	var collar := dog.position + dog.size * Vector2(0.72, 0.588)
+	var collar := dog.position + dog.size * _collar_at()
 	var line := PackedVector2Array()
 	for i in 13:
 		var t := i / 12.0
 		line.append(hand.lerp(collar, t) + Vector2(0, sin(t * PI) * (8.0 + sin(beat * TAU) * 1.6)))
 	_actors.draw_polyline(line, LEASH_EDGE, 3.4, true)
 	_actors.draw_polyline(line, LEASH_COLOR, 2.0, true)
+
+
+## Onde fica a argola da coleira no desenho de agora (0 a 1).
+func _collar_at() -> Vector2:
+	var info := DogArt.walk_info(DogArt.walk_step("run", _ran / STRIDE))
+	if info.is_empty():
+		return Vector2(0.72, 0.588)
+	return Vector2(float(info.collar[0]) / float(info.size[0]), float(info.collar[1]) / float(info.size[1]))
 
 
 ## Pétalas da Rua das Flores e folhas da Trilha: caem de lado, como na corrida, e somem antes da beira.

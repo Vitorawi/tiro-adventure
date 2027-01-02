@@ -291,7 +291,8 @@ func _build_score() -> void:
 	_track.clip_contents = false
 	# A cabeça do mesmo Tiro que corre aqui, recortada do quadro da corrida.
 	_head_tex = _any_tex(DogArt.walk_path("tiro_run_0"))
-	_head_src = HEAD_CROP
+	var crop: Array = DogArt.walk_data().get("head", [])
+	_head_src = HEAD_CROP if crop.is_empty() else Rect2(float(crop[0]), float(crop[1]), float(crop[2]), float(crop[3]))
 	_dog = _node("LeashDog", _track)
 	var ring := _picture(_dog, "Ring", _hud_tex("ring"), Vector2.ZERO, 40.0)
 	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

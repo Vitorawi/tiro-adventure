@@ -1,0 +1,8 @@
+{
+  "corrida": {"inicio": 78, "quadros": 12, "passo": 1, "escala": 0.56, "argola": [198, 138]},
+  "andar": {"inicio": 23, "quadros": 11, "passo": 2, "escala": 0.57, "argola": [199, 155]},
+  "acoes": {"escala": 0.43, "rise": 0.98},
+  "paradas": {"escala": 0.435},
+  "coleira": {"tiro_crawl_0": [178, 184], "tiro_crawl_1": [190, 180], "tiro_slide": [156, 205], "tiro_sniff": [165, 165]},
+  "cabeca": [144, 14, 124, 124]
+}

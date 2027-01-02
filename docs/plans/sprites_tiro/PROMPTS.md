@@ -83,3 +83,20 @@ Peças de pescoço: "only the visible FRONT part, shaped as a smile-like U curve
 **Roupas de corpo (`corpo.webp`), 5 CU, 2304×2048.** Imagem: `retrato.webp`.
 
 > The reference shows one seated puppy facing the camera. Draw a sheet with the SAME puppy, same drawing, same seated pose, same size, same face, seen straight from the front, five times plus one, in a strict grid of 3 columns and 2 rows, transparent background, wide empty margins, no text. In every cell the puppy is identical to the reference and only wears a different outfit on the chest and shoulders, below the chin. The head, ears, all four paws and the tail stay completely visible and uncovered, and the outfit never covers the front paws. [as cinco roupas] Cell 6: the puppy with no clothes, exactly as the reference.
+
+## Passeio de coleira
+
+**De lado, com a coleira (`lado.webp`), 4 a 5 CU cada, 1536×1152, fundo liso.** Imagens: 1 `retrato.webp`, 2 `poses_da_home.webp`. Pedir 2 e escolher.
+Este texto é o que trouxe a cara certa: diz o que o pelo tem e o que ele NÃO é. Sem isso saiu um filhote liso de orelha comprida.
+
+> Turnaround: draw exactly the puppy of image 1 (his approved portrait; image 2 shows more approved poses of him) now seen in full SIDE VIEW facing right, standing on all four legs in the middle of a happy trot, one front paw lifted. [o que o pelo, a barba, as sobrancelhas, as orelhas e o rabo da fase têm] Head big, body short and compact, same head to body proportion as image 1. Same dark outline, same colours, same painted cartoon rendering. NOT a smooth short-haired puppy, no long hanging hound ears, no round smooth skull. He wears a thin bright red collar, half hidden by the neck fur, with one small metal ring at the throat. Only this one dog, whole body inside the picture with wide empty margins on all sides, flat plain light grey background, no shadow, no ground, no leash, no text.
+
+**Corrida (`corrida`), 4 s, 16 CU.** Só `firstFrameImage` = `lado.webp` (sem imagem final).
+
+> 2D hand-drawn cartoon animation of this exact puppy running fast on the spot, like on a treadmill, pure side view facing right, looping professional game run cycle. He gallops happily: front legs stretch forward and back legs stretch behind, then all four legs gather under the body, fast and springy, about two full gallop strides every second, the body bobs softly up and down, ears flapping, fur and tail following softly, tongue out. He stays exactly in the centre of the picture at the same size and distance and never turns his head or body towards the viewer. Same drawing style, same face, same shaggy fur, same colours, same red collar with its metal ring, same dark outline. Static locked camera, flat plain grey background that never moves, no ground, no shadow, no dust, no speed lines, no motion blur, the whole dog always inside the picture, nothing else appears.
+
+**Andar (`andar`), 4 s, 16 CU.** O mesmo texto, trocando a corrida por: "walking on the spot [...] A happy bouncy trot: diagonal legs move together, each paw lifts, steps forward and slides back under the body, steady rhythm, about one and a half full strides every second, the body bobs very softly, tail wagging up, ears bouncing a little, mouth open smiling."
+
+**Folhas `acoes` (2304×2304) e `paradas` (2304×1536), 6 CU cada, fundo transparente.** Imagens: 1 `lado.webp`, 2 `retrato.webp`, 3 o guia cinza das poses.
+
+> Draw a sprite sheet of ONE dog character: exactly the scruffy terrier puppy of image 1, seen from the side (image 2 is his front portrait). Copy from image 1, in every cell: [pelo, barba, orelha, peito, rabo], same thin bright red collar with one small metal ring. Image 3 is a blurry grey pose guide: use it ONLY for grid layout, pose, facing direction and position in each cell; do NOT copy its head, ears, fur or body shape. No leash, no hat. [grade e uma frase por pose, na ordem de `ACTIONS` e `STILLS` em `tools/tiro_passeio_fases.py`]
