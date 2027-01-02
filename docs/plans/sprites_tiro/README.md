@@ -103,7 +103,7 @@ carinho na cabeça e barriga para cima (deitar, ficar e levantar). Aprovadas pel
 ## Dentinhos nos joguinhos (02/01/2027)
 
 O Dentinhos tem o conjunto inteiro dele: 154 poses de folha, rabo da pesca, piscadas e os clipes, com os MESMOS nomes do bebê. Corpo `dentinhos`
-em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 191 créditos para tudo.
+em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créditos para tudo.
 
 - **Aparência:** sempre as poses aprovadas da home (`asset_XaysgbHn8LTXBg9YHBGKcPup`) e a folha sentado aprovada (`asset_R5wft8AZPCva3vH1eXR8JAwi`) como
   imagens 1 e 2, e um guia cinza das poses do bebê como imagem 3 (só para pose e lugar). Nunca dê o bebê nítido de referência: ele puxa a cara.
