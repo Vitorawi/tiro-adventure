@@ -25,38 +25,53 @@ s("rampa",3,["R.. o..","=.. -..","=C. -..","... t.."],8)
 s("rampa_meio",3,[".R. .o.","C=C .-.","C=C .b.","... .t."],99)
 s("corredor",3,["R.R o.o","=.= -.-","=L= .b.","... .t."],9)
 s("sobe_troca",3,["R.. o..","==. .-.",".=C .-.","... t.t"],99)
-# 4: ímã
-s("ima",4,["... .m.","... -.-","C.C -.-","L.L o.o"],9)
-s("ima_salto",4,["W.W .m.","... -.-","GGG -.-","... t.b"],99)
+# 4: petisco em dobro: muito petisco nas pistas
+s("fartura",4,["... .o.","... -.-","C.C -.-","L.L o.o"],9)
+s("fartura_salto",4,["W.W .o.","... -.-","GGG -.-","... t.b"],99)
 s("carrinho",4,["W.. .o.",".W. b..","WLW .b."],99)
 # 5: galinha
 s("galinha",5,["hhh .o.","... .-."],6)
 s("galinhas",5,["h.C .b.","... o..","C.h .b."],99)
 s("galinha_varal",5,["VhV .b.","... .t.","LLL a.a"],99)
-# 6: balões
-s("baloes",6,["... .f. 5","... .o."],99)
+# 6: muita coisa para derrubar no turbo
+s("fileira",6,["BFB .o.","... .-.","C.B .o.",".CC o.."],8)
 s("cerca_tripla",6,["FFF .b.","PPP .a.","GGG .o."],99)
 # 7: fardo rolando
 s("rolando",7,["w.. ..o","..w o..",".w. b.b"],99)
 s("rolando_dois",7,["w.w .-.","... .t.",".ww o.."],99)
 s("rola_pula",7,["wLw .b.","... .o.","VwV o.o"],99)
+# 8: gralha (vem voando: abaixe)
+s("gralha",8,["ggg .o.","... .-."],99)
+s("gralha_pula",8,["gLg .b.","... .o.","LgL o.o"],99)
 # 8 a 10
 s("zigue",8,["CC. ..o",".CC o..","CC. ..b"],99)
 s("aperto",8,["CLC .b.","CGC .o.","CFC .b."],99)
-s("tudo",8,["WhG .b.","FwP b.b","... .m.","GCL o.b"],99)
+s("tudo",8,["WhG .b.","FwP b.b","... .o.","GCL o.b"],99)
 s("teto",9,["R.. o..","=ww -..","=CL b..","... t.."],99)
 s("corre",9,["ChC .b.","VwV o.o","PPP b.b","CC. ..o"],99)
 s("mestre",10,["wFw .b.","GGG o.o","CC. ..b",".wC o..","hhh .b."],99)
-need={1:("treats","ui/yard/treat_carrot","Petiscos na pista","Junte os petiscos da pista!","Junte petiscos",["petisco","petiscos"]),
- 2:("bones","ui/yard/treat_bone","Ossinhos no alto","O ossinho fica no alto: pule para pegar!","Pegue ossinhos",["ossinho","ossinhos"])}
+need={1:([50,90,120],"treats","ui/yard/treat_carrot","Petiscos na pista","Junte os petiscos da pista!","Junte petiscos",["petisco","petiscos"]),
+ 2:([3,6,9],"bones","ui/yard/treat_bone","Ossinhos no alto","O ossinho fica no alto: pule para pegar!","Pegue ossinhos",["ossinho","ossinhos"]),
+ 3:([4,9,14],"letters","ui/yard/run/letter","O nome dele","Pegue T, I, R e O para escrever o nome dele!","Pegue letras",["letra","letras"]),
+ 4:([70,115,145],"treats","ui/yard/treat_carrot","Petisco em dobro","Com o ×2, cada petisco vale dois!","Junte petiscos",["petisco","petiscos"]),
+ 6:([3,5,7],"smash","ui/yard/run/turbo","Derruba tudo","Pegue o raio e derrube o que vier!","Derrube tudo",["derrubado","derrubados"])}
+# nível: (aviso, velocidade, batida, corações, cortes, cenário, poderes em ordem, um poder a cada tantos segundos)
+N=[("Três pistas e um ímã!",560,1.1,4,[0,0],"garden",["magnet"],11),
+ ("Voe com os balões!",600,1.0,4,[0,0],"garden",["fly","magnet"],9),
+ ("Suba nos fardos!",640,.95,4,[0,0],"river",["bubble","fly","magnet"],7.5),
+ ("Petisco em dobro!",680,.92,4,[0,0],"river",["double","magnet","bubble"],6.5),
+ ("Galinha e trampolim!",715,.88,4,[4200,5900],"orchard",["spring","bubble","magnet"],6.5),
+ ("Turbo: derrube tudo!",750,.85,4,[0,0],"orchard",["turbo","bubble"],4.5),
+ ("O fardo rola!",785,.82,3,[4900,7200],"autumn",["bubble","spring","double","turbo"],6.5),
+ ("Olha a gralha!",820,.79,3,[4200,5600],"autumn",["turbo","bubble","fly","double"],6.5),
+ ("Corrida na noite!",860,.76,3,[5400,7900],"night",["bubble","double","spring","magnet"],6.5),
+ ("Mestre da corrida!",900,.73,3,[4900,7100],"night",["bubble","turbo","double","fly"],6)]
 L=[]
-txt=["Três pistas!","Ossinhos no alto!","Suba nos fardos!","O ímã puxa tudo!","Cuidado com a galinha!","Voe com os balões!","O fardo rola!","Mais rápido!","Bem rápido!","Mestre da corrida!"]
-for i in range(10):
-    n=i+1
-    l={"level":n,"text":txt[i],"speed":[560,600,640,680,715,750,785,820,860,900][i],"beat":[1.1,1.0,.95,.92,.88,.85,.82,.79,.76,.73][i],"hearts":4 if n<6 else 3,"paws":[[0,0],[0,0],[3600,5200],[4300,6400],[4200,5900],[4400,6200],[4700,6900],[4700,7000],[5000,7300],[4300,6600]][i],"look":["day","day","morning","day","sunset","day","autumn","sunset","morning","sunset"][i]}
+for n,(txt,sp,be,he,pa,th,to,ev) in enumerate(N,1):
+    l={"level":n,"text":txt,"speed":sp,"beat":be,"hearts":he,"paws":pa,"theme":th,"toys":to,"toy_every":ev}
     if n==2: l["from"]=2
     if n in need:
-        k=need[n]; l["goal"]={"kind":k[0],"need":[[45,85,110],[3,6,9]][i],"icon":k[1],"name":k[2],"how":k[3],"todo":k[4],"left":k[5]}
+        k=need[n]; l["goal"]={"kind":k[1],"need":k[0],"icon":k[2],"name":k[3],"how":k[4],"todo":k[5],"left":k[6]}
     L.append(l)
 d={"_":"Corrida do quintal: motor em scripts/state/yard_run.gd, regras em docs/plans/corrida/01_JOGO.md. Linha de trecho = 'obstáculos petiscos [batidas]'.",
 "schema":1,
@@ -70,7 +85,11 @@ d={"_":"Corrida do quintal: motor em scripts/state/yard_run.gd, regras em docs/p
 "roller":{"rush":0.55},
 "magnet":{"seconds":5,"reach":170},
 "fly":{"height":165,"seconds":3.6},
-"points":{"treat":10,"bone":40,"letter":30,"word":200,"combo_step":10,"max_mult":4},
+"spring":{"height":230,"seconds":1.3},
+"double":{"seconds":7},
+"turbo":{"seconds":2.6,"pace":1.5},
+"letters":{"every":0.85},
+"points":{"treat":10,"bone":40,"letter":30,"word":200,"smash":15,"combo_step":10,"max_mult":4},
 "lesson":{"speed":430,"beat":1.5,"rows":["... .-.","CC. ../","... ..-",".CC \\..","... -..","LLL a..","... .-.","GGG .o.","... .-.","LCG a.o"]},
 "rewards":{"level_coins":3},
 "progress":{"paws_xp":[100,100,100],"master_score":9999},
