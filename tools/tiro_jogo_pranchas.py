@@ -3,7 +3,7 @@
 O gerador copia dele só a pose, a posição e a altura: sem o cinza e o borrão ele copia também a cara do bebê.
 Uso: python3 tools/tiro_jogo_pranchas.py SAIDA folha [folha ...]
      (até três folhas de tools/art/tiro/jogo/fonte/ por guia; saem empilhadas: blocos A, B e C)
-Como usar o guia: docs/plans/sprites_tiro/README.md, passo 4."""
+Como usar o guia: docs/plans/sprites_tiro/FASE_NOVA.md, passo 4."""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
