@@ -22,6 +22,7 @@ GLOBS = [
     "assets/sprites/ui/album/illustrated/*.png.import",
     "assets/sprites/ui/album/rarities/*/*.png.import",
     "assets/sprites/dogs/tiro/puppy/home/*.png.import",
+    "assets/sprites/dogs/tiro/dentinhos/home/*.png.import",
 ]
 # Ilustrações dos minijogos e das telas (24/12/2026: o pacote tinha voltado a 242 MB e o iPhone reiniciou no meio
 # de um jogo). Pasta nova de arte ilustrada: acrescente aqui. Peça pequena (< 128x128) fica sem perda: não pesa.

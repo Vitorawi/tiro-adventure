@@ -14,6 +14,7 @@ const SCENES := "res://data/dog_scenes.json"
 static var phase := "newborn"   # a fase de agora; quem escreve é o GrowthState
 static var _data: Dictionary = {}
 static var _scenes: Dictionary = {}
+static var _home_clips: Dictionary = {}
 static var _sets: Dictionary = {}   # corpo -> conjunto de poses dos joguinhos
 
 
@@ -32,6 +33,14 @@ static func dog() -> Dictionary:
 static func stage(id: String = "") -> Dictionary:
 	var table: Dictionary = dog().phases
 	return table.get(id if id != "" else phase, table.adult)
+
+
+## Animações ilustradas da home na fase de agora, geradas por `tools/tiro_home_art.py` (vazio = a fase não tem as suas).
+static func home_clips() -> Dictionary:
+	var path := str(stage().get("clips", ""))
+	if path != "" and not _home_clips.has(path):
+		_home_clips[path] = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return _home_clips.get(path, {})
 
 
 static func body(id: String) -> Dictionary:
@@ -74,7 +83,7 @@ static func is_illustrated(path: String) -> bool:
 		var sheets := str(entry.home.get("sheets", ""))
 		if sheets != "" and path.begins_with(sheets):
 			return true
-	return false
+	return not home_clips().is_empty() and path.begins_with(str(home_clips().dir))
 
 
 ## Dados dos desenhos das salas: "pet_data" (quadro a quadro) e "figure_data" (por peças).

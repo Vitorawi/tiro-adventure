@@ -115,6 +115,7 @@ static func resize_bar(node: NinePatchRect, size_px: Vector2) -> void:
 static func head_texture() -> Texture2D:
 	var look := GameState.dog_look()
 	var body := str(look.body)
+	if not DogArt.home_clips().is_empty(): return load(str(DogArt.home_clips().portrait))
 	if body == "puppy": return load(str(look.portrait))
 	if _heads.has(body):
 		return _heads[body]

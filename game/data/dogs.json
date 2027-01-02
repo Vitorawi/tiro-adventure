@@ -4,11 +4,11 @@
   "dogs": {
     "tiro": {
       "name": "Tiro",
-      "_phases": "O que ele usa em cada fase. home/game = corpo de `bodies`; map = figura das salas; height = altura na sala. Enquanto uma fase não tem joguinhos desenhados, game aponta para o corpo mais próximo que tem.",
+      "_phases": "O que ele usa em cada fase. home/game = corpo de `bodies`; map = figura das salas; height = altura na sala; clips = animações ilustradas da home daquela fase (sem isso vale o corpo de home). Enquanto uma fase não tem joguinhos desenhados, game aponta para o corpo mais próximo que tem.",
       "phases": {
         "newborn": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 58},
         "puppy": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 64},
-        "teething": {"home": "young", "game": "puppy", "map": "young", "height": 70},
+        "teething": {"home": "young", "game": "puppy", "map": "young", "height": 70, "clips": "res://data/dog_home_dentinhos.json"},
         "explorer": {"home": "young", "game": "puppy", "map": "young", "height": 75},
         "young": {"home": "adult", "game": "puppy", "map": "mocinho", "height": 80},
         "adult": {"home": "adult", "game": "puppy", "map": "adult", "height": 84}

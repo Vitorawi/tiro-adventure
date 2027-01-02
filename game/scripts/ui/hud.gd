@@ -351,7 +351,7 @@ func _draw_ring() -> void:
 func _refresh_head() -> void:
 	var texture := HomeUi.head_texture()
 	_head.texture = texture
-	if GameState.dog_look().body == "puppy":
+	if DogLook.is_illustrated(texture):
 		_head.position = Vector2(-5.0, 3.0)
 		_head.size = Vector2(56.0, 56.0 * texture.get_height() / maxf(1.0, texture.get_width()))
 		_head.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

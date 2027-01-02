@@ -80,3 +80,20 @@ Para um movimento novo: vídeo curto no Scenario a partir do desenho sentado do 
 parada, fundo liso), escolher os quadros bons, tirar o fundo e guardar a tira em `tools/art/tiro/jogo/fonte/clipes/<clipe>.webp`
 com a ficha em `clipes.json`. `tools/tiro_jogo_art.py` (`clips`) recorta todos na mesma caixa, então as patas não andam.
 Prontos no Filhotinho: `wag`, `look`, `bliss`, `hop`, `sitdown`. Nos `.import` novos: com perda 0,8 e mipmaps ligados.
+
+## Home do Dentinhos (02/01/2027)
+
+O Dentinhos tem animações próprias na home, feitas no Scenario: respirar, cabeça de lado, olhinhos fechados, tristinho, lamber a pata,
+carinho na cabeça e barriga para cima (deitar, ficar e levantar). Aprovadas pelo Vitor em vídeo.
+
+- **Ligação:** `dogs.json -> phases.teething.clips` aponta para `data/dog_home_dentinhos.json`; `DogArt.home_clips()` devolve a ficha da fase de
+  agora e o `PetAnimator` a usa no lugar do Animaref. O rostinho do alto (`portrait`) sai da mesma ficha. Fase sem `clips` segue como era.
+- **Gerar:** vídeos em `tools/art/tiro/home/dentinhos/fonte/`, `python3 tools/tiro_home_art.py`, depois `--import`. Todos começam na mesma pose,
+  então patas e tamanho batem. Deitado ele é mais comprido que a tela: o desenho inteiro encolhe por igual (`LYING`) enquanto rola.
+- **Receita barata:** modelo `model_minimax-h3-fast`, 480P, 4 s, a mesma imagem no primeiro e no último quadro (`asset_GNbcvsYg4bnzk7j1gKtC5eix`):
+  16 créditos. Diga o que NÃO se mexe (patas, corpo, câmera). Nunca escreva "carinho", "petting" ou "hand": o modelo desenha a mão.
+  Para deitar, imagem alargada (`asset_tqBy3rgy9kJED3wCeCDXp7tP`, 4:3), 8 s, 32 créditos; a 16:9 mudou as orelhas dele.
+- **Roupa num movimento complexo:** `model_bytedance-seedance-2-6-flash` sobre o vídeo pronto (34 créditos; entrada com 408 mil pixels ou mais).
+- **Falta:** comer, banho, bolinha e dormir deitado. Enquanto isso entram `reactions` (olhinhos fechados e cabeça de lado) e ele dorme sentado.
+  As roupas ainda não aparecem na home desta fase (as camadas antigas são do desenho em pixel).
+- Teste `dentinhos_home_test`; fotos e filme `tests/dentinhos_home_shots.gd` (`-- --frames`).
