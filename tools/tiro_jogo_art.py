@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Recorta as folhas do cachorro dos joguinhos (estilo "game") no conjunto único que todos os joguinhos usam.
+Entrada: tools/art/tiro/jogo/fonte/<folha>.webp + as pranchas de pose (tools/tiro_jogo_pranchas.py).
+Saída: game/assets/sprites/dogs/tiro/puppy/game/<pose>.png e game/data/dog_tiro_puppy.json (tamanho e pontos de cada pose).
+Todas as poses saem no MESMO tamanho de cachorro: `u` diz a escala de cada desenho. O tamanho em cada joguinho mora em data/dog_scenes.json.
+Depois: godot --headless --path game --import. Uso: python3 tools/tiro_jogo_art.py [--folha /tmp/conferir]"""
+import json, subprocess, sys, tempfile
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage as nd
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "tools/art/tiro/jogo/fonte"
+OUT = ROOT / "game/assets/sprites/dogs/tiro/puppy/game"
+DATA = ROOT / "game/data/dog_tiro_puppy.json"
+M = 3            # folga em volta do desenho
+# Quanto cada folha encolhe para o cachorro ficar do mesmo tamanho em todas.
+SCALE = {"run": 0.62, "front": 0.56, "back": 0.62, "yard": 0.62, "leap": 0.62, "stand": 0.66, "sit": 0.8, "paw": 0.8, "roll": 0.8,
+         "spin": 0.8, "jump": 0.8, "talk": 0.8, "down": 0.8, "faces": 0.8, "chef_a": 0.7, "chef_b": 0.7, "lake_a": 0.6, "lake_b": 0.62}
+POSE_SCALE = {}
+# Tamanho do cachorro em cada folha (sentado de frente = 1): `u` de cada pose. Com ele, toda pose sai do mesmo tamanho na tela.
+UNIT = {"run": 0.625, "front": 0.685, "back": 0.66, "yard": 0.68, "leap": 0.66, "stand": 0.78, "chef_a": 0.91, "chef_b": 0.93,
+        "lake_a": 0.75, "lake_b": 0.72}
+POSE_UNIT = {"dizzy": 0.86}
+# Pontos acertados à mão, em fração da caixa do desenho (x, y a partir do canto de cima).
+FIX = {}
+
+
+def old_points() -> dict:
+    """Pontos do desenho antigo de cada pose (em px dele), para levar ao novo pelo mesmo lugar da caixa."""
+    out = {}
+    for name, pre in [("yard_ball_art", "yard/ball/"), ("yard_rain_art", "yard/rain/"), ("trick_play_art", "trick/play/")]:
+        for key, entry in json.loads((ROOT / f"tools/art/tiro/jogo/pontos_antigos/{name}.json").read_text())["images"].items():
+            out[pre + key] = entry
+    return out
+
+
+def grab(sheet: str) -> dict:
+    rgba = np.array(Image.open(SRC / f"{sheet}.webp").convert("RGBA"))
+    solid = rgba[..., 3] > 40
+    lab, n = nd.label(solid)
+    h, w = solid.shape
+    idx = range(1, n + 1)
+    area, mid = nd.sum(solid, lab, idx), nd.center_of_mass(solid, lab, idx)
+    cells = {}
+    for i in range(n):
+        if area[i] >= 300:
+            cells.setdefault(int(mid[i][1] // (w / 4)) + 4 * int(mid[i][0] // (h / 2)), []).append(i + 1)
+    out = {}
+    for cell, labels in cells.items():
+        mask = nd.binary_dilation(np.isin(lab, labels), iterations=3)
+        part = rgba.copy()
+        part[..., 3] = np.where(mask & (part[..., 3] > 16), part[..., 3], 0)
+        out[cell] = Image.fromarray(part)
+    return out
+
+
+def hole(im: Image.Image) -> tuple:
+    """De frente com a bolinha, a boca vem pintada de verde: vira um furo."""
+    a = np.array(im).astype(int)
+    green = (a[..., 3] > 100) & (a[..., 1] > a[..., 0] + 35) & (a[..., 1] > a[..., 2] + 35)
+    lab, n = nd.label(green)
+    if n == 0:
+        return im, None, 0
+    big = lab == 1 + int(np.argmax(nd.sum(green, lab, range(1, n + 1))))
+    ys, xs = np.nonzero(big)
+    at, d = (xs.mean(), ys.mean()), 2 * (big.sum() / np.pi) ** 0.5
+    big = nd.binary_dilation(big, iterations=3)
+    soft = nd.gaussian_filter(big.astype(float), 1.0)
+    a[..., 3] = (a[..., 3] * (1 - np.clip(soft * 1.4, 0, 1))).astype(int)
+    return Image.fromarray(a.astype("uint8")), at, d + 4
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([sys.executable, str(ROOT / "tools/tiro_jogo_pranchas.py"), tmp], check=True)
+        plan = json.loads((Path(tmp) / "pranchas.json").read_text())
+    OUT.mkdir(parents=True, exist_ok=True)
+    old = old_points()
+    sheets = {}
+    for pose, cell in plan.items():
+        sheets.setdefault(cell["sheet"], {})[pose] = cell
+    images = {}
+    for sheet, poses in sheets.items():
+        found = grab(sheet)
+        boxes = {pose: found[c["cell"]].getbbox() for pose, c in poses.items()}
+        for pose, c in poses.items():
+            im, at, d = hole(found[c["cell"]]) if sheet == "front" else (found[c["cell"]], None, 0)
+            x0, y0, x1, y1 = boxes[pose]
+            k = SCALE[sheet] * POSE_SCALE.get(pose, 1.0)
+            part = im.crop((x0, y0, x1, y1))
+            size = (round(part.width * k), round(part.height * k))
+            small = part.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
+            canvas = Image.new("RGBA", (size[0] + 2 * M, size[1] + 2 * M))
+            canvas.paste(small, (M, M))
+            canvas.save(OUT / f"{pose}.png", optimize=True)
+            bx0, by0, bx1, by1 = c["bbox"]
+            # Onde o desenho antigo tinha o ponto, em fração da caixa -> mesma fração na caixa nova.
+            def carry(p):
+                return [round(M + (p[0] - bx0) / (bx1 - bx0) * size[0]), round(M + (p[1] - by0) / (by1 - by0) * size[1])]
+            ref = old.get(c["src"], {})
+            entry = {"size": list(canvas.size), "u": POSE_UNIT.get(pose, UNIT.get(sheet, 1.0))}
+            foot = ref.get("foot", [(bx0 + bx1) / 2, by1])
+            entry["foot"] = [carry(foot)[0], M + size[1] + round((foot[1] - by1) * c["k"] * k)]
+            for key in ("mouth", "head", "body"):
+                if key in ref:
+                    entry[key] = carry(ref[key])
+            if "hat" in ref:
+                hat = dict(ref["hat"])
+                hat["x"], hat["y"] = carry((hat["x"], hat["y"]))
+                entry["hat"] = hat
+            if at:
+                entry["mouth"] = [round(M + (at[0] - x0) * k), round(M + (at[1] - y0) * k)]
+                entry["hole_d"] = round(d * k)
+            for key, (fx, fy) in FIX.get(pose, {}).items():
+                spot = [round(M + fx * size[0]), round(M + fy * size[1])]
+                if key == "hat":
+                    entry["hat"]["x"], entry["hat"]["y"] = spot
+                else:
+                    entry[key] = spot
+            images[pose] = entry
+    lines = ",\n    ".join(f'"{k}": {json.dumps(v)}' for k, v in images.items())
+    DATA.write_text('{\n  "_": "Gerado por tools/tiro_jogo_art.py. Pontos em px de cada pose: foot = chao entre as patas.",\n'
+                    f'  "dir": "res://assets/sprites/dogs/tiro/puppy/game/",\n  "images": {{\n    {lines}\n  }}\n}}\n')
+    if "--folha" in sys.argv:
+        check(images, Path(sys.argv[sys.argv.index("--folha") + 1]), sheets)
+
+
+def check(images: dict, out: Path, sheets: dict) -> None:
+    """Folha de conferência: todas as poses na mesma escala, com os pontos marcados (chão azul, boca vermelha, chapéu roxo)."""
+    out.mkdir(parents=True, exist_ok=True)
+    names = [(s, list(p)) for s, p in sheets.items()]
+    for page in range(0, len(names), 6):
+        sheet = Image.new("RGBA", (8 * 230, 6 * 235), (200, 225, 190, 255))
+        for row, (_, poses) in enumerate(names[page:page + 6]):
+            for col, pose in enumerate(poses):
+                im, e = Image.open(OUT / f"{pose}.png"), images[pose]
+                f = 0.5 / e["u"]
+                im = im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS)
+                ox, oy = col * 230 + 115 - round(e["foot"][0] * f), row * 235 + 228 - round(e["foot"][1] * f)
+                sheet.alpha_composite(im, (max(ox, 0), max(oy, 0)))
+                d = ImageDraw.Draw(sheet)
+                for key, color in [("foot", "blue"), ("mouth", "red"), ("head", "purple"), ("hat", "purple")]:
+                    if key in e:
+                        p = (e[key]["x"], e[key]["y"]) if key == "hat" else e[key]
+                        x, y = ox + p[0] * f, oy + p[1] * f
+                        d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=color, outline="white")
+        sheet.convert("RGB").save(out / f"conferir_{page // 6}.png")
+
+
+if __name__ == "__main__":
+    main()
