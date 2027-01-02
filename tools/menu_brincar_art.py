@@ -93,6 +93,18 @@ def small() -> None:
     spark.resize((64, round(64 * spark.height / spark.width)), Image.LANCZOS).save(OUT / "spark.png")
 
 
+def crowd() -> None:
+    """A vovó e a Laís do cartão do Show: mãos abertas e palma, no mesmo quadro e com o pé no mesmo lugar."""
+    feet = json.loads((ROOT / "game/data/trick_play_art.json").read_text())["images"]
+    for who in ("bloblo", "lais"):
+        for i in (0, 1):  # os originais moram no pacote baixado
+            image = Image.open(UI / f"trick/play/{who}_{i}.png").convert("RGBA")
+            x, y = feet[f"{who}_{i}"]["foot"]
+            whole = Image.new("RGBA", (420, 640))
+            whole.paste(image, (210 - x, 638 - y))
+            whole.resize((210, 320), Image.LANCZOS).save(OUT / f"crowd_{who}_{i}.webp", quality=88)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     backgrounds()
@@ -100,3 +112,4 @@ if __name__ == "__main__":
     hurdle()
     disk()
     small()
+    crowd()

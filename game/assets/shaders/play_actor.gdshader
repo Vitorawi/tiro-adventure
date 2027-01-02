@@ -19,6 +19,6 @@ void fragment() {
 	if (locked < 0.5 && spot.y < radius && spot.y > -19.0 && spot.x > 9.0 && spot.x < area.x - 9.0) {
 		mask = 1.0;
 	}
-	COLOR.rgb = mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.3, 0.59, 0.11))), locked * 0.55);
+	COLOR.rgb = mix(COLOR.rgb, mix(vec3(0.72, 0.60, 0.46) * (0.45 + dot(COLOR.rgb, vec3(0.3, 0.59, 0.11))), vec3(0.98, 0.94, 0.85), 0.5), locked);
 	COLOR.a *= mask;
 }

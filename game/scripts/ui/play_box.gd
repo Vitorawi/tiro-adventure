@@ -6,7 +6,12 @@ extends Control
 ## (`TrickUi.open_nina()`). Desenho e números em docs/plans/menu_brincar/README.md.
 
 const WIDTH := 352.0
-const HEIGHT := 318.0 + PopBox.HEAD
+const CARDS_Y := 62.0             # onde os cartões começam
+const TRICK := Vector2(98.0, 166.0)
+const SHOW := Vector2(308.0, 102.0)
+const NINA := Vector2(149.0, 138.0)
+const GAP := 10.0
+const FOOT := 26.0
 const SLOP := 12.0
 const PULL := 60.0                # puxou isto para baixo: fecha
 const KEY := "play_box"
@@ -118,29 +123,22 @@ func _build(shell: Control) -> void:
 	size = _host.size
 	_box = Control.new()
 	_box.name = str(MENUS[kind].node)
-	_box.size = Vector2(WIDTH, HEIGHT)
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var list := items(kind)
+	_box.size = Vector2(WIDTH, CARDS_Y + (TRICK.y + GAP + SHOW.y if kind == "stage" else ceilf(list.size() / 2.0) * (NINA.y + GAP) - GAP) + FOOT)
 	if kind == "nina":
 		_nina = Teacher.new()
 		add_child(_nina)
 	add_child(_box)
 	_place()
-	wood(_box)
-	var list := items(kind)
+	var art := PopBox.wood()
+	art.size = _box.size
+	_box.add_child(art)
 	for i in list.size():
-		var card := PlayCard.new()
-		_box.add_child(card)
-		card.setup(list[i], str(list[i].reason), i)
-		card.position = Vector2(12.0 + (i % 2) * 168.0, 23.0 + PopBox.HEAD + (i / 2) * 142.0)
-		card.set_meta("home", card.position)
-		card.visible = false
-		card.button_down.connect(_squeeze.bind(card, true))
-		card.button_up.connect(_squeeze.bind(card, false))
-		card.pressed.connect(_pick.bind(card))
-		_cards.append(card)
-		for path in card.art_paths():
-			_pending.append([card, path])
-	PopBox.heading(_box, str(MENUS[kind].title), Vector2(96.0 if kind == "stage" else 44.0, WIDTH - 44.0))
+		_add_card(list[i], i)
+	var label := HomeUi.text(_box, "", Rect2(98.0 if kind == "stage" else 44.0, 21, 0, 32), PopBox.TITLE_PX, SeedBox.INK, SeedBox.INK, 0, "BoxTitle")
+	label.size.x = WIDTH - 44.0 - label.position.x
+	PopBox.fit_heading(label, str(MENUS[kind].title))
 	_make_close()
 	if kind == "stage":
 		_make_cookies()
@@ -160,6 +158,30 @@ func _build(shell: Control) -> void:
 		_box.modulate.a = 0.0
 		create_tween().tween_property(_box, "modulate:a", 1.0, 0.14)
 		_slide_to(_rest_y, 0.32, true)
+
+
+## No palco, três fotos lado a lado e o Show do Tiro largo embaixo; na Nina, duas por linha.
+func _add_card(info: Dictionary, i: int) -> void:
+	var show := str(info.id) == "show"
+	var area := SHOW if show else (TRICK if kind == "stage" else NINA)
+	var left := (WIDTH - (SHOW.x if kind == "stage" else NINA.x * 2.0 + GAP)) / 2.0
+	var card := PlayCard.new()
+	_box.add_child(card)
+	card.setup(info, str(info.reason), i, area, 90.0 if show or kind == "stage" else 82.0, show)
+	if show:
+		card.position = Vector2(left, CARDS_Y + TRICK.y + GAP)
+	elif kind == "stage":
+		card.position = Vector2(left + i * (TRICK.x + 7.0), CARDS_Y)
+	else:
+		card.position = Vector2(left + (i % 2) * (NINA.x + GAP), CARDS_Y + (i / 2) * (NINA.y + GAP))
+	card.set_meta("home", card.position)
+	card.visible = false
+	card.button_down.connect(_squeeze.bind(card, true))
+	card.button_up.connect(_squeeze.bind(card, false))
+	card.pressed.connect(_pick.bind(card))
+	_cards.append(card)
+	for path in card.art_paths():
+		_pending.append([card, path])
 
 
 # --- O que cada caixa oferece -------------------------------------------------------
@@ -189,7 +211,8 @@ static func items(which: String) -> Array[Dictionary]:
 		list.append(card)
 	if which == "stage":
 		list.append({"id": "show", "node": "OpenTrickShow", "name": "Show do Tiro", "color": Color("d8433f"), "edge": Color("8d2220"),
-			"from": 1.5, "still": 1.7, "reason": GameState.trick_show_closed_text(), "asked": asked == "show"})
+			"from": 1.5, "still": 1.7, "reason": GameState.trick_show_closed_text(),
+			"stars": int(GameState.show_progress().level), "asked": asked == "show"})
 	return list
 
 
@@ -208,7 +231,7 @@ static func asked_trick() -> String:
 
 
 func _place() -> void:
-	_rest_y = PopBox.tabs_top(_host) - PopBox.LIFT - HEIGHT
+	_rest_y = PopBox.tabs_top(_host) - PopBox.LIFT - _box.size.y
 	_box.position = Vector2(roundf((_host.size.x - WIDTH) / 2.0), _rest_y)
 	if _nina != null:
 		_nina.follow(_box.position, 0.0)
@@ -309,7 +332,7 @@ func _make_cookies() -> void:
 	button.set_meta("count", count)
 	for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(phase, StyleBoxEmpty.new())
-	button.position = Vector2(10, 1)
+	button.position = Vector2(20, 12)
 	button.size = Vector2(76, 50)
 	button.pivot_offset = button.size / 2.0
 	var pill := Panel.new()
