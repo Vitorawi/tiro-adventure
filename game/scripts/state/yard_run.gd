@@ -11,9 +11,13 @@ const MAX_STEPS := 6000
 const ACTS := ["left", "right", "jump", "duck"]
 ## Letra do trecho -> o que fica na pista.
 const PIECES := {"L": "log", "F": "fence", "P": "puddle", "G": "gate", "V": "line", "O": "roll", "B": "barrel",
-		"C": "crates", "W": "barrow", "S": "scare", "h": "hen", "w": "roller"}
+		"C": "crates", "W": "barrow", "S": "scare", "h": "hen", "w": "roller", "g": "bird"}
 const JUMPS := ["log", "fence", "puddle", "hen"]
-const DUCKS := ["gate", "line"]
+const DUCKS := ["gate", "line", "bird"]
+## O que vem ao encontro dele em vez de esperar parado.
+const COMERS := ["roller", "bird"]
+## Poderes da pista: nome -> letra na linha do trecho. Cada nível diz os seus, em ordem, em `toys`.
+const TOYS := {"magnet": "m", "fly": "f", "bubble": "u", "double": "d", "spring": "e", "turbo": "z"}
 const WORD := ["t", "i", "r", "o"]
 
 static var _data: Dictionary = {}
@@ -128,7 +132,13 @@ class Run extends RefCounted:
 	var safe := 0.0      ## tempo sem poder bater de novo
 	var slow := 0.0      ## tropeço
 	var magnet := 0.0
-	var fly := 0.0       ## distância que falta voando
+	var fly := 0.0       ## distância que falta no ar (balões ou trampolim)
+	var spring := 0.0    ## distância do salto inteiro do trampolim; 0 = são os balões
+	var double := 0.0    ## petisco vale dois
+	var turbo := 0.0     ## dispara e derruba o que estiver na frente
+	var bubble := false  ## a próxima batida não conta
+	var found := 0       ## letras pegas
+	var smashed := 0     ## coisas derrubadas no turbo
 
 	## {id, kind, lane, d, hit, gone}; em ordem de `d`.
 	var things: Array[Dictionary] = []
@@ -173,6 +183,8 @@ class Run extends RefCounted:
 		var pace := _base * lerpf(1.0 - float(d.match.ramp), 1.0 + float(d.match.ramp), clampf(dist / total, 0.0, 1.0))
 		if slow > 0.0:
 			pace *= lerpf(1.0, float(d.hit.slow), clampf(slow / float(d.hit.slow_seconds), 0.0, 1.0))
+		if turbo > 0.0:
+			pace *= lerpf(1.0, float(d.turbo.pace), clampf(turbo / 0.35, 0.0, 1.0))
 		if phase == "out":
 			pace *= maxf(0.0, 1.0 - _home * 1.6)
 		elif phase == "home":
@@ -190,6 +202,8 @@ class Run extends RefCounted:
 		match str(YardRun.goal(level).get("kind", "")):
 			"treats": return treats
 			"bones": return bones
+			"letters": return found
+			"smash": return smashed
 		return score
 
 	func tally() -> Dictionary:
@@ -208,7 +222,7 @@ class Run extends RefCounted:
 	## junto com o Tiro, então o lugar de desviar é sempre o que se vê.
 	func thing_d(thing: Dictionary) -> float:
 		var gap := float(thing.d) - dist
-		return float(thing.d) + maxf(0.0, gap) * float(d.roller.rush) if thing.kind == "roller" else float(thing.d)
+		return float(thing.d) + maxf(0.0, gap) * float(d.roller.rush) if thing.kind in YardRun.COMERS else float(thing.d)
 
 	func thing_x(thing: Dictionary) -> float:
 		var at := lane_x(int(thing.lane))
@@ -248,6 +262,12 @@ class Run extends RefCounted:
 		safe = maxf(0.0, safe - dt)
 		slow = maxf(0.0, slow - dt)
 		magnet = maxf(0.0, magnet - dt)
+		double = maxf(0.0, double - dt)
+		if turbo > 0.0:
+			turbo = maxf(0.0, turbo - dt)
+			if turbo <= 0.0:
+				safe = maxf(safe, 1.3)
+				_emit("turbo_end")
 		_jump_wait = maxf(0.0, _jump_wait - dt)
 		if duck > 0.0:
 			duck = maxf(0.0, duck - dt)
@@ -324,14 +344,25 @@ class Run extends RefCounted:
 			fly -= gone
 			grounded = false
 			vy = 0.0
-			y = move_toward(y, float(d.fly.height), dt * 420.0)
+			if spring > 0.0:
+				y = sin(PI * clampf(1.0 - fly / spring, 0.0, 1.0)) * float(d.spring.height)
+			else:
+				y = move_toward(y, float(d.fly.height), dt * 420.0)
 			if fly <= 0.0:
 				fly = 0.0
+				spring = 0.0
+				y = maxf(y, floor_at(x, dist))
 				safe = maxf(safe, 0.9)
 				_emit("fly_end")
 			return
 		var ground := floor_at(x, dist)
 		if ground - y > float(d.bale.step):
+			if turbo > 0.0:      # no turbo ele sobe no fardo de um salto
+				y = ground
+				floor_y = ground
+				vy = 0.0
+				grounded = true
+				return
 			# Bateu de frente ou de lado num fardo.
 			if safe <= 0.0:
 				_bump()
@@ -381,11 +412,19 @@ class Run extends RefCounted:
 				continue
 			if absf(x - thing_x(thing)) > float(d.hit.side):
 				continue
+			if turbo > 0.0:
+				if y < 80.0:
+					thing.hit = true
+					smashed += 1
+					var gain := int(d.points.smash) * mult() * (2 if double > 0.0 else 1)
+					score += gain
+					_emit("smash", {"thing": thing, "gain": gain})
+				continue
 			if thing.kind in YardRun.JUMPS:
 				if y > float(d.hit.low):
 					continue
 			elif thing.kind in YardRun.DUCKS:
-				if duck > 0.0 or y > float(d.hit.high):
+				if duck > 0.0:   # só por baixo: são mais altos que o pulo
 					continue
 			thing.hit = true
 			if safe <= 0.0:
@@ -393,6 +432,11 @@ class Run extends RefCounted:
 
 	func _bump(thing: Dictionary = {}) -> void:
 		if phase != "run":
+			return
+		if bubble:
+			bubble = false
+			safe = float(d.hit.safe_seconds)
+			_emit("pop", {"thing": thing})
 			return
 		hits += 1
 		combo = 0
@@ -429,7 +473,7 @@ class Run extends RefCounted:
 		var gain := 0
 		match str(good.kind):
 			"treat":
-				treats += 1
+				treats += 2 if double > 0.0 else 1
 				gain = int(points.treat) * mult()
 			"bone":
 				bones += 1
@@ -438,16 +482,31 @@ class Run extends RefCounted:
 				magnet = float(d.magnet.seconds)
 			"fly":
 				fly = float(good.length)
+				spring = 0.0
 				duck = 0.0
 				grounded = false
+			"spring":
+				fly = float(good.length)
+				spring = fly
+				duck = 0.0
+				grounded = false
+			"bubble":
+				bubble = true
+			"double":
+				double = float(d.double.seconds)
+			"turbo":
+				turbo = float(d.turbo.seconds)
 			"letter":
 				letters[int(good.letter)] = true
+				found += 1
 				gain = int(points.letter) * mult()
 				if not letters.has(false):
 					letters = [false, false, false, false]
 					words += 1
 					gain += int(points.word)
 					_emit("word")
+		if double > 0.0:
+			gain *= 2
 		score += gain
 		_emit("take", {"good": good, "gain": gain, "combo": combo})
 
@@ -469,8 +528,17 @@ class Run extends RefCounted:
 			total = _base * float(d.match.seconds)
 			var bag: Array[Dictionary] = []
 			var last := ""
+			var toys: Array = cfg.get("toys", [])
+			var toy := 0
+			var toy_at := _base * float(cfg.get("toy_first", 4.0))
 			var fresh: Array = d.segments.filter(func(seg: Dictionary) -> bool: return int(seg.min) == level)
 			while true:
+				# Entre um trecho e outro, uma linha livre com o próximo poder da fase.
+				if at >= toy_at and not toys.is_empty() and at < total - _base * (float(d.match.tail) + 3.0):
+					var spot := ["%s..", ".%s.", "..%s"][_rng.randi_range(0, 2)] as String
+					at = _lay("... " + spot % YardRun.TOYS[str(toys[toy % toys.size()])], at, beat, false)
+					toy += 1
+					toy_at = at + _base * float(cfg.get("toy_every", 7.5))
 				if bag.is_empty():
 					bag = _shuffled()
 				var seg: Dictionary = bag.pop_back()
@@ -498,6 +566,8 @@ class Run extends RefCounted:
 				for side in [-1, 0, 1]:
 					_good("treat", side, run_in, 14.0)
 				run_in += 78.0
+			if str(YardRun.goal(level).get("kind", "")) == "letters":
+				_spread_letters()
 		things.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.d < b.d)
 		goods.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.d < b.d)
 		for i in things.size():
@@ -516,6 +586,23 @@ class Run extends RefCounted:
 			list[i] = list[j]
 			list[j] = keep
 		return list
+
+	## Na fase das letras, um petisco do chão vira letra a cada tanto, na ordem do nome dele.
+	func _spread_letters() -> void:
+		goods.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.d < b.d)
+		var due := _base * 2.0
+		var count := 0
+		for good in goods:
+			if good.kind == "letter":
+				good["letter"] = count % 4
+				count += 1
+				due = float(good.d) + _base * float(d.letters.every)
+			elif good.kind == "treat" and float(good.d) >= due and float(good.y) < 30.0 and absf(fposmod(float(good.x), _wide)) < 1.0:
+				good.kind = "letter"
+				good.y = 26.0
+				good["letter"] = count % 4
+				count += 1
+				due = float(good.d) + _base * float(d.letters.every)
 
 	func _gap(raw: String) -> float:
 		var parts := raw.split(" ")
@@ -567,8 +654,19 @@ class Run extends RefCounted:
 					var part := float(k) / count
 					var good := _good("treat", side, lerpf(at, next, part), top + 14.0)
 					good.x = lane_x(side) + turn * _wide * smoothstep(0.15, 0.85, part)
-			"m":
-				_good("magnet", side, at, top + 24.0)
+			"m", "u", "d", "z":
+				_good(str(YardRun.TOYS.find_key(mark)), side, at, top + 24.0)
+			"e":
+				var good := _good("spring", side, at, 14.0)
+				var far := float(d.spring.seconds) * _base
+				good["length"] = far
+				for k in range(1, 12):
+					var part := k / 12.0
+					var high := sin(PI * part) * float(d.spring.height)
+					if k == 6:
+						_good("bone", side, at + far * part, high + 14.0)
+					elif k > 1 and k < 11:
+						_good("treat", side, at + far * part, high + 14.0)
 			"t":
 				var before := goods.filter(func(other: Dictionary) -> bool: return other.kind == "letter").size()
 				var good := _good("letter", side, at, top + 26.0)

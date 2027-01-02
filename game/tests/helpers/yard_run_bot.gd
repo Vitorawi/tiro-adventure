@@ -39,7 +39,7 @@ class Brain extends RefCounted:
 					var need := "stop"
 					if thing.kind in ["log", "fence", "puddle", "hen"]:
 						need = "jump"
-					elif thing.kind in ["gate", "line"]:
+					elif thing.kind in ["gate", "line", "bird"]:
 						need = "duck"
 					cells[int(thing.lane) + 1].need = need
 			for bale: Dictionary in run.bales:
@@ -50,8 +50,10 @@ class Brain extends RefCounted:
 				if absf(float(good.d) - at) < 130.0:
 					var side := clampi(roundi(float(good.x) / 105.0), -1, 1)
 					var bones: bool = str(good.kind) == "bone"
-					cells[side + 1].worth += {"treat": 1.0, "bone": 5.0, "letter": 5.0, "magnet": 5.0, "fly": 9.0}.get(str(good.kind), 0.0)
-					if bones and run.level == 2:
+					cells[side + 1].worth += {"treat": 1.0, "bone": 5.0, "letter": 5.0, "magnet": 5.0, "fly": 9.0,
+							"bubble": 5.0, "double": 6.0, "spring": 9.0, "turbo": 9.0}.get(str(good.kind), 0.0)
+					var want := str((run.cfg.get("goal", {}) as Dictionary).get("kind", ""))
+					if bones and want == "bones" or good.kind == "letter" and want == "letters" or good.kind == "turbo" and want == "smash":
 						cells[side + 1].worth += 6.0
 
 	func _cell(row: int, side: int) -> Dictionary:
@@ -91,6 +93,16 @@ class Brain extends RefCounted:
 		var pace: float = run.speed()
 		if not _ready:
 			_ready = true
+			if run.turbo - 0.25 > (float(run.rows[_row]) - run.dist) / pace:      # no turbo ele mira no que dá para derrubar
+				_act = ""
+				_want = run.lane
+				if _cell(_row, run.lane).need == "" and rng.randf() > float(cfg.lapse) * 2.0:
+					for side: int in [0, -1, 1]:
+						if _cell(_row, side).need != "" and absi(side - int(run.lane)) < 2:
+							_want = side
+							break
+				_move_at = run.dist
+				return []
 			var best := -99999.0
 			_want = run.lane
 			for side in [-1, 0, 1]:

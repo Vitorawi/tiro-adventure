@@ -25,9 +25,11 @@ const TAP := 12.0
 const TAP_TIME := 0.28
 ## Aula: a frase chega `LESSON_AHEAD` antes do obstáculo e, se ninguém fez nada, o mundo espera a `LESSON_STOP`.
 const LESSON_AHEAD := 1.6
+const LESSON_SOON := 0.6        # pulo e abaixar: quem obedece na hora já passa; mais cedo, ele pousava antes do tronco
 const LESSON_STOP := 0.46
 const LESSON := {"left": "Deslize para o lado!", "right": "Deslize para o lado!", "jump": "Deslize para cima!", "duck": "Deslize para baixo!"}
-const HINTS := {"hen": "Galinha passando!", "roll": "O fardo rola! Troque de pista.", "magnet": "O ímã puxa tudo!",
+const HINTS := {"hen": "Galinha passando!", "roller": "O fardo rola! Troque de pista.", "bird": "Olha a gralha! Abaixe.",
+		"bubble": "A bolha segura uma batida!", "double": "Tudo vale em dobro!", "spring": "Boing! Lá no alto.", "turbo": "Turbo! Derrube tudo.", "magnet": "O ímã puxa tudo!",
 		"fly": "Voando! Pegue tudo.", "bale": "Suba pela rampa!"}
 
 ## Testes e capturas: não anda sozinho; chame `advance(segundos)`.
@@ -48,6 +50,7 @@ var _score_plate := Rect2()
 var _way := Rect2()            # a barrinha do caminho (fases com objetivo)
 var _heart_pics: Array[TextureRect] = []
 var _letters: Array[TextureRect] = []
+var _powers: RunPowers         # os poderes ligados, com o tempo em volta
 var _score_label: Label
 var _score_icon: TextureRect
 var _medals: Array[TextureRect] = []
@@ -134,6 +137,7 @@ func _begin_loading() -> void:
 		_hud.hide()
 		if not _prepare_run(bool(round_data.get("tutorial", false))):
 			return
+		_spare.call("dress", str(run.cfg.get("theme", "garden")))
 		for step: Callable in _spare.call("warm_steps"):
 			_job(step, true)
 		# O cartão do fim sai num quadro só: o script e as peças da moldura já ficam carregados.
@@ -296,6 +300,7 @@ func _build_world() -> void:
 	_world = _spare
 	if _world == null:   # jogar de novo, ou a partida logo depois da aula: os desenhos já estão na memória
 		_world = (load(STAGE) as GDScript).new()
+		_world.call("dress", str(run.cfg.get("theme", "garden")))
 		for step: Callable in _world.call("warm_steps"):
 			step.call()
 	_spare = null
@@ -380,6 +385,10 @@ func _build_hud() -> void:
 		_heart_pics.append(_picture(_hud, "Heart_%d" % i, load(YARD_DIR + "heart.png") as Texture2D))
 	for i in 4:
 		_letters.append(_picture(_hud, "Letter_%d" % i, load(YARD_DIR + "letter_%s.png" % YardRun.WORD[i]) as Texture2D))
+	_powers = RunPowers.new()
+	_powers.name = "RunPowers"
+	_powers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_powers)
 	_score_icon = _picture(_hud, "ScoreIcon", load(STAR) as Texture2D)
 	_score_label = _text("RunScore", 20)
 	_hud.add_child(_score_label)
@@ -490,6 +499,8 @@ func _layout() -> void:
 		_letters[i].size = Vector2(letter, letter)
 		_letters[i].pivot_offset = _letters[i].size * 0.5
 		_letters[i].position = Vector2(_heart_plate.get_center().x + (letter + 1.0 * k) * (i - 2), _heart_plate.end.y + 4.0 * k)
+	_powers.position = Vector2(_heart_plate.position.x, _heart_plate.end.y + 62.0 * k)
+	_powers.px = k
 	if _world != null:
 		_world.set("score_point", (_goal.position + _goal.size * Vector2(0.27, 0.5) if _goal != null else _score_icon.position + _score_icon.size * 0.5) / _px)
 	_hud_hearts = -1
@@ -541,7 +552,7 @@ func _step_hints() -> void:
 	# A dica sai quando a coisa aparece pela primeira vez, ainda longe.
 	for thing: Dictionary in run.things:
 		var gap: float = run.thing_d(thing) - run.dist
-		if gap > 0.0 and gap < run.speed() * 1.9 and str(thing.kind) in ["hen", "roll"]:
+		if gap > 0.0 and gap < run.speed() * 1.9 and str(thing.kind) in ["hen", "roller", "bird"]:
 			_queue_hint(str(thing.kind))
 	for bale: Dictionary in run.bales:
 		if float(bale.from) > run.dist and float(bale.from) - run.dist < run.speed() * 1.9:
@@ -573,6 +584,7 @@ func _refresh_hud() -> void:
 		return
 	_sync_goal()
 	var tutorial := state == "tutorial"
+	_powers.sync(run, tutorial)
 	var full := int(run.cfg.get("hearts", 4))
 	if _hud_hearts != run.hearts:
 		for i in 4:
@@ -732,6 +744,10 @@ func _handle(events: Array[Dictionary]) -> void:
 				_queue_hint(kind)
 			"word":
 				Haptics.big()
+			"smash":
+				Haptics.tap()
+			"pop":
+				Haptics.success()
 
 
 # --- Dedo ------------------------------------------------------------------------------------------------------------
@@ -844,12 +860,15 @@ func _ahead(lane: int) -> Dictionary:
 
 ## Trocar para aquele lado sai da frente do obstáculo?
 func _opens(act: String) -> bool:
-	var lane := run.lane + (1 if act == "right" else -1)
-	if absi(lane) > 1:
-		return false
+	var way := 1 if act == "right" else -1
 	var here := _ahead(run.lane)
-	var there := _ahead(lane)
-	return here.is_empty() or there.is_empty() or float(there.gap) > float(here.gap) + 120.0
+	var lane := run.lane + way
+	while absi(lane) <= 1:   # da ponta, a saída pode estar a duas pistas: dois deslizes
+		var there := _ahead(lane)
+		if here.is_empty() or there.is_empty() or float(there.gap) > float(here.gap) + 120.0:
+			return true
+		lane += way
+	return false
 
 
 ## Uma coisa por vez: a frase chega antes, a mãozinha mostra o gesto e o mundo espera quem ainda não fez.
@@ -881,7 +900,7 @@ func _tutorial_tick(delta: float) -> void:
 			need = "right"
 		elif _opens("left"):
 			need = "left"
-		if gap > LESSON_AHEAD or need == "jump" and not run.grounded and gap < 0.5 or need == "duck" and run.duck > 0.0:
+		if gap > (LESSON_SOON if need in ["jump", "duck"] else LESSON_AHEAD) or need == "jump" and not run.grounded and gap < 0.5 or need == "duck" and run.duck > 0.0:
 			need = ""
 	if need != _need:
 		_lesson_done()
@@ -1036,3 +1055,44 @@ func _pause_screens(on: bool) -> void:
 ## Lições da semana: a Corrida tem a própria aula, então o balão da casca não aparece por cima.
 func tutorial_rect() -> Rect2:
 	return Rect2()
+
+
+## Os poderes ligados, um embaixo do outro na beirada: o desenho e um anel que esvazia com o tempo (a bolha não tem tempo).
+class RunPowers extends Control:
+	const LIST := ["turbo", "magnet", "double", "fly", "bubble"]
+	const RING := {"turbo": Color("ff8a3c"), "magnet": Color("f0574b"), "double": Color("f2b61f"), "fly": Color("57b6e8"), "bubble": Color("a98cf0")}
+	const SIDE := 40.0
+	var px := 1.0
+	var _now: Array = []      # [nome, parte que falta, segundos que faltam]
+	var _full: Dictionary = {}
+	var _pics: Dictionary = {}
+
+	func sync(run: YardRun.Run, off: bool) -> void:
+		var now: Array = []
+		for id: String in LIST:
+			var left := (1.0 if run.bubble else 0.0) if id == "bubble" else float(run.get(id))
+			if off or left <= 0.0 or (id == "fly" and run.spring > 0.0):
+				_full.erase(id)
+				continue
+			_full[id] = maxf(left, float(_full.get(id, 0.0)))
+			now.append([id, left / float(_full[id]), 9.0 if id == "bubble" else left])
+		if now.is_empty() and _now.is_empty():
+			return
+		_now = now
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in _now.size():
+			var id := str(_now[i][0])
+			if not _pics.has(id):
+				_pics[id] = load(str((preload("res://scripts/ui/yard_run_stage.gd").EXTRA["balloons" if id == "fly" else id] as Array)[0])) as Texture2D
+			var pic: Texture2D = _pics[id]
+			var mid := Vector2(SIDE * 0.5, (SIDE + 8.0) * i + SIDE * 0.5) * px
+			var left := float(_now[i][2])
+			var shown := 1.0 if left > 1.2 else 0.45 + 0.55 * absf(sin(left * 9.0))   # pisca quando vai acabar
+			draw_circle(mid, SIDE * 0.5 * px, Color("fff6df"), true, -1.0, true)
+			draw_arc(mid, SIDE * 0.5 * px, 0.0, TAU, 40, Color("d9c39a"), 4.0 * px, true)
+			draw_arc(mid, SIDE * 0.5 * px, -PI * 0.5, -PI * 0.5 + TAU * float(_now[i][1]), 40, Color(RING[id] as Color, shown), 4.0 * px, true)
+			var size := pic.get_size()
+			size *= 27.0 * px / maxf(size.x, size.y)
+			draw_texture_rect(pic, Rect2(mid - size * 0.5, size), false)

@@ -102,23 +102,25 @@ def clips(images: dict) -> None:
         sheet = Image.open(folder / f"{clip}.webp").convert("RGBA")
         x0, y0, x1, y1 = info["caixa"]
         w, h = x1 - x0, y1 - y0
-        size = (round(w * CLIP_K), round(h * CLIP_K))
+        # clipe filmado noutro tamanho diz o seu (tiro_clipe_verde.py)
+        k, mid, floor = info.get("k", CLIP_K), info.get("x", CLIP_X), info.get("chao", CLIP_FLOOR)
+        size = (round(w * k), round(h * k))
         for i in range(len(info["quadros"])):
             part = sheet.crop((i % 5 * w, i // 5 * h, i % 5 * w + w, i // 5 * h + h))
             canvas = Image.new("RGBA", (size[0] + 2 * M, size[1] + 2 * M))
             canvas.paste(part.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"), (M, M))
             canvas.save(OUT / f"{info['name']}_{i}.png", optimize=True)
-            at = lambda p: [round(M + (p[0] - x0) * CLIP_K), round(M + (p[1] - y0) * CLIP_K)]
-            row = points[clip][i]
-            hat, neck = dict(zip("xy", at(row["hat"]))), dict(zip("xy", at(row["neck"])))
-            hat.update(angle=row["hat"][2], scale=row["hat"][3], hide=False)
-            neck.update(angle=row["neck"][2], squash=row["neck"][3:5], **({"back": True} if row.get("back") else {}))
-            images[f"{info['name']}_{i}"] = {"size": list(canvas.size), "u": 1.0, "foot": at((CLIP_X, CLIP_FLOOR)),
-                                             "mouth": at(row["mouth"]), "hat": hat, "neck": neck}
+            at = lambda p: [round(M + (p[0] - x0) * k), round(M + (p[1] - y0) * k)]
+            entry = images[f"{info['name']}_{i}"] = {"size": list(canvas.size), "u": info.get("u", 1.0), "foot": at((mid, floor))}
+            if clip in points:   # corrida de costas nao leva chapeu nem bandana
+                row = points[clip][i]
+                hat, neck = dict(zip("xy", at(row["hat"]))), dict(zip("xy", at(row["neck"])))
+                hat.update(angle=row["hat"][2], scale=row["hat"][3], hide=False)
+                neck.update(angle=row["neck"][2], squash=row["neck"][3:5], **({"back": True} if row.get("back") else {}))
+                entry.update(mouth=at(row["mouth"]), hat=hat, neck=neck)
             if info.get("assenta"):   # deitado de lado o video deixa um vao: o desenho inteiro desce ate encostar
                 solid = [y for y, n in enumerate((np.array(canvas)[..., 3] > 128).sum(axis=1)) if n > 6][-1]
-                foot = images[f"{info['name']}_{i}"]["foot"]
-                foot[1] = min(foot[1], solid + 2)
+                entry["foot"][1] = min(entry["foot"][1], solid + 2)
 
 
 # Corrida de costas (folha run_back2): poses que o desenho antigo nunca teve. `foot` = chão embaixo do meio do corpo.

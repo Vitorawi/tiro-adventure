@@ -10,6 +10,8 @@ uniform float travel = 0.0;               // distância andada, já dobrada em v
 uniform float cam = 0.0;
 uniform float curve = 0.0;
 uniform float wide = 611.0;
+uniform vec4 grass : source_color = vec4(0.55, 0.57, 0.19, 0.0);   // cor da grama neste canto; alfa = quanto ela muda
+uniform vec3 road : source_color = vec3(1.0);                       // tom da estrada neste canto
 uniform vec4 haze : source_color = vec4(0.62, 0.72, 0.42, 1.0);
 
 void fragment() {
@@ -28,6 +30,9 @@ void fragment() {
 	vec2 dx = dFdx(vec2(u, v));
 	vec2 dy = dFdy(vec2(u, v));
 	vec3 c = textureGrad(ground, vec2(uu, v), dx, dy * 0.7).rgb;
+	float green = smoothstep(-0.10, -0.01, c.g - c.r);   // só a grama puxa para o verde
+	float light = dot(c, vec3(0.35, 0.50, 0.15)) / 0.525;
+	c = mix(c * road, mix(c, grass.rgb * light, grass.a), green);
 	float far = smoothstep(0.30, 0.02, s);
 	COLOR = vec4(mix(c, haze.rgb, far * far * 0.85), smoothstep(0.0, 9.0, at.y)) * COLOR;  // o começo do campo se junta às árvores do fundo
 }

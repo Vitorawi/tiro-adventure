@@ -172,3 +172,21 @@ em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créd
 **Depois de Dentinhos, ainda com o desenho antigo:** passeio de coleira de Aventureiro em diante (`ui/leash/`), a fonte de perto (`web/fonte/tiro.webp`), rostinhos e corpos das fases seguintes.
 
 O leitor do Caderno: as oito poses são encaixadas pelas patas (`PATAS` em `tools/caderno_art.py`), e as roupas se ajustam em `NotebookReader.WEAR`.
+
+## Corrida de costas do quintal: como repetir em outra fase (02/01/2027)
+
+O Tiro da corrida (`gallop_0..16`, 17 quadros) é um clipe desenhado, não poses soltas. Custo por fase: 16 créditos se a pose de costas já existe.
+
+1. **Imagem inicial:** o Tiro daquela fase de costas, correndo, inteiro, sobre verde liso (a do bebê: `asset_51JYNCkuWmZxPJWeP4ziYpxT`).
+   A aparência vem da home (preto com fogo, duas marcas no bumbum, rabo de ponta clara). Se não existir, peça ao
+   `model_openai-gpt-image-2-5-sunburst` (15 créditos) com o desenho da home como referência.
+2. **Vídeo:** `model_minimax-h3-fast`, 4 s, `480P`, a mesma imagem em `firstFrameImage` e `lastFrameImage` (16 créditos). Peça: galope visto
+   exatamente de trás, no mesmo lugar, câmera parada, mesmo tamanho, orelhas e rabo balançando, sem virar a cabeça, fundo verde liso sem sombra.
+3. **Escolher o ciclo:** o trecho em que o último quadro emenda no primeiro. No bebê, 17 quadros a partir do 14.
+4. **Cortar:** `python3 tools/tiro_clipe_verde.py <video> gallop 14 17 0.627 240 420` (primeiro quadro, quantos, tamanho, meio e chão em px do
+   vídeo) e depois `python3 tools/tiro_jogo_art.py`. O vídeo fica em `tools/art/tiro/jogo/fonte/clipes/`, então dá para refazer sem gastar.
+5. **Ligar:** em `dog_scenes.json`, cena `run`: `"back_%d": ["gallop_%d", 17, "back_%d", 8, 2]` = usa o clipe de 17; o corpo que não tem
+   o clipe cai nas 8 poses, cada uma por 2 quadros. Nenhum código muda.
+6. **Importar** com mipmaps e conferir: `dog_art_test`, `yard_run_ui_test` e o filme `tests/yard_run_shots.gd`.
+
+Abaixar é a pose dele deitando no chão (`run2_duck_*`), sem achatar. Quem avisa que é para abaixar é o obstáculo: faixa baixa e seta amarela para baixo.

@@ -115,6 +115,12 @@ def main() -> None:
         one.save(OUT / f"{name}.png")
         print(name, one.size)
     Image.open(SRC / "moldura.webp").convert("RGBA").save(OUT / "frame.png")
+    # Os cantos do outono e da noite usam a árvore e o lampião da Corrida (tools/corrida_art.py), no tamanho dos outros.
+    for name, piece in (("place_autumn", "maple"), ("place_night", "lantern"), ("leaf_0", "fall_0"), ("leaf_1", "fall_1")):
+        icon = Image.open(OUT.parent / "yard" / "run" / (piece + ".png")).convert("RGBA")
+        icon = icon.crop(icon.getbbox())
+        icon.thumbnail((48, 48) if name.startswith("leaf") else (190, 180), Image.LANCZOS)
+        icon.save(OUT / (name + ".png"), optimize=True)
     for part in sorted(SRC.glob("trecho*.webp")):
         Image.open(part).convert("RGB").save(OUT / part.name, quality=90)
     life = json.loads((ROOT / "game/data/farm_life.json").read_text(encoding="utf-8"))["parts"]
