@@ -129,6 +129,18 @@ func _run() -> void:
 	await wait(1.6)
 	print("fase ", board().call("guide_state"))
 	if wants("abre"): await shot("1_abre")
+	if "nivel" in only:  # o marcador do alto e o balãozinho dele
+		for k in [1, 3, 9, 10]:
+			state.call("_dev_box", "box_level", k) if k > 1 else null
+			board().set("_level_now", state.call("box_view"))
+			board().call("_build_level")
+			await tap(node("LevelChip").get_global_rect().get_center())
+			await wait(0.5)
+			print("aberto ", node("LevelCard").visible, " ", node("LevelCard").get_global_rect())
+			await shot("n_nivel_%d" % k)
+			await tap(Vector2(345, 335))
+			await wait(0.5)
+			print("fechou ", not node("LevelCard").visible)
 	if "comprar" in only:
 		await tap(node("NotebookTab_buy").get_global_rect().get_center())
 		await wait(1.2)

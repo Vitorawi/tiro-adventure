@@ -181,7 +181,7 @@ func _run() -> void:
 	_stat("box_gift", 1)
 	fake.spots["@box_level"] = Rect2(60, 120, 240, 30)
 	await put({"phase": "result"})
-	says("As estrelas enchem a barra do nível!", "resultado")
+	says("As estrelas sobem o nível da caixa!", "resultado")
 	await next(blank)
 	fake.spots["@box_buy"] = Rect2(140, 690, 80, 60)
 	await put({"phase": "fill", "filled": 0, "known": false})

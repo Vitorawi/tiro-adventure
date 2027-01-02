@@ -11,6 +11,7 @@ extends Control
 const DIR := "res://assets/sprites/ui/market/"
 const WIDE := 360.0
 const TALL := 780.0
+const BAR_DROP := 130.0  # o quanto a barra desce para sumir
 const MIN_TALL := 700.0
 const DESK := 290.0  # onde o balcão começa numa tela de 360×780
 const INK := Color("5a2c12")
@@ -93,6 +94,7 @@ var _act_run := Callable()
 var _pager := CardPager.new()
 var _ghosts := Control.new()
 var _bar := Control.new()
+var _bar_down := 0.0  # 0 = no lugar, 1 = fora da tela
 var _bar_art: TextureRect
 var _tabs: Dictionary = {}
 var _awning: TextureRect
@@ -249,7 +251,7 @@ func close(immediate: bool = false) -> void:
 		_anim.run(&"leave", 240, func(p: float) -> void: _box.modulate.a = 1.0 - p, HomeAnim.EASE_IN, 60.0, queue_free)
 		return
 	_anim.run(&"desk", 300, func(p: float) -> void: _desk.position.y = lerpf(0.0, _v.y - _y + 60.0, p), AWAY)
-	_anim.run(&"bar", 260, func(p: float) -> void: _bar.position.y = _bar_y() + 130.0 * p, AWAY)
+	_anim.run(&"bar", 260, func(p: float) -> void: _bar.position.y = _bar_y() + BAR_DROP * p, AWAY)
 	_anim.run(&"awning", 260, func(p: float) -> void: _awning.position.y = _awning_y() - 130.0 * p, AWAY)
 	_anim.to(_balloon, ^"modulate:a", 0.0, 110)
 	if _sale_note != null:
@@ -426,10 +428,14 @@ func _hold_hud(on: bool) -> void:
 
 
 ## A barra sai enquanto a caixa é fechada e levada.
+## A barra desce e volta. Guarda o quanto ela desceu, nunca a altura na tela: a tela pode mudar de
+## tamanho no meio do caminho (ao abrir, ela ainda nem sabe a altura do celular).
 func _slide_bar(shown: bool) -> void:
-	var from := _bar.position.y
-	var to := _bar_y() + (0.0 if shown else 130.0)
-	_anim.run(&"bar", 320, func(p: float) -> void: _bar.position.y = lerpf(from, to, p), RISE)
+	var from := _bar_down
+	var to := 0.0 if shown else 1.0
+	_anim.run(&"bar", 320, func(p: float) -> void:
+		_bar_down = lerpf(from, to, p)
+		_bar.position.y = _bar_y() + BAR_DROP * _bar_down, RISE)
 
 
 ## Inventar é na cozinha do jogo, na aba que já existe; sair dela volta para a caixa.
@@ -670,7 +676,7 @@ func _layout() -> void:
 	_pager.layout()
 	_ghosts.position = Vector2((_v.x - PageCard.SIZE.x * 3.0 - CardPager.GAP * 2.0) / 2.0, _pager.position.y + CardPager.TOP + 44.0)
 	_bar.size = Vector2(_v.x, 104)
-	_bar.position = Vector2(0, _bar_y())
+	_bar.position = Vector2(0, _bar_y() + BAR_DROP * _bar_down)
 	if _box != null:
 		_box.position.x = (_v.x - WIDE) / 2.0
 		_box.fit(_v.y)
@@ -742,7 +748,7 @@ func _arrive() -> void:
 		_place.scale = Vector2.ONE * lerpf(1.22, 1.0, p)
 		_place.modulate.a = minf(1.0, p * 1.6), SOFT_OUT)
 	_anim.run(&"desk", 460, func(p: float) -> void: _desk.position.y = lerpf(_v.y - _y + 60.0, 0.0, p), RISE)
-	_anim.run(&"bar", 420, func(p: float) -> void: _bar.position.y = _bar_y() + 130.0 * (1.0 - p), RISE, 90.0)
+	_anim.run(&"bar", 420, func(p: float) -> void: _bar.position.y = _bar_y() + BAR_DROP * (1.0 - p), RISE, 90.0)
 	_anim.run(&"awning", 460, func(p: float) -> void: _awning.position.y = _awning_y() - 130.0 * (1.0 - p), BACK, 120.0)
 	_anim.run(&"person", 460, func(p: float) -> void: _person.position.y = _person_y() + (_person.size.y + 30.0) * (1.0 - p), BACK, 220.0)
 	_balloon.modulate.a = 0.0

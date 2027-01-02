@@ -269,8 +269,20 @@ func _from_item() -> void:
 
 func _cart() -> void:
 	stock({"puppy_mash": 9, "carrot": 6}, 40)
+	# Celular mais baixo que 780: a barra de baixo tem de terminar inteira na tela.
+	state.call("_dev_box", "box_closed", 3)
+	root.size = Vector2i(360, 739)
 	(load("res://scripts/ui/places.gd") as Script).call("open", "farm", "week_cart")
-	await wait(1.0)
+	await wait(1.6)
+	var bar := stall().get("_bar") as Control
+	check(absf(bar.position.y - float(stall().call("_bar_y"))) < 1.0, "a barra de baixo inteira em tela de 739 (está em %.0f, devia %.0f)" % [bar.position.y, float(stall().call("_bar_y"))])
+	check(not (find("BoxBoard").get("_level_card") as Control).visible, "o detalhe do nível começa fechado")
+	await tap("LevelChip")
+	await wait(0.4)
+	check(find("LevelCard") != null, "tocar no nível abre o balãozinho")
+	await tap("LevelCard")
+	await wait(0.4)
+	check(not (find("BoxBoard").get("_level_card") as Control).visible, "outro toque fecha o balãozinho")
 	check(find("CartBoard") != null and find("BoxBoard") != null, "a carroça abre na caixa de encomenda")
 	check(find("NotebookTab_sell") == null, "sem Vender no Feirante")
 	await tap("NotebookTab_buy")

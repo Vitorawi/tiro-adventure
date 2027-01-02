@@ -64,6 +64,7 @@ var _anim := HomeAnim.new()
 var _canvas := Control.new()
 var _place := Control.new()
 var _bg: TextureRect
+var _bg_under: TextureRect  # a mesa continua embaixo: em celular baixo o desenho acabava antes da barra
 var _shade := TextureRect.new()
 var _chef: CookChef
 var _chef_hit := Control.new()
@@ -399,6 +400,9 @@ func _make() -> void:
 	_group(_place, _canvas, "Place")
 	_bg = _pic(_place, V3 + "kitchen.png", Rect2(), "Backdrop")
 	_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	_bg_under = _pic(_place, V3 + "kitchen.png", Rect2(), "BackdropUnder")
+	_bg_under.stretch_mode = TextureRect.STRETCH_SCALE
+	_bg_under.flip_v = true
 	_chef = CookChef.new()
 	_chef.name = "Chef"
 	_canvas.add_child(_chef)
@@ -580,6 +584,8 @@ func _apply_layout() -> void:
 	var wide := maxf(_v.x, _v.y / tall)
 	_bg.size = Vector2(wide, wide * tall)
 	_bg.position = Vector2((_v.x - wide) / 2.0, _edge - 334.0 * wide / WIDE)
+	_bg_under.size = _bg.size
+	_bg_under.position = _bg.position + Vector2(0, _bg.size.y - 1.0)
 	_shade.position = Vector2(0, _queue_y - 70.0)
 	_shade.size = Vector2(_v.x, 130)
 	_chef.position = Vector2(_cx, chef_top + _chef.size * 440.0 / 460.0)

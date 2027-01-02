@@ -55,13 +55,12 @@ var _next_blink := 2.0
 var _coins := Control.new()
 var _coins_text: Label
 var _coins_shown := -1
-var _level := Control.new()
-var _level_stars := Control.new()
+var _level: Button  # o marcador: medalha do nível e quanto já juntou
+var _level_icon: TextureRect
+var _level_card := Control.new()  # o balãozinho que abre ao tocar no marcador
 var _medal: Control
 var _medal_text: Label
-var _level_name: Label
 var _level_count: Label
-var _prize: Button
 var _crate := Control.new()
 var _crate_art: TextureRect
 var _crate_front: TextureRect
@@ -301,6 +300,7 @@ func _ready() -> void:
 	_group(_back, self, "Back")
 	_build_man()
 	_build_top()
+	_build_level_card()
 	_group(_crate, self, "Crate", Rect2(0, 0, WIDE, CRATE.y))
 	_crate_art = _pic(_crate, art("box_0.png"), Rect2(Vector2(2, 0), CRATE), "Box")
 	_group(_value, self, "Value", Rect2(59, 0, 242, 36))
@@ -340,19 +340,81 @@ func _build_top() -> void:
 	_skin(_coins, "bar", Rect2(0, 0, 82, 31))
 	_pic(_coins, QuestArt.icon("coin"), Rect2(6, 3, 24, 24), "Coin")
 	_coins_text = _text(_coins, "", Rect2(31, 0, 46, 30), 16)
-	_group(_level, self, "LevelBar", Rect2(8, 42, 344, 52))
-	_skin(_level, "bar", Rect2(0, 0, 344, 52))
-	_medal = _group(Control.new(), _level, "Medal", Rect2(-3, -4, 60, 61))
-	_medal.pivot_offset = Vector2(30, 30)
-	_pic(_medal, art("medal.png"), Rect2(0, 0, 60, 61), "Art")
-	_medal_text = _text(_medal, "", Rect2(0, 11, 60, 30), 24, Color.WHITE, 6, Color("8a4a02"))
-	_level_name = _text(_level, "", Rect2(62, 3, 100, 22), 15)
-	_level_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_level_count = _text(_level, "", Rect2(180, 3, 104, 22), 15, COUNT_INK)
-	_level_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_group(_level_stars, _level, "Stars")
-	_prize = _tap(_level, Rect2(289, 1, 52, 50), "NextPrize", _tell_prize)
-	_pic(_prize, art("disc.png"), Rect2(2, 1, 48, 48), "Disc")
+	_level = _tap(self, Rect2(4, 0, 104, 44), "LevelChip", _toggle_level)
+	_skin(_level, "bar", Rect2(20, 6, 82, 31))
+	_medal = _group(Control.new(), _level, "Medal", Rect2(0, 1, 41, 42))
+	_medal.pivot_offset = Vector2(20, 21)
+	_pic(_medal, art("medal.png"), Rect2(0, 0, 41, 41.7), "Art")
+	_medal_text = _text(_medal, "", Rect2(0, 6, 41, 24), 17, Color.WHITE, 5, Color("8a4a02"))
+	_level_icon = _pic(_level, load(STAR_ON) as Texture2D, Rect2(43, 12, 18, 18), "Star")
+	_level_icon.pivot_offset = Vector2(9, 9)
+	_level_count = _text(_level, "", Rect2(61, 6, 38, 30), 15)
+
+
+## Balãozinho do nível: as estrelas, quanto falta e o que vem de presente. Qualquer toque fecha.
+func _build_level_card() -> void:
+	_group(_level_card, self, "LevelCard")
+	_level_card.z_index = 3
+	_level_card.visible = false
+
+
+func _toggle_level() -> void:
+	Haptics.tap()
+	if _level_card.visible:
+		_close_level()
+		return
+	_fill_level_card()
+	_level_card.visible = true
+	_act(_level_card, "open", 240, func(node: Control, p: float) -> void:
+		node.modulate.a = minf(1.0, p * 2.0)
+		node.scale = Vector2.ONE * lerpf(0.8, 1.0, p), SETTLE)
+
+
+func _close_level() -> void:
+	if not _level_card.visible:
+		return
+	_act(_level_card, "open", 120, func(node: Control, p: float) -> void: node.modulate.a = 1.0 - p, HomeAnim.EASE_OUT, 0.0, func() -> void: _level_card.visible = false)
+
+
+func _fill_level_card() -> void:
+	_clear(_level_card)
+	var wide := 168.0
+	var paper := MarketStall.paper(_level_card, "Paper")
+	var tail := _pic(_level_card, MarketStall.art("tail.png"), Rect2(6, -24, 24, 28), "Tail")
+	tail.pivot_offset = Vector2(12, 14)
+	tail.rotation = PI / 2.0
+	var need := int(_level_now.need)
+	var y := 8.0
+	if need <= 0:
+		_text(_level_card, "Nível máximo!", Rect2(8, y, wide - 16.0, 22), 16)
+		_text(_level_card, "%d estrelas no total" % int(_level_now.total), Rect2(8, y + 22.0, wide - 16.0, 20), 14, SOFT)
+		y += 46.0
+	else:
+		var have := int(_level_now.have)
+		var next := int(_level_now.level) + 1
+		_text(_level_card, _lack_text(), Rect2(8, y, wide - 16.0, 22), 16, COUNT_INK)
+		_text(_level_card, "para o nível %d" % next, Rect2(8, y + 20.0, wide - 16.0, 20), 14)
+		y += 45.0
+		var row := mini(need, 9) if need <= 9 else ceili(need / 2.0)
+		var pitch := minf(21.0, (wide - 20.0) / row)
+		var stars := Control.new()
+		for k in need:
+			var line := k / row
+			var inside := mini(row, need - line * row)
+			var x := wide / 2.0 + (k % row - inside / 2.0) * pitch
+			_pic(stars, load(STAR_ON if k < have else STAR_OFF) as Texture2D, Rect2(x, y + line * pitch, pitch - 1.0, pitch - 1.0), "Level_%d" % k)
+		_group(stars, _level_card, "Stars")
+		y += ceilf(need / float(row)) * pitch + 5.0
+		var rewards := _next_rewards(int(_level_now.level))
+		if not rewards.is_empty():
+			_pic(_level_card, _prize_art(rewards), Rect2(12, y + 3.0, 34, 34), "Prize")
+			var label := _text(_level_card, _reward_text(rewards), Rect2(52, y, wide - 58.0, 40), 14)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			y += 43.0
+	_level_card.position = Vector2(6, 52)
+	_level_card.size = Vector2(wide, y + 10.0)
+	_level_card.pivot_offset = Vector2(20, 0)
+	MarketStall.fit_paper(paper, Rect2(Vector2.ZERO, _level_card.size))
 
 
 func _build_deal() -> void:
@@ -425,8 +487,9 @@ func _place() -> void:
 	var top := extra * (0.62 if extra < 0.0 else 0.4)
 	var tray := extra * (0.14 if extra < 0.0 else 0.16)
 	var shelf := extra * (0.14 if extra < 0.0 else 0.16)
-	_gap = {"up": 236.0 + top, "down": 282.0 + top, "crate": 224.0 + top, "tray": 393.0 + top + tray, "shelf": 472.0 + top + tray + shelf}
-	_gap["speech"] = maxf(98.0, 103.0 + top * 0.7)
+	# O alto só tem o marcador do nível e as moedas: a fala e ele sobem, e sobra ar entre um andar e outro.
+	_gap = {"up": 220.0 + top, "down": 268.0 + top, "crate": 210.0 + top, "tray": 386.0 + top + tray, "shelf": 470.0 + top + tray + shelf}
+	_gap["speech"] = maxf(58.0, 66.0 + top * 0.7)
 	size = Vector2(WIDE, _tall)
 	_help.position.y = float(_gap.speech) - 3.0
 	_place_back()
@@ -604,29 +667,12 @@ func _sync_who() -> void:
 # --- Nível ----------------------------------------------------------------------------
 
 func _build_level() -> void:
-	_clear(_level_stars)
 	_medal_text.text = str(_level_now.level)
 	var need := int(_level_now.need)
-	for child: Node in _prize.get_children():
-		if child.name != "Disc":
-			_prize.remove_child(child)
-			child.queue_free()
-	if need <= 0:
-		_level_name.text = "Nível máximo!"
-		_level_name.size.x = 200.0
-		_level_count.text = ""
-		_text(_level_stars, "%d estrelas no total" % int(_level_now.total), Rect2(62, 24, 200, 20), 14, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_pic(_prize, load("res://assets/sprites/ui/missions/trophy.png") as Texture2D, Rect2(10, 8, 32, 32), "Icon")
-		return
-	_level_name.text = "Nível %d" % int(_level_now.level)
-	_level_count.text = "%d de %d" % [int(_level_now.have), need]
-	var pitch := minf(25.0, 224.0 / need)
-	var z := minf(22.0, pitch + 1.5)
-	for k in need:
-		var star := _pic(_level_stars, load(STAR_ON if k < int(_level_now.have) else STAR_OFF) as Texture2D, Rect2(61.0 + k * pitch, 24.0 + (22.0 - z) / 2.0, z, z), "Level_%d" % k)
-		star.pivot_offset = Vector2(z, z) / 2.0
-	var icon := _pic(_prize, _prize_art(_next_rewards(int(_level_now.level))), Rect2(11, 9, 30, 30), "Icon")
-	icon.pivot_offset = Vector2(15, 15)
+	_level_icon.visible = need > 0
+	_level_count.position.x = 61.0 if need > 0 else 43.0
+	_level_count.size.x = 38.0 if need > 0 else 56.0
+	_level_count.text = "%d/%d" % [int(_level_now.have), need] if need > 0 else "máximo"
 
 
 func _next_rewards(level: int) -> Dictionary:
@@ -641,16 +687,19 @@ func _prize_art(rewards: Dictionary) -> Texture2D:
 	return art("gift.png")
 
 
-func _tell_prize() -> void:
-	Haptics.tap()
-	_nudge(_prize)
-	if int(_level_now.need) <= 0:
-		say("Nível máximo! Você é demais!")
-		return
+func _lack_text() -> String:
 	var lack := int(_level_now.need) - int(_level_now.have)
-	var next := int(_level_now.level) + 1
-	var what := " Tem mordedor!" if _next_rewards(int(_level_now.level)).get("items", {}).has("chew_ring") else ""
-	say(("Falta 1 estrela" if lack == 1 else "Faltam %d estrelas" % lack) + " para o nível %d!%s" % [next, what])
+	return "Falta 1 estrela" if lack == 1 else "Faltam %d estrelas" % lack
+
+
+func _reward_text(rewards: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for item: String in rewards.get("items", {}):
+		var many := int(rewards.items[item])
+		parts.append("Mordedor" if item == "chew_ring" else ("%d× %s" % [many, Database.item_name(item)] if many > 1 else Database.item_name(item)))
+	if int(rewards.get("coins", 0)) > 0:
+		parts.append("%d moedas" % int(rewards.coins))
+	return "\n".join(parts)
 
 
 func _sync_coins() -> void:
@@ -1096,28 +1145,23 @@ func _give_star(sent: Dictionary, k: int) -> void:
 	var source := _value_stars[k]
 	var start := _value.position + source.position + Vector2(14.5, 14.5)
 	source.texture = load(STAR_OFF) as Texture2D
-	var target: Control = _level_stars.get_node_or_null("Level_%d" % int(_level_now.have)) if int(_level_now.need) > 0 else null
-	var end := _level.position + (target.position + target.size / 2.0 if target != null else Vector2(30, 26))
+	var end := _level.position + _level_icon.position + _level_icon.size / 2.0
 	_fly(load(STAR_ON) as Texture2D, start, end, 29.0, 420, 30.0, 0.0, _star_in.bind(sent, k), 0.75)
 
 
 func _star_in(sent: Dictionary, k: int) -> void:
 	var was := int(_level_now.level)
 	var total := int(_level_now.total) + 1
-	var slot := _level_stars.get_node_or_null("Level_%d" % int(_level_now.have)) as TextureRect
 	var now := BoxRules.progress(total)
 	Haptics.tap()
-	if slot != null:
-		slot.texture = load(STAR_ON) as Texture2D
-		_pop(slot)
+	_pop(_level_icon)
 	if int(now.level) == was:
 		_level_now = {"level": was, "have": int(now.have), "need": int(now.need), "total": total}
-		if int(now.need) > 0:
-			_level_count.text = "%d de %d" % [int(now.have), int(now.need)]
+		_build_level()
 		_give_star(sent, k + 1)
 		return
 	_level_count.text = "Subiu!"
-	_sparkle(_level.position + Vector2(170, 34), 10, 120.0)
+	_sparkle(_level.position + Vector2(40, 24), 10, 90.0)
 	Haptics.success()
 	_later(560, func() -> void:
 		_level_now = {"level": int(now.level), "have": int(now.have), "need": int(now.need), "total": total}
@@ -1553,6 +1597,9 @@ func _gui_input(event: InputEvent) -> void:
 
 ## O iPhone às vezes solta o dedo sem o mouse imitado soltar junto.
 func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and _level_card.visible and not Rect2(Vector2.ZERO, _level.size).has_point(_level.make_input_local(click).position):
+		_close_level()  # tocou em outro lugar: o balãozinho some e o toque segue valendo
 	var touch := event as InputEventScreenTouch
 	if touch != null and not touch.pressed and not _finger.is_empty():
 		_later(60, func() -> void:
@@ -1739,9 +1786,6 @@ func _process(delta: float) -> void:
 		var t := fmod(_clock * (0.035 + i * 0.006) + i * 0.37, 1.0)
 		_dots[i].position = Vector2(24.0 + i * 50.0 + sin(_clock * 0.6 + i) * 14.0, 660.0 * (1.0 - t))
 		_dots[i].modulate.a = sin(t * PI) * 0.8
-	var icon := _prize.get_node_or_null("Icon") as Control
-	if icon != null:
-		icon.rotation = sin(_clock * 2.6) * 0.14
 	for type: String in _slots:
 		var hole: Hole = _slots[type].hole
 		if hole.visible:
@@ -1901,7 +1945,7 @@ func _wave() -> void:
 			pieces.append_array(_value_stars.slice(0, _value_shown))
 		"@box_level":
 			pieces.append(_medal)
-			pieces.append_array(_level_stars.get_children().filter(func(star: Node) -> bool: return star is TextureRect))
+			pieces.append(_level_icon)
 		"@box_tip":
 			pieces.append(_tip)
 		"@box_invent":

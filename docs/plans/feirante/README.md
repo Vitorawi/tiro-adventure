@@ -13,7 +13,7 @@ da carroça (E10, "Economia da primeira semana", gorjeta com truque, "Encomenda 
   o da vez, os que faltam), só os ingredientes que valem e quantos ainda dá para usar. A conta desce com o que entra na panela, e a
   frase avisa ("Abóbora não vale!", "Acabou a cenoura!", "Esse vale!"). Dica comprada fica acesa. Prontos os três, **Levar** volta à caixa.
 - Toda caixa vale **6 estrelas**. Cada **dica** conta um ingrediente e tira uma (nunca vale menos de 1). Repetido ou faltando tira 2.
-- Fechou com 6: **presente surpresa**. As estrelas enchem a barra do nível; cada nível dá um prêmio e a caixa fica mais bonita.
+- Fechou com 6: **presente surpresa**. As estrelas sobem o nível (marcador pequeno no alto à esquerda; tocar abre o detalhe); cada nível dá um prêmio e a caixa fica mais bonita.
 - Barra de baixo: Encomenda · Comprar · (Madeira, quando há pedido) · Sair. Não há Vender: isso é com a vovó.
 
 ## Regras

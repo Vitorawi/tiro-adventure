@@ -1049,7 +1049,7 @@
       "steps": [
         {
           "target": "@box_level",
-          "say": "As estrelas enchem a barra do nível!",
+          "say": "As estrelas sobem o nível da caixa!",
           "advance": "tap",
           "box": {
             "phase": "result"
