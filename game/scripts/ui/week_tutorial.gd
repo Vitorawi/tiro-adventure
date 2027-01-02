@@ -934,7 +934,7 @@ func _process_more() -> void:
 	_more.visible = wanted
 	if wanted:
 		var screen := get_viewport_rect().size
-		_more.position = Vector2((screen.x - _more.size.x) / 2.0, screen.y - _bar_room() - 40.0)
+		_more.position = Vector2((screen.x - _more.size.x) / 2.0, screen.y - maxf(_bar_room(), 20.0) - 40.0)  # a barra da banca desce na festa; o aviso fica na tela
 		_more.scale = Vector2.ONE * (1.0 if Motion.reduced else 1.0 + 0.03 * sin(Time.get_ticks_msec() / 260.0))
 
 
