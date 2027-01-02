@@ -47,6 +47,21 @@ static func home(id: String, key: String) -> String:
 	return str(body(id).home.get(key, ""))
 
 
+## O cachorro lendo (Caderno do Tiro): fita de 8 poses. Corpo que ainda não tem a sua usa a do filhote.
+static func reader() -> Texture2D:
+	var path := home(str(stage().home), "reader")
+	return load(path if path != "" else home(str(stage().game), "reader"))
+
+
+## Passear junto: `name` é "tiro_run_0", "tiro_proud"... ("" se não existe). `run` = passeio de plataforma, `other` = o resto.
+static func walk_path(name: String) -> String:
+	var walk: Dictionary = body(str(stage().game)).walk
+	for folder: String in [walk.run, walk.other]:
+		if ResourceLoader.exists(folder + name + ".png"):
+			return folder + name + ".png"
+	return ""
+
+
 ## O desenho principal parado, de corpo inteiro.
 static func still(id: String) -> Texture2D:
 	var reference := home(id, "reference")

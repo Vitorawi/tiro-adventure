@@ -290,7 +290,7 @@ func _course_tex(name: String) -> Texture2D:
 func _build_score() -> void:
 	_track.clip_contents = false
 	# A cabeça do mesmo Tiro que corre aqui, recortada do quadro da corrida.
-	_head_tex = _course_tex("tiro_run_0")
+	_head_tex = _any_tex(DogArt.walk_path("tiro_run_0"))
 	_head_src = HEAD_CROP
 	_dog = _node("LeashDog", _track)
 	var ring := _picture(_dog, "Ring", _hud_tex("ring"), Vector2.ZERO, 40.0)

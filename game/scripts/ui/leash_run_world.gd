@@ -168,7 +168,9 @@ func tex(name: String) -> Texture2D:
 	var found: Variant = _tex.get(name)
 	if found == null:
 		var path := DIR + name + (".webp" if name.get_file() in ["sky", "mid"] else ".png")
-		if not ResourceLoader.exists(path):
+		if name.begins_with("tiro_"):
+			path = DogArt.walk_path(name)
+		elif not ResourceLoader.exists(path):
 			path = OLD + name + ".png"
 		found = load(path) as Texture2D
 		_tex[name] = found

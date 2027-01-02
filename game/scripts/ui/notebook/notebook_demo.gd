@@ -5,9 +5,9 @@ extends Panel
 signal _step
 
 const W := 320.0
-const WALK := "res://assets/sprites/ui/leash/tiro_walk_%d.png"
 
 var id := "plantar"
+var _dog := DogPoses.new("play")
 var anim: HomeAnim
 var _room: Control
 var _tall := 180.0
@@ -190,7 +190,7 @@ func _fish() -> void:
 
 
 func _runner(x: float, feet: float, height: float) -> TextureRect:
-	var art := KitchenFx.art(WALK % 0)
+	var art := _dog.texture("run_0")
 	var w := height * art.get_width() / art.get_height()
 	var node := NotebookKit.fill(_room, art, Rect2(x - w / 2.0, feet - height, w, height), "Runner")
 	_room.move_child(_fx, -1)
@@ -201,7 +201,7 @@ func _run_to(dog: TextureRect, x: float, ms: float) -> void:
 	var from := dog.position.x + dog.size.x / 2.0
 	anim.run("run", ms, func(p: float) -> void:
 		dog.position.x = lerpf(from, x, p) - dog.size.x / 2.0
-		dog.texture = KitchenFx.art(WALK % (int(p * ms / 90.0) % 6)), HomeAnim.LINEAR)
+		dog.texture = _dog.texture("run_%d" % (int(p * ms / 70.0) % 8)), HomeAnim.LINEAR)
 	await _wait(ms)
 
 
@@ -235,7 +235,7 @@ func _walk() -> void:
 	var y := dog.position.y
 	anim.run("jump", 720, func(p: float) -> void:
 		dog.position = Vector2(lerpf(96, 218, p) - dog.size.x / 2.0, y - _tall * 0.42 * sin(p * PI))
-		dog.texture = KitchenFx.art(WALK % (2 if p < 0.5 else 4)), HomeAnim.LINEAR)
+		dog.texture = _dog.texture("run_2" if p < 0.5 else "run_4"), HomeAnim.LINEAR)
 	await _wait(720)
 	_touch(1.0)
 	await _run_to(dog, 350, 800)

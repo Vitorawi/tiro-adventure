@@ -36,10 +36,15 @@
                 [80, 140, 82, 45]
               ]
             },
+            "reader": "res://assets/sprites/dogs/tiro/puppy/home/reader.png",
             "growth": "res://assets/sprites/ui/growth/dog_puppy.png",
             "growth_pencil": "res://assets/sprites/ui/growth/dog_puppy_pencil.png"
           },
           "game": "res://data/dog_tiro_puppy.json",
+          "walk": {
+            "run": "res://assets/sprites/ui/leash/course/",
+            "other": "res://assets/sprites/ui/leash/"
+          },
           "map": {
             "sprites": "res://assets/sprites/characters/tiro_world_puppy/"
           }

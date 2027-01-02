@@ -2,12 +2,13 @@ class_name NotebookTrick
 extends Control
 ## O Tiro fazendo um truque na folha. O que ele ainda não sabe fica a lápis, parado na pose.
 
-const SHOW: Array[int] = [0, 1, 2, 3, 4, 5, 4, 5, 4, 5]
-const BACK: Array[int] = [3, 2, 1]
+const REST := "sit_7"
+const STILL := {"talk": 3, "roll": 4, "jump": 3, "spin": 3}   # os que terminam sentados mostram o meio
 const LOOP := 2.2
 
 var id := "sit"
 var known := true
+var _poses := DogPoses.new("play")
 var _dog: InkPic
 var _feet := Vector2.ZERO
 var _tall := 100.0
@@ -30,10 +31,9 @@ func _init(host: Node, trick: String, knows: bool, feet: Vector2, height: float)
 	_dog = InkPic.new(self, null, Rect2(), 1.0, "Dog")
 	_dog.stretch_mode = TextureRect.STRETCH_SCALE
 	if known:
-		_frame("paw", 0)
+		_frame(REST)
 	else:
-		_dog.cols = 6
-		_frame(id, 5)
+		_frame(still(id))
 		_dog.part = 0.0
 
 
@@ -45,31 +45,31 @@ func enter() -> void:
 func perform(trick: String = "") -> void:
 	_playing = trick if trick != "" else id
 	_steps.clear()
-	for q: int in SHOW:
-		_steps.append(Vector2(q, 0.19 if q > 3 else 0.1))
-	if _playing in ["lie_down", "roll"]:
-		for q: int in BACK:
-			_steps.append(Vector2(q, 0.09))
+	var last := DogPoses.trick_last(_playing)
+	for again in 2 if _playing in PlayActs.AGAIN else 1:
+		for q in last + 1:
+			_steps.append(Vector2(q, 0.1))
+	if not _playing in PlayActs.AGAIN:   # segura a pose um instante
+		_steps.append(Vector2(last, 0.9))
 	_left = 0.0
 	if Motion.reduced:
 		_steps.clear()
-		_frame(_playing, 5)
+		_frame(still(_playing))
 
 
 func busy() -> bool:
 	return not _steps.is_empty() or _left > 0.0
 
 
-func _frame(trick: String, index: int) -> void:
-	var sheet := NotebookKit.art("trick_%s.png" % trick)
-	var w := sheet.get_width() / 6.0
-	var cut := AtlasTexture.new()
-	cut.atlas = sheet
-	cut.region = Rect2(index * w, 0, w, sheet.get_height())
-	_dog.texture = cut
-	_dog.size = Vector2(w * _tall / sheet.get_height(), _tall)
-	_dog.position = _feet - Vector2(_dog.size.x / 2.0, _tall)
-	_dog.pivot_offset = Vector2(_dog.size.x / 2.0, _tall)
+## A pose que mostra o truque parado (cartão e lápis).
+static func still(trick: String) -> String:
+	return DogPoses.trick(trick, int(STILL.get(trick, 7)))
+
+
+func _frame(pose: String) -> void:
+	_poses.put(_dog, pose, _tall / _poses.box(REST).size.y)
+	_dog.pivot_offset = -_dog.position
+	_dog.position += _feet
 
 
 func _process(delta: float) -> void:
@@ -86,11 +86,11 @@ func _process(delta: float) -> void:
 		return
 	if _steps.is_empty():
 		_left = 0.0
-		_frame("paw", 0)
+		_frame(REST)
 		return
 	var step: Vector2 = _steps.pop_front()
 	_left = step.y
-	_frame(_playing, int(step.x))
+	_frame(DogPoses.trick(_playing, int(step.x)))
 
 
 ## O gesto do truque, desenhado sem parar com a mãozinha em cima.

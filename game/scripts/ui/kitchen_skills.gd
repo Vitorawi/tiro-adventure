@@ -146,6 +146,7 @@ class Demo:
 	const UI := "res://assets/sprites/ui/"
 	var id := ""
 	var t := 0.0
+	var _dog := DogPoses.new("chef")
 
 	func _init() -> void:
 		name = "Demo"
@@ -188,9 +189,7 @@ class Demo:
 
 	## O Tiro cozinheiro, com as patinhas na beirada de baixo da cena.
 	func _chef(pose: String, x: float, wide: float, hop: float = 0.0) -> void:
-		var texture := KitchenFx.art("res://assets/sprites/ui/cook_together/v3/chef_%s.png" % pose)
-		if texture != null:
-			draw_texture_rect(texture, Rect2(x - wide / 2.0, size.y - wide + 1.0 - hop, wide, wide), false)
+		_dog.draw(self, pose, Vector2(x, size.y - wide * 0.05 + 1.0 - hop), wide / 460.0)
 
 	func _word(text: String, at: Vector2, px: int, color: Color, scale_by: float = 1.0) -> void:
 		if scale_by <= 0.05:

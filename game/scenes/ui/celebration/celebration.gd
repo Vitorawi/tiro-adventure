@@ -188,7 +188,10 @@ func _add_give_buttons(card: ModalCard, item: String) -> void:
 ## começa a caminhada direto. Visual em `items.json → given` (`title`, `picture`).
 func show_given(item: String, next: String) -> void:
 	var given: Dictionary = Database.items[item].get("given", {})
-	var picture: Texture2D = load(str(given.picture)) if given.has("picture") else Database.item_icon(item)
+	var path := str(given.get("picture", ""))
+	if path.begins_with("@tiro_"):   # desenho do cachorro na fase em que ele está
+		path = DogArt.walk_path(path.substr(1))
+	var picture: Texture2D = load(path) if path != "" else Database.item_icon(item)
 	var card := _open({"title": str(given.get("title", "Ele adorou!")), "icon": picture, "icon_px": 128,
 		"scroll_name": "CelebrationScroll", "haptic": "success"})
 	var quest: Dictionary = Database.quests[next]

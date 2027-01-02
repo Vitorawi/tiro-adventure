@@ -10,8 +10,6 @@ const G := 108.0
 const PX := 3.0               # pixels por ponto das peças de `hurdle` e `disk`
 const RUN := ["run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7"]
 const POSES := {"ball": ["bow", "jump_3", "joy"], "catch": ["open", "jump_2", "joy"], "run": RUN, "air": ["bow", "run_0", "joy"]}
-const LAST := {"lie_down": 5}         # a pose que ele segura, quando não é a última da folha
-const CLIPS := {"lie_down": "down"}   # truque -> poses dele; os outros têm o próprio nome
 const PIECES := {"ball": ["spark"], "catch": ["spark"], "run": ["hurdle_back", "hurdle_front", "dust"], "air": ["disk", "spark"]}
 const TRICKS := ["sit", "paw", "lie_down", "talk", "roll", "jump", "spin"]
 const AGAIN := ["talk", "roll", "jump", "spin"]   # repetem o movimento; os outros seguram a pose
@@ -35,7 +33,7 @@ static func paths(id: String) -> PackedStringArray:
 	if id in TRICKS or id == "show":
 		for trick: String in ([id] if id != "show" else TRICKS.slice(0, 3)):
 			for i in 8:
-				result.append(_dog.file(_step(trick, i)))
+				result.append(_dog.file(DogPoses.trick(trick, i)))
 		result.append_array([DIR + "spark.png", DIR + "shadow.png", HAND])
 		return result
 	for pose: String in POSES.get(id, []):
@@ -307,12 +305,6 @@ func _air_act(t: float) -> void:
 
 # --- Os truques ---------------------------------------------------------------------
 
-static func _step(trick: String, i: int) -> String:
-	if trick == "sit" and i < 2:
-		return "jump_0"   # em pé, para dar para ver que ele sentou
-	return "%s_%d" % [CLIPS.get(trick, trick), i]
-
-
 ## O gesto se desenha, as faíscas voam do disco para o Tiro e ele faz o truque.
 func _trick_act(trick: String, t: float, x: float, floor_y: float, disc: bool) -> void:
 	var u := fposmod(t, CYCLE)
@@ -323,10 +315,10 @@ func _trick_act(trick: String, t: float, x: float, floor_y: float, disc: bool) -
 		if again:
 			i = int(at) % 8 if at < 16.0 else 0
 		else:
-			var last := float(LAST.get(trick, 7))
+			var last := float(DogPoses.trick_last(trick))
 			i = int(minf(at, last)) if u < 2.9 else int(maxf(0.0, last - (u - 2.9) * 14.0))
 	_shadow(x, 36.0)
-	_pose(_step(trick, i), x, floor_y + 2.0 - (_hop(u, 2.75, 3.15) * 9.0 if again else 0.0), Vector2(1.0, 1.0 + sin(t * 3.0) * 0.012))
+	_pose(DogPoses.trick(trick, i), x, floor_y + 2.0 - (_hop(u, 2.75, 3.15) * 9.0 if again else 0.0), Vector2(1.0, 1.0 + sin(t * 3.0) * 0.012))
 	var fly := _span(u, 1.05, 1.3)
 	if disc and fly > 0.0 and fly < 1.0:
 		for n in 4:

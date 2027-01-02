@@ -4,6 +4,10 @@ extends RefCounted
 ## certo, e troca tudo sozinho quando ele cresce. É o jeito padrão de pôr o cachorro dos joguinhos numa tela nova:
 ## `var _dog := DogPoses.new("run")` e, no `_draw`, `_dog.draw(self, "back_0", pé, zoom)`.
 
+## Truque -> poses dele (os outros têm o próprio nome) e a última que ele segura, quando não é a 7.
+const CLIPS := {"lie_down": "down"}
+const LAST := {"lie_down": 5}
+
 var scene := ""
 var _body := ""
 var _table: Dictionary = {}
@@ -21,6 +25,17 @@ func table() -> Dictionary:
 		_textures = {}
 		DogArt.dress(scene, _table)
 	return _table
+
+
+## Pose `i` (0 a 7) de um truque: `sit`, `paw`, `lie_down`, `talk`, `roll`, `jump` ou `spin`.
+static func trick(id: String, i: int) -> String:
+	if id == "sit" and i < 2:
+		return "jump_0"   # em pé, para dar para ver que ele sentou
+	return "%s_%d" % [CLIPS.get(id, id), mini(i, trick_last(id))]
+
+
+static func trick_last(id: String) -> int:
+	return int(LAST.get(id, 7))
 
 
 func names() -> Array:

@@ -23,7 +23,7 @@ var _worn: Dictionary = {}
 func _init() -> void:
 	name = "Reader"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sheet := NotebookKit.art("reader.png")
+	var sheet := DogArt.reader()
 	var w := sheet.get_width() / 8.0
 	for i in 8:
 		var frame := AtlasTexture.new()

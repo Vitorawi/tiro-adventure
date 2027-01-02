@@ -253,12 +253,9 @@ func _tiro_cards() -> Array[Dictionary]:
 	match group_id:
 		"truques":
 			for id: String in tricks():
-				var frame := AtlasTexture.new()
-				frame.atlas = NotebookKit.art("trick_%s.png" % id)
-				var w := frame.atlas.get_width() / 6.0
-				frame.region = Rect2(w * 5.0, 0, w, frame.atlas.get_height())
+				var frame := DogArt.pose(DogArt.cast("play")[NotebookTrick.still(id)])
 				var ok := GameState.trick_level(id) > 0 or GameState.progress.tricks.has(id)
-				list.append({"id": id, "name": str(Database.progression.tricks[id].name), "texture": frame, "cols": 6, "dog": true,
+				list.append({"id": id, "name": str(Database.progression.tricks[id].name), "texture": frame, "dog": true,
 					"part": 1.0 if ok else 0.0, "selected": id == chosen})
 		"roupas":
 			for id: String in clothes():

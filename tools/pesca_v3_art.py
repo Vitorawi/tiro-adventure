@@ -29,10 +29,6 @@ done: dict = {}
 def game_name(name: str) -> str:
     if name in NAMES:
         return NAMES[name]
-    if name.startswith("tiro_"):
-        return "pup_" + name[5:]
-    if name.startswith("rabo_"):
-        return "pup_" + name[5:] + "_tail"
     if name.startswith("frente_"):
         return "face_" + FISH[name[7:]].removeprefix("fish_")
     raise KeyError(name)
@@ -64,7 +60,7 @@ def write_meta() -> None:
 
 def main() -> None:
     lab.save = save
-    for step in (lab.puppy, lab.rods, lab.wood, lab.windows, lab.gold_ring, lab.sheet_pieces, lab.region, lab.faces):
+    for step in (lab.rods, lab.wood, lab.windows, lab.gold_ring, lab.sheet_pieces, lab.region, lab.faces):
         step()
     save("moeda", Image.open(lab.SRC / "icons" / "coin.png").convert("RGBA"))
     write_meta()
