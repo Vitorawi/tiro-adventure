@@ -19,7 +19,7 @@ func _run() -> void:
 	saver.free()
 	var state: Node = root.get_node("GameState")
 	state.call("reset")
-	state.get("growth").phase = "adult"
+	state.call("dev_set_phase", OS.get_environment("SHOT_PHASE") if OS.has_environment("SHOT_PHASE") else "adult")
 	for q in ["nina_pipoca", "main_2_order", "park_leash", "park_first_walk"]:
 		state.get("progress").claimed_quests[q] = true
 	state.get("progress").stats["leash_walk:park_loop"] = 1
@@ -45,6 +45,10 @@ func _run() -> void:
 			track.set("_hand_t", t)
 			track.call("tick", 0.0)
 			await _shot("%s_mao_%d" % [id, int(t * 10)])
+		training.call("_on_card", 1, 2, id)
+		for i in 3:
+			await create_timer(0.16).timeout
+			await _shot("%s_faz_%d" % [id, i])
 		training.queue_free()
 		await process_frame
 	quit(0)

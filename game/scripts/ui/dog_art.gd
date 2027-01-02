@@ -43,6 +43,14 @@ static func home_clips() -> Dictionary:
 	return _home_clips.get(path, {})
 
 
+## Roupas ilustradas da home na fase de agora, geradas por `tools/tiro_roupas_art.py` (vazio = a fase não tem as suas).
+static func home_wear() -> Dictionary:
+	var path := str(stage().get("wear", ""))
+	if path != "" and not _home_clips.has(path):
+		_home_clips[path] = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return _home_clips.get(path, {})
+
+
 static func body(id: String) -> Dictionary:
 	return dog().bodies[id]
 

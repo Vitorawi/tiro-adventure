@@ -121,6 +121,7 @@ func _build() -> void:
 	_dog.custom_minimum_size.x = 0
 	if not in_yard: add_child(_dog)
 	_animator = PetAnimator.new()
+	_animator.allow_illustrated_puppy = not DogArt.home_clips().is_empty()
 	add_child(_animator)
 	_stage = Control.new()
 	_stage.name = "CupStage"

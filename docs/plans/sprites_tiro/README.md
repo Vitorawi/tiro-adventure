@@ -97,8 +97,21 @@ carinho na cabeça e barriga para cima (deitar, ficar e levantar). Aprovadas pel
   Para deitar, imagem alargada (`asset_tqBy3rgy9kJED3wCeCDXp7tP`, 4:3), 8 s, 32 créditos; a 16:9 mudou as orelhas dele.
 - **Roupa num movimento complexo:** `model_bytedance-seedance-2-6-flash` sobre o vídeo pronto (34 créditos; entrada com 408 mil pixels ou mais).
 - **Falta:** comer, banho, bolinha e dormir deitado. Enquanto isso entram `reactions` (olhinhos fechados e cabeça de lado) e ele dorme sentado.
-  As roupas ainda não aparecem na home desta fase (as camadas antigas são do desenho em pixel).
 - Teste `dentinhos_home_test`; fotos e filme `tests/dentinhos_home_shots.gd` (`-- --frames`).
+
+## Roupas na home do Dentinhos (02/01/2027)
+
+As 23 roupas que vestem (e o chapéu do Dia do Tiro) foram redesenhadas no traço da home: duas folhas, 10 créditos. Cada peça é UM desenho preso à
+cabeça, ao pescoço ou ao peito; em cada quadro ela só anda e gira junto, nunca estica, e não é preciso animar nada de novo por causa de roupa.
+
+- **Ligação:** `dogs.json -> phases.teething.wear` → `data/dog_wear_dentinhos.json` (`DogArt.home_wear()`); `PetAnimator._dress` desenha, também no
+  provador da loja. `over_*` (máscara por quadro, shader `dog_wear`) faz o queixo, a língua e a pata passarem na frente.
+- **Gerar:** `python3 tools/tiro_roupas_art.py [--conferir /tmp/x]` depois do `tiro_home_art.py`, e `--import`. Tamanho e lugar de cada peça em `ITEMS`.
+- **Peça nova:** de cabeça ou pescoço, desenho de frente, nivelado, sem cachorro, na folha `acessorios.webp`. De corpo, peça ele vestido ao lado dele
+  sem nada no mesmo desenho (`corpo.webp`): a roupa é recortada pela diferença. Referência `asset_GNbcvsYg4bnzk7j1gKtC5eix`.
+- **Limite:** de barriga para cima a roupa de corpo some enquanto ele rola (foi desenhada para ele sentado); chapéu, óculos e lenço continuam.
+- Os ícones das roupas na Mochila e na loja ainda são os antigos em pixel.
+- Teste `dentinhos_wear_test` (`-- --shots`: prancha com as 23); `dentinhos_home_shots.gd -- --wear=red_scarf,explorer_hat`.
 
 ## Dentinhos nos joguinhos (02/01/2027)
 
@@ -110,9 +123,10 @@ em `dogs.json` (`phases.teething.game`); nenhum joguinho mudou. Custo: 185 créd
 - **Folhas** em `tools/art/tiro/jogo/dentinhos/fonte/` e acertos em `ajustes.json` (escala, tamanho, pontos à mão). `python3 tools/tiro_jogo_fases.py
   dentinhos [--folha /tmp/x]` recorta tudo e, com `--folha`, mostra o bebê e ele lado a lado com boca, chapéu, lenço, rabo e dentes marcados.
   Os pontos vêm do bebê pela mesma fração da caixa. Outra fase: mesma pasta com outro nome.
-- **Clipes** (`fonte/clipes/clipes.json`): `wag`, `hop`, `look` e `bliss` saem de vídeos (16 créditos cada; dois são da home). `sitdown`, `give`, `lie`,
-  `belly`, `turn` e `bark` ainda são `copias`: trocam entre as poses das folhas (campo `file` na ficha, sem repetir arquivo). Para ficarem lisos como
-  os do bebê, faltam seis vídeos (uns 96 créditos).
+- **Clipes** (`fonte/clipes/clipes.json`): `wag`, `hop`, `look`, `bliss`, `sitdown`, `give`, `lie`, `turn` e `bark` saem de vídeos (16 créditos cada; `look`,
+  `bliss` e `belly` são os da home). Nos vídeos 4:3 o desenho só acerta a altura no fim: `"regua": -1` mede pelo último quadro e os quadros do
+  começo não se usam. Pontos de chapéu, boca e lenço em px do vídeo com 24 px de folga dos lados; `"back"` = de costas.
+- **Corrida de costas:** folha `run_back2.webp` (oito poses `run2_*`, 5 créditos).
 - **Cerimônia:** `DogArt.pose(..., fase)` abre poses de outra fase; `DogArt.has_own_game(fase)` diz se ela tem os clipes. `Pup.dress` troca de corpo no
   mesmo quadro do movimento.
 - **Figuras soltas** (rostinho, carinhas do paladar, leitor, tela do crescer colorida e a lápis): `tools/art/tiro/figuras/dentinhos/` +

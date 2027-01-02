@@ -1,16 +1,18 @@
 extends SceneTree
 ## Filme curto da home no Dentinhos: cada animação ilustrada tocando na tela de verdade. NÃO é teste. Sem --headless:
-##   godot --path game --resolution 360x780 -s res://tests/dentinhos_home_shots.gd -- [--clips=a,b] [--frames]
+##   godot --path game --resolution 360x780 -s res://tests/dentinhos_home_shots.gd -- [--clips=a,b] [--frames] [--wear=red_scarf,explorer_hat]
 ## PNGs em build/screenshots/dentinhos_home/ (um por clipe; com --frames, 12 por segundo para montar o vídeo).
 
 var folder := "res://../build/screenshots/dentinhos_home/"
 var clips: PackedStringArray = ["idle_breathe", "head_tilt", "close_eyes", "sad", "lick_paw", "sleep_loop"]
 var film := false
+var wear: PackedStringArray = []
 
 
 func _initialize() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--clips="): clips = arg.trim_prefix("--clips=").split(",")
+		if arg.begins_with("--wear="): wear = arg.trim_prefix("--wear=").split(",")
 		if arg == "--frames": film = true
 	_run.call_deferred()
 	create_timer(170).timeout.connect(func() -> void: quit(1))
@@ -41,6 +43,8 @@ func _run() -> void:
 	var script: GDScript = load("res://scripts/ui/pet_animator.gd")
 	var dog: Node = script.get("home")
 	dog.set_process(false)
+	for id: String in wear:
+		state.get("progress").equipped[str(root.get_node("Database").get("collections")[id].slot)] = id
 	var n := 0
 	for clip: String in clips:
 		dog.call("_play", StringName(clip), 1)
