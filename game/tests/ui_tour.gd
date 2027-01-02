@@ -864,7 +864,7 @@ func _aj_05_shots() -> void:
 	state.call("_mark_all_seen")
 	Motion.reduced = false
 	state.call("grow")
-	await create_timer(4.8).timeout
+	await create_timer(12.0).timeout
 	await shot("i2_10_ceremony", 0.1)
 	await shot("t04_ceremony_before_after", 0.1)
 	main.get("_growth_ceremony").call("_close")
@@ -1359,7 +1359,7 @@ func _i2_10_shots() -> void:
 	state.call("dev_complete_growth_reqs")
 	state.call("_mark_all_seen")
 	state.call("grow")
-	await create_timer(4.8).timeout
+	await create_timer(12.0).timeout
 	await shot("i2_10_ceremony", 0.1)
 	main.get("_growth_ceremony").call("_close")
 	await create_timer(0.4).timeout
@@ -1506,7 +1506,7 @@ func _ceremony_shots() -> void:
 		state.call("_mark_all_seen")
 		Motion.reduced = false
 		state.call("grow")
-		await create_timer(4.8).timeout
+		await create_timer(12.0).timeout
 		await shot("t04_ceremony_" + str(phases[index].id), 0.1)
 		if index == 2: await shot("t04_ceremony_before_after", 0.1)
 		main.get("_growth_ceremony").call("_close")

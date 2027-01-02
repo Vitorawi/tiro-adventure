@@ -1,40 +1,47 @@
 class_name GrowthCeremony
 extends CanvasLayer
-## Cerimônia de crescimento "Marca na porta": uma animação curta (~7 s) numa sala aconchegante e, no fim, o cartão v2 com
-## antes/depois, a régua e o que abriu. O Tiro da fase anterior vai até o batente, a mão com lápis marca a altura dele, um
-## brilho o transforma na fase nova e a mão risca a marca mais alta. Tocar em qualquer lugar pula para o cartão; com
-## "Menos animação" vai direto ao cartão. Uma revelação por fase, serializada pela casca; o recibo só é visto ao tocar em
-## Que lindo! (nenhuma regra mora aqui: `GameState.acknowledge_growth`).
+## Cerimônia de crescimento "Marca na porta": o Tiro corre até o batente, senta, a mão risca a altura dele, a luz o faz
+## crescer na frente da régua e a mão risca a marca nova, mais alta. No fim a sala inteira encolhe e vira a foto da caixa
+## "Cresceu!", no meio da tela e sem escurecer o jogo (padrão de pop-up, `PopBox`): a foto continua viva.
+## Tocar em qualquer lugar pula para a caixa; com "Menos animação" ela abre direto. Uma revelação por fase, serializada
+## pela casca; o recibo só é visto ao fechar (nenhuma regra mora aqui: `GameState.acknowledge_growth`).
 ##
-## Nós da cena: `CeremonyScene`, `CeremonyBackdrop`, `CeremonyTitle` (placa), `CeremonyDog`, `CeremonyHand`, `CeremonyTag_old`/`_new`,
-## `CeremonyHint`. Nós do cartão: `CeremonyHero`, `BeforeAfter`, `HeightMark`, `HeightPhase`, `CeremonySummary`, `CeremonyOpened`,
-## `CeremonyPolaroid_<fase>`, `CloseCeremony`.
+## O corpo `puppy` é animado com as poses do conjunto dos joguinhos (`DogArt`); os outros usam o desenho parado da fase e
+## trocam de corpo dentro da luz, até terem as poses deles.
+##
+## A sala (`CeremonyRoom`) é medida em px da fonte do fundo (1088×2352); quem a põe na tela é a câmera (`_cam`, `_zoom`).
+## Nós da cena: `CeremonyScene`, `CeremonyView` (recorte), `CeremonyRoom`, `CeremonyDog`, `CeremonyMarks`, `CeremonyHand`,
+## `CeremonyTag_old`/`_new`, `SpeakerStrip`, `CeremonyHint`. Nós da caixa: `CeremonyBox`, `RibbonTitle`, `CeremonyPhase`,
+## `CeremonyAge`, `CeremonyWeight`, `CeremonyGift`, `CeremonyOpened`, `CloseCeremony`, `CloseButton`.
 signal closed
 
 const DIR := "res://assets/sprites/ui/ceremony/"
-const DELIVERY_SECONDS := 0.45
-const CONCENTRATION_SECONDS := 1.0
 const TRANSFORMATION_SECONDS := 2.5
 const MAX_SWITCHES_PER_SECOND := 3.0
-const SWITCH_INTERVALS := [0.54, 0.48, 0.42, 0.38, 0.34, 0.34]
-const REDUCED_SECONDS := 0.4
+const SWITCH_INTERVALS := [0.54, 0.48, 0.42, 0.38, 0.34, 0.34]  # só quando o corpo muda (silhuetas)
 
-# Fundo reduzido (720 de largura = 1088 da fonte): coordenadas da fonte para a imagem do jogo.
-const BG_SIZE := Vector2(720, 1556)
-const SRC_K := 720.0 / 1088.0
-const RULER_LEFT := 856.0     # face da régua na fonte (x)
-const RULER_RIGHT := 982.0
-const ZOOM_WIDTH := 2.1       # largura da sala na tela (em larguras de tela): a régua fica a ~68% da largura
-const RULER_AT := 0.68        # onde a régua cai na tela (fração da largura)
-const FEET_AT := 0.74         # altura dos pés do Tiro junto ao batente (fração da altura)
-const DOOR_FEET_Y := 1600.0             # pés do Tiro junto ao batente (fonte y)
-const DOG_BOX := Vector2(200, 220)
-const HEIGHT_OLD := 0.22    # altura do Tiro da fase antiga (fração da altura da tela)
-const HEIGHT_NEW := 0.29    # e da fase nova (mais alto: a marca sobe)
-const HAND_W := 150.0
-const HAND_TIP := Vector2(0.0022, 0.388)  # ponta do lápis como fração do recorte da mão
-const TAG_W := 150.0
+const ROOM := Vector2(1088, 2352)
+const RULER_LEFT := 860.0
+const RULER_RIGHT := 980.0
+const RUG := Vector2(300, 1850)       # onde ele espera
+const DOOR := Vector2(706, 1606)      # onde ele senta, encostado na régua
+const SIZE_OLD := 232.0               # altura sentado (px da sala), antes e depois
+const SIZE_NEW := 338.0
+const HAND_W := 250.0
+const HAND_TIP := Vector2(0.0022, 0.388)
+const TAG_W := 236.0
 const INK := Color8(76, 38, 14)
+const GOLD := Color8(255, 196, 60)
+const PHOTO_ROOM := Vector2(560, 400)  # o pedaço da sala que fica na foto
+const PHOTO_AT := Vector2(748, 1420)
+const CONFETTI := [Color8(255, 122, 122), Color8(255, 200, 70), Color8(120, 200, 110), Color8(110, 180, 240), Color8(240, 150, 210)]
+
+const LINES := {
+	"come": "Vem, Tiro! Hora de medir você.",
+	"still": "Paradinho, que eu marco aqui...",
+	"glow": "Ué... que luz é essa?",
+	"grown": "Olha como você cresceu!",
+}
 
 var phase: String = ""
 var switching := false
@@ -42,31 +49,162 @@ var stage_name := ""
 var _before: Dictionary
 var _after: Dictionary
 var _record: Dictionary
-var _scene: Control
 var _skip := false
 var _card_shown := false
-var _mark_progress := 1.0
+var _turn := 0  # cada abertura tem o seu número: uma cena antiga nunca mexe na nova
 var _sz := Vector2(360, 780)
-var _bg_scale := 1.0
-var _bg_pos := Vector2.ZERO
-var _dog: Control
-var _content_old := Rect2()
-var _content_new := Rect2()
-var _scale_old := 1.0
-var _scale_new := 1.0
-var _body: Control
-var _before_pose: Control
-var _after_pose: Control
-var _glow: TextureRect
-var _fx: Control
-var _marks: Control
-var _mark_lines: Array[Dictionary] = []
-var _hand: TextureRect
-var _plate: Control
-var _title_label: Label
-var _hint: Label
+var _k := 1.0
+var _scene: Control
+var _view: Control
+var _room: Node2D
+var _bg: Sprite2D
+var _light: Node2D
+var _halo: Sprite2D
+var _marks: Node2D
+var _dog: Pup
+var _hand: Sprite2D
+var _back_fx: Fx
+var _front_fx: Fx
+var _strip: SpeakerStrip
+var _hint: Control
+var _box: Control
+var _confetti: Fx
 var _tags: Dictionary = {}
-var _particles: Array[Dictionary] = []
+var _tweens: Array[Tween] = []
+var _mark_lines: Dictionary = {}   # "old"/"new" → 0..1
+var _gain := 0.0                   # 0..1: a fita dourada entre as duas marcas
+var _level := 0.0                  # 0..1: a luz que sobe na régua com ele
+var _shine := 0.0                  # 0..1: a luz em volta dele
+var _clock := 0.0
+var _cam := Vector2(500, 1470)
+var _zoom := 0.5
+
+
+## Um cachorro com os pés no chão da sala. `height` = altura dele sentado, igual em toda pose.
+class Pup extends Node2D:
+	const POSES := ["idle_0", "idle_1", "joy", "turn", "look_up", "puzzled", "chew", "run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7",
+		"sit_0", "sit_1", "sit_2", "sit_3", "sit_4", "sit_5", "sit_6", "sit_7", "spin_0", "spin_1", "spin_2", "spin_3", "spin_4", "spin_5", "spin_6", "spin_7",
+		"talk_0", "talk_2", "talk_3", "talk_5", "paw_0", "paw_1", "paw_2", "paw_3", "paw_4", "paw_5"]
+
+	var art := Sprite2D.new()
+	var height := 200.0
+	var squash := Vector2.ONE
+	var lift := 0.0
+	var breathe := 1.0
+	var drawn := false      # tem as poses do conjunto?
+	var frames: Array = []  # nomes das poses em cartaz
+	var fps := 8.0
+	var loop := true
+	var _time := 0.0
+	var _foot := Vector2.ZERO
+	var _unit := 1.0
+	var _shadow := Node2D.new()
+	var _kept: Dictionary = {}  # desenhos já abertos: a cena não relê o arquivo a cada quadro
+
+	func _init() -> void:
+		name = "CeremonyDog"
+		_shadow.draw.connect(func() -> void:
+			var far := clampf(1.0 - lift / 260.0, 0.35, 1.0)
+			_shadow.draw_set_transform(Vector2(0, -2), 0.0, Vector2(1.0, 0.2))
+			for ring in 9:
+				_shadow.draw_circle(Vector2.ZERO, height * (0.48 - ring * 0.035) * far, Color(0.28, 0.12, 0.03, 0.045 * far)))
+		add_child(_shadow)
+		art.centered = false
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		add_child(art)
+
+	## O corpo desta fase: as poses do conjunto, ou o desenho parado.
+	func dress(def: Dictionary) -> void:
+		drawn = str(def.body) == "puppy"
+		if drawn:
+			art.material = null
+			for pose_id: String in POSES:
+				_kept[pose_id] = DogArt.pose(pose_id)
+			play(["sit_0"])
+			return
+		frames = []
+		art.texture = DogLook.pose_texture(str(def.body))
+		var image := art.texture.get_image()
+		if image.is_compressed():
+			image.decompress()
+		var used := Rect2(image.get_used_rect())
+		_foot = Vector2(used.get_center().x, used.end.y)
+		_unit = 1.0 / used.size.y
+		var material := DogLook.material()
+		material.set_shader_parameter("coat", float(def.coat))
+		art.material = material
+
+	func play(names: Array, speed: float = 8.0, again: bool = true) -> void:
+		if not drawn:
+			return
+		frames = names
+		fps = speed
+		loop = again
+		_time = 0.0
+		_show(str(names[0]))
+
+	func _show(pose_id: String) -> void:
+		if not _kept.has(pose_id): _kept[pose_id] = DogArt.pose(pose_id)
+		art.texture = _kept[pose_id]
+		_foot = DogArt.pose_point(pose_id, "foot")
+		_unit = DogArt.pose_scale(pose_id, 1.0)
+
+	func _process(delta: float) -> void:
+		_time += delta
+		if frames.size() > 1:
+			var at := int(_time * fps)
+			_show(str(frames[at % frames.size() if loop else mini(at, frames.size() - 1)]))
+		var air := 1.0 + 0.014 * sin(_time * 4.2) * breathe
+		art.scale = Vector2(height * _unit * squash.x / air, height * _unit * squash.y * air)
+		art.position = -_foot * art.scale - Vector2(0, lift)
+		_shadow.queue_redraw()
+
+
+## Pedacinhos no ar: desenho (ou papelzinho colorido), com velocidade, peso e vida.
+class Fx extends Node2D:
+	var bits: Array[Dictionary] = []
+
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func add(bit: Dictionary) -> void:
+		bit["age"] = -float(bit.get("late", 0.0))
+		bits.append(bit)
+
+	func _process(delta: float) -> void:
+		if bits.is_empty():
+			return
+		for bit: Dictionary in bits:
+			bit.age += delta
+			if bit.age < 0.0: continue
+			if bit.has("orbit"):
+				continue
+			bit.v = (bit.v as Vector2) * pow(float(bit.get("drag", 0.35)), delta) + Vector2(0, float(bit.get("g", 0.0)) * delta)
+			bit.at = (bit.at as Vector2) + (bit.v as Vector2) * delta
+		bits = bits.filter(func(bit: Dictionary) -> bool: return bit.age < bit.life)
+		queue_redraw()
+
+	func _draw() -> void:
+		for bit: Dictionary in bits:
+			if bit.age < 0.0: continue
+			var t := float(bit.age) / float(bit.life)
+			var at: Vector2 = bit.at
+			if bit.has("orbit"):  # sobe em espiral em volta dele
+				var radius := float(bit.orbit) * (0.55 + 0.45 * sin(t * PI))
+				var angle := float(bit.turn) + t * 7.5
+				at += Vector2(cos(angle) * radius, sin(angle) * radius * 0.28 - t * float(bit.rise))
+			var side := float(bit.size) * (minf(1.0, t * 7.0) * (1.0 if t < 0.65 else 1.0 - (t - 0.65) / 0.35 * 0.6))
+			var tint := Color(bit.get("color", Color.WHITE), minf(1.0, (1.0 - t) * 3.0) * float(bit.get("alpha", 1.0)))
+			draw_set_transform(at, float(bit.get("spin", 0.0)) * float(bit.age) + float(bit.get("tilt", 0.0)))
+			if bit.has("art"):
+				var art: Texture2D = bit.art
+				var area := Vector2(side, side * art.get_height() / art.get_width())
+				draw_texture_rect(art, Rect2(-area / 2.0, area), false, tint)
+			elif bit.has("paper"):
+				var flat := absf(cos(float(bit.age) * 7.0 + float(bit.tilt)))
+				draw_rect(Rect2(-side / 2.0, -side * 0.35 * flat, side, side * 0.7 * flat + 1.0), tint)
+			else:
+				draw_circle(Vector2.ZERO, side / 2.0, tint)
 
 
 func _init() -> void:
@@ -95,628 +233,718 @@ func open(id: String) -> void:
 
 
 func _clear() -> void:
+	_turn += 1
+	_stop_tweens()
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
 	_scene = null
+	_box = null
+	_confetti = null
 	_mark_lines.clear()
-	_particles.clear()
 	_tags.clear()
+	_gain = 0.0
+	_level = 0.0
+	_shine = 0.0
+	switching = false
 
 
-static func pose(def: Dictionary, px: int) -> Control:
-	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(px, px + 20)
-	holder.clip_contents = true
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var target := UiKit.icon(DogLook.pose_texture(str(def.body)), px * 2)
-	target.custom_minimum_size = Vector2.ZERO
-	target.size = Vector2(px * 2, px * 2.0 * 216.0 / 256.0)
-	target.position = Vector2(-px * 0.5, -px * 9.0 / 64.0)
-	if str(def.body) == "puppy":
-		var bounds := Rect2(target.texture.get_image().get_used_rect())
-		var factor := minf((px-8.0)/bounds.size.x, (px+12.0)/bounds.size.y)
-		target.size = target.texture.get_size() * factor
-		target.position = (Vector2(px, px+20)-bounds.size*factor)*0.5-bounds.position*factor
-	else:
-		target.material = DogLook.material()
-		(target.material as ShaderMaterial).set_shader_parameter("coat", float(def.coat))
-	holder.add_child(target)
-	return holder
+func _stop_tweens() -> void:
+	for tween: Tween in _tweens:
+		if tween.is_valid():
+			tween.kill()
+	_tweens.clear()
 
 
-# --- Geometria da sala -----------------------------------------------------------------------------
-
-## Fundo "cover": escala uniforme, ancorado embaixo, centrado (nunca distorce).
-func _geometry() -> void:
-	_sz = get_viewport().get_visible_rect().size
-	var width := maxf(ZOOM_WIDTH * _sz.x, BG_SIZE.x * _sz.y / BG_SIZE.y)
-	_bg_scale = width / BG_SIZE.x
-	var ruler_x := (RULER_LEFT + RULER_RIGHT) / 2.0 * SRC_K * _bg_scale
-	var x := clampf(RULER_AT * _sz.x - ruler_x, _sz.x - width, 0.0)
-	var feet_y := DOOR_FEET_Y * SRC_K * _bg_scale
-	var y := clampf(FEET_AT * _sz.y - feet_y, _sz.y - BG_SIZE.y * _bg_scale, 0.0)
-	_bg_pos = Vector2(x, y)
+func _tween() -> Tween:
+	var tween := _scene.create_tween()
+	_tweens.append(tween)
+	return tween
 
 
-## Ponto da fonte (1088×2352) na tela.
-func _p(source: Vector2) -> Vector2:
-	return _bg_pos + source * SRC_K * _bg_scale
+static func art(file: String) -> Texture2D:
+	return load(DIR + file + ".png") as Texture2D
 
 
-func _backdrop(parent: Control) -> TextureRect:
-	var bg := TextureRect.new()
-	bg.name = "CeremonyBackdrop"
-	bg.texture = load(DIR + "door_bg.webp") as Texture2D
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.position = _bg_pos
-	bg.size = BG_SIZE * _bg_scale
-	parent.add_child(bg)
-	return bg
-
-
-func _picture(file: String, width: float, node_name: String = "") -> TextureRect:
-	var texture := load(DIR + file + ".png") as Texture2D
-	var rect := TextureRect.new()
-	rect.texture = texture
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_SCALE
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.size = Vector2(width, width * texture.get_height() / texture.get_width())
-	rect.pivot_offset = rect.size / 2.0
-	if node_name != "":
-		rect.name = node_name
-	return rect
-
-
-# --- A cena ------------------------------------------------------------------------------------------
+# --- A sala --------------------------------------------------------------------------------------------
 
 func _build_scene() -> void:
-	_geometry()
+	_sz = get_viewport().get_visible_rect().size
+	_k = _sz.x / 360.0
 	_scene = Control.new()
 	_scene.name = "CeremonyScene"
 	_scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scene.mouse_filter = Control.MOUSE_FILTER_STOP
-	_scene.modulate.a = 0.0
 	add_child(_scene)
 	_scene.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed:
+		if event is InputEventMouseButton and event.pressed and not _card_shown:
 			_skip = true)
-	var black := ColorRect.new()
-	black.color = Color.BLACK
-	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scene.add_child(black)
-	_backdrop(_scene)
-	# Marcas de lápis na régua (embaixo do Tiro: ele nunca as cobre).
-	_marks = Control.new()
+	_view = Control.new()
+	_view.name = "CeremonyView"
+	_view.clip_contents = true
+	_view.size = _sz
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene.add_child(_view)
+	_room = Node2D.new()
+	_room.name = "CeremonyRoom"
+	_view.add_child(_room)
+	_bg = Sprite2D.new()
+	_bg.texture = load(DIR + "door_bg.webp") as Texture2D
+	_bg.centered = false
+	_bg.scale = ROOM / _bg.texture.get_size()
+	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_room.add_child(_bg)
+	_light = Node2D.new()
+	_light.name = "CeremonyLight"
+	_light.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_room.add_child(_light)
+	_halo = Sprite2D.new()
+	_halo.texture = art("burst")
+	_halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_light.add_child(_halo)
+	_marks = Node2D.new()
 	_marks.name = "CeremonyMarks"
-	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_marks.draw.connect(_draw_marks)
-	_scene.add_child(_marks)
-	# Brilho atrás do Tiro, o Tiro (antes e depois) e os efeitos por cima.
-	var rug_feet := Vector2(_sz.x * 0.2, _p(Vector2(0, DOOR_FEET_Y)).y + _sz.y * 0.09)
-	_glow = _picture("burst", 420.0, "CeremonyGlow")
-	_glow.modulate.a = 0.0
-	_scene.add_child(_glow)
-	_dog = Control.new()
-	_dog.name = "CeremonyDog"
-	_dog.size = DOG_BOX
-	_dog.pivot_offset = Vector2(DOG_BOX.x / 2.0, DOG_BOX.y)
-	_dog.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dog.position = rug_feet - _dog.pivot_offset
-	_dog.modulate.a = 0.0
-	_scene.add_child(_dog)
-	_body = Control.new()
-	_body.size = DOG_BOX
-	_body.pivot_offset = Vector2(DOG_BOX.x / 2.0, DOG_BOX.y)
-	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dog.add_child(_body)
-	_before_pose = _figure(_before)
-	_after_pose = _figure(_after)
-	# O conteúdo visível de cada pose encosta os pés no mesmo ponto (base e centro do corpo do Tiro).
-	_content_old = _content(_before_pose)
-	_content_new = _content(_after_pose)
-	_scale_old = _sz.y * HEIGHT_OLD / _content_old.size.y
-	_scale_new = _sz.y * HEIGHT_NEW / _content_new.size.y
-	for pair: Array in [[_before_pose, _content_old], [_after_pose, _content_new]]:
-		var area: Rect2 = pair[1]
-		(pair[0] as Control).position = Vector2(DOG_BOX.x / 2.0, DOG_BOX.y) - Vector2(area.position.x + area.size.x / 2.0, area.end.y)
-	_dog.scale = Vector2.ONE * _scale_old * 1.08
-	_after_pose.hide()
-	_body.add_child(_before_pose)
-	_body.add_child(_after_pose)
-	_fx = Control.new()
-	_fx.name = "CeremonyFx"
-	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_scene.add_child(_fx)
-	_hand = _picture("hand", HAND_W, "CeremonyHand")
-	_hand.position = Vector2(_sz.x + 20.0, 0.0)
+	_room.add_child(_marks)
+	_back_fx = Fx.new()
+	_room.add_child(_back_fx)
+	_dog = Pup.new()
+	_dog.dress(_before)
+	_dog.height = SIZE_OLD
+	_dog.position = RUG
+	_room.add_child(_dog)
+	_front_fx = Fx.new()
+	_room.add_child(_front_fx)
+	_hand = Sprite2D.new()
+	_hand.name = "CeremonyHand"
+	_hand.texture = art("hand")
+	_hand.centered = false
+	_hand.scale = Vector2.ONE * HAND_W / _hand.texture.get_width()
+	_hand.offset = -HAND_TIP * _hand.texture.get_size()
+	_hand.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_hand.hide()
-	_scene.add_child(_hand)
-	_build_plate()
-	_hint = Label.new()
-	_hint.name = "CeremonyHint"
-	_hint.theme = HomeUi.theme(15, CookV2.PLAQUE_TEXT, Color8(92, 48, 18), 3)
-	_hint.text = "Toque para continuar"
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.size = Vector2(_sz.x, 24)
-	_hint.position = Vector2(0, _sz.y - 40)
-	_hint.modulate.a = 0.0
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scene.add_child(_hint)
+	_room.add_child(_hand)
+	_frame()
 
 
-## O Tiro inteiro de uma fase (sem o corte de retrato do `pose`): o conteúdo visível mede 200 de altura na caixa de 200×220.
-static func _figure(def: Dictionary) -> Control:
+func _build_voice() -> void:
 	var holder := Control.new()
-	holder.custom_minimum_size = DOG_BOX
-	holder.size = DOG_BOX
+	holder.name = "CeremonyVoice"
+	holder.position = Vector2(PageTalk.MARGIN, PageTalk.TOP)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var texture := DogLook.pose_texture(str(def.body))
-	var picture := UiKit.icon(texture, 32)
-	picture.custom_minimum_size = Vector2.ZERO
-	var image := texture.get_image()
-	if image.is_compressed():
-		image.decompress()
-	var used := Rect2(image.get_used_rect())
-	picture.stretch_mode = TextureRect.STRETCH_SCALE
-	picture.size = texture.get_size() * (200.0 / used.size.y)
-	picture.position = Vector2.ZERO
-	if str(def.body) != "puppy":
-		picture.material = DogLook.material()
-		(picture.material as ShaderMaterial).set_shader_parameter("coat", float(def.coat))
-	holder.add_child(picture)
-	return holder
+	_scene.add_child(holder)
+	_strip = SpeakerStrip.new()
+	holder.add_child(_strip)
+	_strip.set_width(minf(_sz.x - PageTalk.MARGIN * 2.0, 404.0))
+	_hint = HomeUi.patch(_scene, Rect2((_sz.x - 150.0) / 2.0, _sz.y - 58.0, 150, 30), Color(Palette.WOOD_INK, 0.72), 15)
+	_hint.name = "CeremonyHint"
+	HomeUi.text(_hint, "Toque para pular", Rect2(0, 0, 150, 30), 15, Palette.WOOD_CREAM)
+	_hint.modulate.a = 0.0
 
 
-## Retângulo dos pixels visíveis de uma pose, nas coordenadas do `holder` (cortado pela caixa dele).
-static func _content(holder: Control) -> Rect2:
-	var picture := holder.get_child(0) as TextureRect
-	var image := picture.texture.get_image()
-	if image.is_compressed():
-		image.decompress()
-	var used := Rect2(image.get_used_rect())
-	var ratio := picture.size / picture.texture.get_size()
-	var area := Rect2(picture.position + used.position * ratio, used.size * ratio)
-	return area.intersection(Rect2(Vector2.ZERO, holder.custom_minimum_size)) if holder.clip_contents else area
+func _say(line: String) -> void:
+	var content := NextStep.speaker("lais")
+	content["text"] = LINES[line]
+	_strip.set_content(content)
 
 
-func _build_plate() -> void:
-	var width := minf(300.0, _sz.x - 40.0)
-	_plate = Control.new()
-	_plate.name = "CeremonyPlate"
-	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_plate.size = Vector2(width, width * 96.0 / 302.0)
-	_plate.pivot_offset = _plate.size / 2.0
-	_plate.position = Vector2((_sz.x - width) / 2.0, 64.0)
-	_scene.add_child(_plate)
-	# A placa de madeira das janelas v2 (recorte de cv_frame) com uma folhinha em cada ponta.
-	var art := _picture("plaque", width, "Plank")
-	_plate.add_child(art)
-	var leaf_l := _picture("leaf_1", 30.0, "LeafL")
-	leaf_l.position = Vector2(-10, -6)
-	leaf_l.rotation = -0.5
-	_plate.add_child(leaf_l)
-	var leaf_r := _picture("leaf_3", 28.0, "LeafR")
-	leaf_r.position = Vector2(width - 20, -6)
-	leaf_r.rotation = 0.5
-	_plate.add_child(leaf_r)
-	_set_title("O Tiro está crescendo…", false)
+## Câmera: o ponto `_cam` da sala no meio do recorte, sem nunca mostrar além do fundo.
+func _frame() -> void:
+	if not is_instance_valid(_view):
+		return
+	var zoom := maxf(_zoom, maxf(_view.size.x / ROOM.x, _view.size.y / ROOM.y))
+	var half := _view.size / 2.0 / zoom
+	var at := _cam.clamp(half, ROOM - half)
+	_room.scale = Vector2.ONE * zoom
+	_room.position = _view.size / 2.0 - at * zoom
 
 
-func _set_title(text: String, pop: bool = true) -> void:
-	if is_instance_valid(_title_label):
-		_title_label.queue_free()
-	var inner := Rect2(24, 8, _plate.size.x - 48, _plate.size.y * 0.66)
-	_title_label = CookV2.txt(_plate, text, inner, 24, CookV2.PLAQUE_TEXT, HORIZONTAL_ALIGNMENT_CENTER, 14, 2, CookV2.PLAQUE_OUTLINE, 3, "CeremonyTitle")
-	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if pop:
-		Haptics.tap()
-		_plate.scale = Vector2(1.08, 1.08)
-		_scene.create_tween().tween_property(_plate, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func _look(at: Vector2, zoom: float, seconds: float, ease_type: Tween.EaseType = Tween.EASE_IN_OUT) -> void:
+	var from := _cam
+	var from_zoom := _zoom
+	_tween().tween_method(func(t: float) -> void:
+		_cam = from.lerp(at, t)
+		_zoom = lerpf(from_zoom, zoom * _k, t), 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(ease_type)
+
+
+func _process(delta: float) -> void:
+	if not visible or not is_instance_valid(_scene):
+		return
+	_clock += delta
+	_frame()
+	_marks.queue_redraw()
+	_light.visible = _shine > 0.0
+	_pose_light()
+	_bg.modulate = Color.WHITE.lerp(Color(0.80, 0.70, 0.66), _shine)  # a luz dele manda na sala, sem apagar tudo
+
+
+static func _mark_y(key: String) -> float:
+	return DOOR.y - (SIZE_NEW if key == "new" else SIZE_OLD) - 4.0
 
 
 func _draw_marks() -> void:
-	for mark: Dictionary in _mark_lines:
-		var progress := float(mark.p)
+	var left := RULER_LEFT
+	var right := RULER_RIGHT
+	if _gain > 0.0:  # quanto ele cresceu: a fita dourada sobe da marca velha até a nova
+		var low := _mark_y("old")
+		var high := lerpf(low, _mark_y("new"), _gain)
+		var glow := 0.84 + 0.08 * sin(_clock * 3.0)
+		_marks.draw_rect(Rect2(left, high, right - left, low - high), Color(GOLD, glow))
+		if _gain > 0.95:
+			var tip := Vector2((left + right) / 2.0, (low + high) / 2.0 - 20.0 - 5.0 * absf(sin(_clock * 2.6)))
+			var arrow := PackedVector2Array([tip, tip + Vector2(30, 32), tip + Vector2(11, 32), tip + Vector2(11, 54), tip + Vector2(-11, 54), tip + Vector2(-11, 32), tip + Vector2(-30, 32)])
+			_marks.draw_colored_polygon(arrow, Color.WHITE)
+			arrow.append(arrow[0])
+			_marks.draw_polyline(arrow, Color8(190, 120, 20), 4.0, true)
+	if _level > 0.0 and _shine > 0.0:  # a linha de luz na altura da cabeça, com o rastro dela
+		var y := DOOR.y - lerpf(SIZE_OLD, SIZE_NEW, _level) - 4.0
+		var base := _mark_y("old")
+		_marks.draw_rect(Rect2(left, y, right - left, maxf(0.0, base - y)), Color(GOLD, 0.35 * _shine))
+		for wide: Array in [[22.0, 0.25], [12.0, 0.45], [5.0, 1.0]]:
+			_marks.draw_line(Vector2(left - 6.0, y), Vector2(right, y), Color(1.0, 0.95, 0.7, float(wide[1]) * _shine), float(wide[0]))
+	for key: String in _mark_lines:
+		var progress := float(_mark_lines[key])
 		if progress <= 0.0: continue
-		var right := _p(Vector2(RULER_RIGHT, 0)).x
-		var left := _p(Vector2(RULER_LEFT, 0)).x
-		var y := float(mark.y)
-		var end := lerpf(right, left, progress)
-		_marks.draw_line(Vector2(right, y), Vector2(end, y + 1.0), INK, 4.0, true)
-		_marks.draw_line(Vector2(right - 2.0, y + 2.0), Vector2(end + 3.0, y + 2.5), Color(INK, 0.45), 2.0, true)
+		var points := PackedVector2Array()
+		for i in 13:
+			var t := minf(progress, i / 12.0)
+			points.append(Vector2(lerpf(right, left, t), _mark_y(key) + sin(i * 0.9 + (0.0 if key == "old" else 2.0)) * 2.2))
+			if t >= progress: break
+		if points.size() > 1:
+			_marks.draw_polyline(points, Color(INK, 0.35), 12.0, true)
+			_marks.draw_polyline(points, INK, 7.0, true)
 
 
-## Pés do Tiro junto ao batente e o x do centro dele para uma escala (a borda direita encosta na régua).
-func _door_feet(key: String) -> Vector2:
-	var left := _p(Vector2(RULER_LEFT, 0)).x
-	var half := (_content_new if key == "new" else _content_old).size.x * (_scale_new if key == "new" else _scale_old) / 2.0
-	return Vector2(left - half - 4.0, _p(Vector2(0, DOOR_FEET_Y)).y)
+## A luz em volta dele: um clarão que gira devagar e respira.
+func _pose_light() -> void:
+	if _shine <= 0.0:
+		return
+	var tall := _dog.height
+	var mid := _dog.position - Vector2(0, tall * 0.5 + _dog.lift)
+	_halo.position = mid
+	_halo.rotation = _clock * 0.45
+	_halo.scale = Vector2.ONE * tall * 2.5 * (1.0 + 0.05 * sin(_clock * 7.0)) / _halo.texture.get_width()
+	_halo.modulate = Color(1, 1, 1, 0.95 * _shine)
 
 
-## Altura da marca: o topo da cabeça do Tiro da fase.
-func _mark_y(key: String) -> float:
-	var height := _sz.y * (HEIGHT_NEW if key == "new" else HEIGHT_OLD)
-	return _door_feet(key).y - height
+# --- Os passos ---------------------------------------------------------------------------------------------
 
-
-# --- Passos da animação ---------------------------------------------------------------------------
-
+## Espera contando os quadros (o toque corta).
 func _wait(seconds: float) -> void:
-	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
-	while not _skip and Time.get_ticks_msec() < end:
+	var left := seconds
+	while left > 0.0 and not _skip:
 		await get_tree().process_frame
+		left -= get_process_delta_time()
 
 
 func _play() -> void:
+	var turn := _turn
+	_build_scene()
 	if Motion.reduced:
-		stage_name = "card"
 		show_card()
 		return
-	_build_scene()
-	var steps: Array[Callable] = [_step_intro, _step_walk, _step_mark_old, _step_grow, _step_mark_new, _step_hold]
-	for step: Callable in steps:
-		if _skip or not is_instance_valid(_scene): break
+	_build_voice()
+	for step: Callable in [_step_intro, _step_walk, _step_mark_old, _step_grow, _step_mark_new, _step_hold]:
+		if _skip: break
 		await step.call()
-	stage_name = "card"
+		if turn != _turn: return
 	show_card()
 
 
 func _step_intro() -> void:
 	stage_name = "intro"
-	var tween := _scene.create_tween().set_parallel()
-	tween.tween_property(_scene, "modulate:a", 1.0, 0.45)
-	tween.tween_property(_dog, "modulate:a", 1.0, 0.7).set_delay(0.25)
-	_plate.position.y = -20.0
-	tween.tween_property(_plate, "position:y", 48.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var breathe := _body.create_tween().set_loops()
-	breathe.tween_property(_body, "scale", Vector2(1.0, 1.03), 0.6).set_trans(Tween.TRANS_SINE)
-	breathe.tween_property(_body, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
-	var hint := _scene.create_tween()
-	hint.tween_property(_hint, "modulate:a", 0.85, 0.6).set_delay(1.2)
-	await _wait(0.7)
-	# Entregas já consumidas: só a memória visual voa; não há segunda transação.
-	var shown := 0
+	_cam = Vector2(470, 1500)
+	_zoom = 0.50 * _k
+	_scene.modulate.a = 0.0
+	_tween().tween_property(_scene, "modulate:a", 1.0, 0.4)
+	_dog.play(["idle_0", "idle_1"], 3.0)
+	_look(Vector2(480, 1500), 0.53, 1.5)
+	_say("come")
+	_tween().tween_property(_hint, "modulate:a", 1.0, 0.4).set_delay(1.4)
+	await _wait(0.55)
+	# O que ele ganhou para crescer voa até ele (só a lembrança: a entrega já foi feita).
+	var index := 0
 	for item: String in _record.get("delivered", {}):
-		if shown >= 3 or _skip: break
-		shown += 1
-		Haptics.tap()
-		var icon := UiKit.icon(Database.item_icon(item), 40)
-		_scene.add_child(icon)
-		icon.position = _sz * Vector2(0.15, 0.7)
-		var fly := _scene.create_tween().set_parallel()
-		fly.tween_property(icon, "position", _dog.position + Vector2(DOG_BOX.x * 0.3, 60.0), DELIVERY_SECONDS)
-		fly.tween_property(icon, "modulate:a", 0.0, DELIVERY_SECONDS)
-		await _wait(DELIVERY_SECONDS)
-		icon.queue_free()
+		if index >= 3: break
+		_front_fx.add({"art": Database.item_icon(item), "at": RUG + Vector2(-90 + index * 90, -470), "v": Vector2(0, 430), "drag": 0.8, "size": 86.0, "life": 0.75, "late": index * 0.18})
+		index += 1
+	if index > 0:
+		await _wait(0.5)
+	_hop(46.0, 0.34)
+	_dog.play(["joy"])
+	await _wait(0.34)
+	_dog.play(["idle_0"])
+	await _wait(0.2)
 
 
-## O Tiro anda (pulinhos) do tapete até o batente e se encosta na régua.
+## Corre do tapete até a régua, derrapa, vira e senta.
 func _step_walk() -> void:
 	stage_name = "walk"
-	var feet := _door_feet("old")
-	var move := _scene.create_tween().set_parallel()
-	move.tween_property(_dog, "position", feet - _dog.pivot_offset, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	move.tween_property(_dog, "scale", Vector2.ONE * _scale_old, 1.1)
-	var hop := _scene.create_tween()
-	for i in 4:
-		hop.tween_property(_body, "position:y", -16.0, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		hop.tween_property(_body, "position:y", 0.0, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		hop.tween_callback(Haptics.tap)
-	var wobble := _scene.create_tween()
-	wobble.tween_property(_dog, "rotation", 0.06, 0.28)
-	wobble.tween_property(_dog, "rotation", -0.04, 0.28)
-	wobble.tween_property(_dog, "rotation", 0.05, 0.28)
-	wobble.tween_property(_dog, "rotation", 0.0, 0.28)
-	await _wait(1.1)
-	_floating("heart_small", _dog.position + _dog.pivot_offset + Vector2(_content_old.size.x * 0.45 * _scale_old, -_sz.y * HEIGHT_OLD), 28.0)
+	_look(Vector2(735, 1410), 0.66, 1.35)
+	_dog.breathe = 0.0
+	_dog.play(["run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7"], 15.0)
+	_tween().tween_property(_dog, "position", DOOR - Vector2(20, 0), 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not _dog.drawn:
+		for i in 3:
+			_hop(34.0, 0.3, i * 0.33)
+	for i in 5:
+		_dust(0.12 + i * 0.17, RUG.lerp(DOOR, 0.06 + i * 0.19))
+	await _wait(1.0)
+	_dog.play(["turn"])
+	_tween().tween_property(_dog, "position", DOOR, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	_dust(0.0, DOOR + Vector2(40, 0))
+	await _wait(0.22)
+	_dog.breathe = 1.0
+	_dog.play(["sit_0", "sit_1", "sit_2", "sit_3", "sit_4", "sit_5", "sit_6", "sit_7"], 7.0)
+	_squash(0.84, 0.3)
+	Haptics.tap()
+	await _wait(0.3)
 
 
 func _step_mark_old() -> void:
 	stage_name = "mark_old"
+	_say("still")
+	_look(Vector2(770, 1390), 0.74, 0.9)
+	_dog.play(["look_up"])
 	await _mark("old", str(_before.name))
+	await _wait(0.35)
 
 
 func _step_mark_new() -> void:
 	stage_name = "mark_new"
-	_set_title("Cresceu!")
+	_say("grown")
+	_look(Vector2(775, 1370), 0.72, 0.6)
+	_dog.play(["look_up"])
 	await _mark("new", str(_after.name))
-
-
-## A mão entra pela direita e risca a marca na altura da cabeça; a etiqueta com a patinha aparece ao lado.
-func _mark(key: String, label: String) -> void:
-	var y := _mark_y(key)
-	var right := _p(Vector2(RULER_RIGHT, 0)).x
-	var left := _p(Vector2(RULER_LEFT, 0)).x
-	var tip_offset := Vector2(HAND_TIP.x * _hand.size.x, HAND_TIP.y * _hand.size.y)
-	var line := {"y": y, "p": 0.0}
-	_mark_lines.append(line)
-	_hand.show()
-	_hand.position = Vector2(_sz.x + 10.0, y - tip_offset.y)
-	var enter := _scene.create_tween()
-	enter.tween_property(_hand, "position", Vector2(right + 6.0, y - tip_offset.y), 0.3).set_trans(Tween.TRANS_SINE)
-	await _wait(0.3)
-	var draw := _scene.create_tween()
-	draw.tween_method(func(value: float) -> void:
-		line["p"] = value
-		_hand.position = Vector2(lerpf(right + 6.0, left, value), y - tip_offset.y + sin(value * 18.0) * 1.5)
-		_marks.queue_redraw(), 0.0, 1.0, 0.4)
-	Haptics.tap()
-	await _wait(0.4)
-	_place_tag(key, label, y)
-	Haptics.success()
-	var leave := _scene.create_tween()
-	leave.tween_property(_hand, "position:x", _sz.x + 10.0, 0.3).set_delay(0.15)
-	await _wait(0.4)
-	_hand.hide()
-
-
-func _place_tag(key: String, label: String, mark_y: float) -> void:
-	var tag := _picture("tag", TAG_W, "CeremonyTag_" + key)
-	var left := _p(Vector2(RULER_LEFT, 0)).x
-	tag.position = Vector2(left - TAG_W - 4.0, mark_y - tag.size.y - 4.0)
-	CookV2.txt(tag, label, Rect2(26, 6, TAG_W - 46, tag.size.y - 14), 15, Palette.WOOD_INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, Color(0, 0, 0, 0), 0, "CeremonyTagText")
-	var paw := _picture("paw", 22.0, "CeremonyPaw")
-	paw.position = tag.position + Vector2(-26.0, tag.size.y / 2.0 - 10.0)
-	_scene.add_child(tag)
-	_scene.add_child(paw)
-	_tags[key] = tag
-	_tags[key + "_paw"] = paw
-	for node: Control in [tag, paw]:
-		node.scale = Vector2.ZERO
-		_scene.create_tween().tween_property(node, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-## Brilho: luz dourada atrás do Tiro, folhas/corações/estrelas em espiral e a troca para a fase nova.
-func _step_grow() -> void:
-	stage_name = "glow"
-	_set_title("Ele está crescendo!")
-	Haptics.big()
-	for node: Control in [_tags.get("old"), _tags.get("old_paw")]:
-		if is_instance_valid(node):
-			_scene.create_tween().tween_property(node, "modulate:a", 0.0, 0.4)
-	var center := _dog.position + _dog.pivot_offset - Vector2(0, _content_old.size.y * 0.5 * _dog.scale.y)
-	_glow.position = center - _glow.size / 2.0
-	_glow.scale = Vector2(0.4, 0.4)
-	var light := _scene.create_tween().set_parallel()
-	light.tween_property(_glow, "modulate:a", 0.95, 0.5)
-	light.tween_property(_glow, "scale", Vector2(1.5, 1.5), TRANSFORMATION_SECONDS)
-	light.tween_property(_glow, "rotation", 0.8, TRANSFORMATION_SECONDS)
-	_spawn_particles(center)
-	var swirl := _scene.create_tween()
-	swirl.tween_method(_swirl.bind(center), 0.0, 1.0, TRANSFORMATION_SECONDS)
-	# Troca com silhuetas brancas alternando (no máximo 3 por segundo).
-	var white := Shader.new()
-	white.code = "shader_type canvas_item; void fragment(){vec4 c=texture(TEXTURE,UV); COLOR=vec4(1.0,0.96,0.78,c.a);}"
-	for holder: Control in [_before_pose, _after_pose]:
-		var mat := ShaderMaterial.new()
-		mat.shader = white
-		(holder.get_child(0) as TextureRect).material = mat
-	switching = true
-	var show_before := true
-	for interval: float in SWITCH_INTERVALS:
-		await _wait(interval)
-		if _skip: break
-		show_before = not show_before
-		_before_pose.visible = show_before
-		_after_pose.visible = not show_before
-	switching = false
-	# Resultado: a fase nova em cores, com um pulinho de escala e o Tiro cresce até o tamanho novo.
-	_before_pose.hide()
-	_after_pose.show()
-	(_before_pose.get_child(0) as TextureRect).material = null
-	(_after_pose.get_child(0) as TextureRect).material = _color_material(_after)
-	var feet := _door_feet("new")
-	var pop := _scene.create_tween()
-	pop.tween_property(_dog, "scale", Vector2.ONE * _scale_new * 1.12, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop.tween_property(_dog, "scale", Vector2.ONE * _scale_new, 0.25)
-	_scene.create_tween().tween_property(_dog, "position", feet - _dog.pivot_offset, 0.4)
-	var fade := _scene.create_tween()
-	fade.tween_property(_glow, "modulate:a", 0.0, 0.6)
-	Haptics.success()
-	await _wait(0.3)
-
-
-func _color_material(def: Dictionary) -> Material:
-	if str(def.body) == "puppy":
-		return null
-	var material := DogLook.material()
-	material.set_shader_parameter("coat", float(def.coat))
-	return material
+	if _skip: return
+	_tween().tween_property(self, "_gain", 1.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for i in 8:
+		_front_fx.add({"art": art("spark_big" if i % 2 else "spark_small"), "at": Vector2(lerpf(RULER_LEFT, RULER_RIGHT, (i % 4) / 3.0), lerpf(_mark_y("old"), _mark_y("new"), i / 7.0)),
+			"v": Vector2(randf_range(-60, 60), randf_range(-150, -60)), "size": 46.0, "life": 0.8, "late": i * 0.05})
 
 
 func _step_hold() -> void:
 	stage_name = "hold"
-	await _wait(0.3)
+	_dog.play(["talk_0", "talk_2", "talk_3", "talk_5", "talk_3", "talk_0"], 10.0, false)
+	_hop(40.0, 0.36)
+	_hearts(5)
+	await _wait(0.95)
 
 
-# --- Folhas, corações e estrelas em espiral -----------------------------------------------------------
-
-func _spawn_particles(center: Vector2) -> void:
-	var kinds := [["leaf_1", 38.0], ["leaf_2", 36.0], ["leaf_3", 34.0], ["heart_big", 40.0], ["heart_small", 28.0],
-		["spark_big", 40.0], ["spark_small", 28.0]]
-	for i in 16:
-		var kind: Array = kinds[i % kinds.size()]
-		var node := _picture(str(kind[0]), float(kind[1]))
-		node.modulate.a = 0.0
-		_fx.add_child(node)
-		_particles.append({"node": node, "angle": TAU * i / 16.0, "speed": 3.2 + 0.25 * (i % 4), "from": 30.0 + (i % 3) * 14.0,
-			"to": 105.0 + (i % 5) * 18.0, "lift": 40.0 + (i % 4) * 22.0, "spin": (i % 2) * 2.0 - 1.0})
-
-
-func _swirl(t: float, center: Vector2) -> void:
-	for p: Dictionary in _particles:
-		var node: TextureRect = p.node
-		if not is_instance_valid(node): continue
-		var radius := lerpf(float(p["from"]), float(p["to"]), t) * (0.6 + 0.4 * _sz.y / 780.0)
-		var angle := float(p["angle"]) + t * float(p["speed"])
-		node.position = center + Vector2(cos(angle) * radius, sin(angle) * radius * 0.55 - t * float(p["lift"])) - node.size / 2.0
-		node.rotation = float(p["spin"]) * t * 4.0
-		node.modulate.a = clampf(minf(t * 6.0, (1.0 - t) * 4.0), 0.0, 1.0)
-		node.scale = Vector2.ONE * (0.6 + 0.6 * sin(t * PI))
-
-
-func _floating(file: String, from: Vector2, width: float) -> void:
-	var node := _picture(file, width)
-	node.position = from
-	_fx.add_child(node)
-	var tween := node.create_tween().set_parallel()
-	tween.tween_property(node, "position:y", from.y - 50.0, 0.9)
-	tween.tween_property(node, "modulate:a", 0.0, 0.9).set_delay(0.3)
-	tween.chain().tween_callback(node.queue_free)
+## A mão entra pela direita, encosta o lápis na altura da cabeça, risca com um tremidinho e sai.
+func _mark(key: String, label: String) -> void:
+	var y := _mark_y(key)
+	var away := Vector2(RULER_RIGHT + 330.0, y - 170.0)
+	_hand.position = away
+	_hand.rotation = 0.35
+	_hand.show()
+	var enter := _tween().set_parallel()
+	enter.tween_property(_hand, "position", Vector2(RULER_RIGHT, y), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	enter.tween_property(_hand, "rotation", 0.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _wait(0.5)
+	if _skip: return
+	_mark_lines[key] = 0.0
+	Haptics.tap()
+	_tween().tween_method(func(t: float) -> void:
+		_mark_lines[key] = t
+		_hand.position = Vector2(lerpf(RULER_RIGHT, RULER_LEFT, t), y + sin(t * 26.0) * 3.0)
+		_hand.rotation = sin(t * 26.0) * 0.03
+		if randf() < 0.5:
+			_front_fx.add({"at": _hand.position + Vector2(0, 4), "v": Vector2(randf_range(-40, 40), randf_range(0, 50)), "g": 500.0, "size": 7.0, "color": INK, "life": 0.45}),
+		0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE)
+	await _wait(0.5)
+	if _skip: return
+	_place_tag(key, label)
+	Haptics.success()
+	var leave := _tween().set_parallel()
+	leave.tween_property(_hand, "position", away, 0.4).set_delay(0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	leave.tween_property(_hand, "rotation", 0.3, 0.4).set_delay(0.1)
+	await _wait(0.5)
+	_hand.hide()
 
 
-# --- O cartão final ------------------------------------------------------------------------------------
-
-## Uma foto instantânea com o Tiro de uma fase (moldura creme levemente inclinada).
-func _photo(def: Dictionary, px: int, tilt: float) -> Control:
-	var frame := PanelContainer.new()
-	frame.name = "CeremonyPolaroid_" + str(def.id)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color8(255, 247, 232)
-	style.set_corner_radius_all(4)
-	style.border_color = Color8(214, 168, 112)
-	style.set_border_width_all(2)
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 6
-	style.content_margin_bottom = 4
-	style.shadow_color = Color(0, 0, 0, 0.18)
-	style.shadow_size = 3
-	frame.add_theme_stylebox_override("panel", style)
-	var column := UiKit.vbox(2)
-	column.add_child(pose(def, px))
-	var label := UiKit.label(str(def.name), &"SmallLabel")
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(label)
-	frame.add_child(column)
-	frame.resized.connect(func() -> void:
-		frame.pivot_offset = frame.size / 2.0)
-	frame.rotation = tilt
-	return frame
+## A etiqueta com o nome da fase, presa na marca, em cima da cabeça dele.
+func _place_tag(key: String, label: String) -> void:
+	var tag := Sprite2D.new()
+	tag.name = "CeremonyTag_" + key
+	tag.texture = art("tag")
+	var ratio := TAG_W / tag.texture.get_width()
+	tag.position = Vector2(RULER_LEFT - 8.0, _mark_y(key) - 14.0)
+	tag.offset = Vector2(-tag.texture.get_width(), -tag.texture.get_height()) / 2.0
+	tag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var text := CookV2.txt(tag, label, Rect2(50 - 300, 8 - 93, 212, 72), 32, Palette.WOOD_INK, HORIZONTAL_ALIGNMENT_CENTER, 24, 1, Color(0, 0, 0, 0), 0, "CeremonyTagText")
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_room.add_child(tag)
+	_tags[key] = tag
+	tag.scale = Vector2.ONE * 0.01
+	tag.rotation = 0.35
+	var pop := _tween().set_parallel()
+	pop.tween_property(tag, "scale", Vector2.ONE * ratio, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(tag, "rotation", 0.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
+## Ele cresce na frente da régua: três estirões, cada um maior, com a luz subindo junto.
+func _step_grow() -> void:
+	stage_name = "glow"
+	_say("glow")
+	Haptics.big()
+	_look(Vector2(752, 1400), 0.64, 0.8)
+	if _tags.has("old"):
+		var gone := _tween().set_parallel()
+		gone.tween_property(_tags.old, "modulate:a", 0.0, 0.35)
+		gone.tween_property(_tags.old, "position:y", _tags.old.position.y - 60.0, 0.35)
+	_tween().tween_property(self, "_shine", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
+	_swirl()
+	_dog.play(["puzzled"])
+	await _wait(0.55)
+	if _skip: return
+	_dog.play(["chew"])  # de olhos fechados, sentindo
+	if str(_before.body) != str(_after.body):
+		await _switch_body()
+	else:
+		for step: Array in [[0.3, 0.46], [0.62, 0.46], [1.0, 0.0]]:
+			_level_to(float(step[0]), 0.34)
+			_stretch(1.15, 0.5)
+			_ring()
+			Haptics.tap()
+			await _wait(0.12 if float(step[1]) == 0.0 else float(step[1]))
+			if _skip: return
+	# O último estirão é um salto: gira no ar e cai sentado, já do tamanho novo.
+	_dog.breathe = 0.0
+	_hop(150.0, 0.62)
+	_dog.play(["spin_0", "spin_1", "spin_2", "spin_3", "spin_4", "spin_5", "spin_6", "spin_7"], 13.0, false)
+	await _wait(0.62)
+	if _skip: return
+	_dog.breathe = 1.0
+	_dog.play(["sit_0", "sit_6", "sit_7"], 5.0, false)
+	_squash(0.78, 0.5)
+	_dust(0.0, DOOR + Vector2(90, 0))
+	_dust(0.0, DOOR - Vector2(90, 0))
+	Haptics.success()
+	_burst()
+	_tween().tween_property(self, "_shine", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
+	await _wait(0.6)
+
+
+func _level_to(value: float, seconds: float) -> void:
+	var from := _level
+	_tween().tween_method(func(t: float) -> void:
+		_level = lerpf(from, value, t)
+		_dog.height = lerpf(SIZE_OLD, SIZE_NEW, _level), 0.0, 1.0, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Corpos diferentes: silhuetas claras alternam dentro da luz, no máximo três por segundo.
+func _switch_body() -> void:
+	var white := Shader.new()
+	white.code = "shader_type canvas_item; void fragment(){vec4 c=texture(TEXTURE,UV); COLOR=vec4(1.0,0.96,0.78,c.a);}"
+	var paint := ShaderMaterial.new()
+	paint.shader = white
+	switching = true
+	var old := true
+	_level_to(1.0, TRANSFORMATION_SECONDS)
+	_dog.art.material = paint
+	for interval: float in SWITCH_INTERVALS:
+		await _wait(interval)
+		if _skip: break
+		old = not old
+		_dog.dress(_before if old else _after)
+		_dog.art.material = paint
+		_ring()
+	switching = false
+	if is_instance_valid(_dog):
+		_dog.dress(_after)
+
+
+# --- Movimentos e enfeites -------------------------------------------------------------------------------
+
+func _hop(high: float, seconds: float, late: float = 0.0) -> void:
+	_tween().tween_method(func(t: float) -> void: _dog.lift = high * 4.0 * t * (1.0 - t), 0.0, 1.0, seconds).set_delay(late)
+
+
+## Achata e volta com mola.
+func _squash(low: float, seconds: float) -> void:
+	_dog.squash = Vector2(2.0 - low, low)
+	_tween().tween_property(_dog, "squash", Vector2.ONE, seconds * 2.0).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Estica para cima e volta com mola.
+func _stretch(high: float, seconds: float) -> void:
+	var tween := _tween()
+	tween.tween_property(_dog, "squash", Vector2(1.1, 0.88), 0.09)
+	tween.tween_property(_dog, "squash", Vector2(0.92, high), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_dog, "squash", Vector2.ONE, seconds).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _dust(late: float, at: Vector2) -> void:
+	for i in 3:
+		_back_fx.add({"at": at + Vector2(randf_range(-30, 10), randf_range(-8, 6)), "v": Vector2(randf_range(-90, 20), randf_range(-60, -15)), "size": randf_range(24, 44),
+			"color": Color8(255, 240, 214), "alpha": 0.5, "life": 0.55, "late": late})
+
+
+func _ring() -> void:
+	for i in 10:
+		var angle := TAU * i / 10.0 + randf() * 0.4
+		_front_fx.add({"at": _dog.position + Vector2(cos(angle) * 110, -_dog.height * 0.5 + sin(angle) * 120), "v": Vector2(cos(angle), sin(angle)) * 340.0, "drag": 0.05,
+			"size": randf_range(12, 24), "color": Color(1.0, 0.93, 0.62), "life": 0.6})
+
+
+func _swirl() -> void:
+	var kinds := ["leaf_1", "spark_small", "heart_small", "leaf_1", "spark_big", "leaf_1"]
+	for i in 30:
+		var bit := {"art": art(kinds[i % kinds.size()]), "at": DOOR - Vector2(0, 10), "orbit": randf_range(150, 250), "turn": TAU * i / 7.0, "rise": randf_range(360, 620),
+			"size": randf_range(34, 58), "spin": randf_range(-2.5, 2.5), "life": randf_range(1.5, 2.1), "late": i * 0.055}
+		(_back_fx if i % 4 else _front_fx).add(bit)  # quase tudo por trás: o rosto fica livre
+
+
+func _burst() -> void:
+	for i in 22:
+		var angle := -PI * (0.08 + 0.84 * i / 21.0)
+		_back_fx.add({"art": art(["heart_big", "spark_big", "leaf_1", "heart_small", "leaf_1"][i % 5]), "at": DOOR - Vector2(0, 150), "v": Vector2(cos(angle), sin(angle)) * randf_range(500, 860),
+			"drag": 0.16, "g": 520.0, "size": randf_range(38, 62), "spin": randf_range(-4, 4), "life": randf_range(1.0, 1.5)})
+
+
+func _hearts(count: int) -> void:
+	for i in count:
+		_front_fx.add({"art": art("heart_big" if i % 2 else "heart_small"), "at": DOOR + Vector2(randf_range(-130, 60), -SIZE_NEW * 0.9), "v": Vector2(randf_range(-50, 50), -170), "drag": 0.5,
+			"size": 50.0, "life": 1.1, "late": i * 0.1})
+
+
+## Tudo como fica no fim, de onde quer que a cena tenha sido cortada.
+func _settle() -> void:
+	_stop_tweens()
+	switching = false
+	_scene.modulate.a = 1.0
+	_hand.hide()
+	for tag: Node in _tags.values():
+		tag.queue_free()
+	_tags.clear()
+	_mark_lines = {"old": 1.0, "new": 1.0}
+	_gain = 1.0
+	_level = 1.0
+	_shine = 0.0
+	_dog.dress(_after)
+	_dog.position = DOOR
+	_dog.height = SIZE_NEW
+	_dog.lift = 0.0
+	_dog.squash = Vector2.ONE
+	_dog.breathe = 0.0 if Motion.reduced else 1.0
+	for node: Node in [_hint, _strip]:
+		if is_instance_valid(node):
+			node.queue_free()
+
+
+# --- A caixa do fim -----------------------------------------------------------------------------------------
+
+## A sala vira a foto viva da caixa "Cresceu!".
 func show_card() -> void:
 	if _card_shown: return
 	_card_shown = true
-	var hero := Control.new()
-	hero.name = "CeremonyHero"
-	hero.custom_minimum_size = Vector2(300, 176)
-	hero.clip_contents = true
-	var rays := UiKit.icon(load(ModalCard.RAYS_PATH), 256)
-	rays.name = "Rays"
-	rays.position = Vector2(0, -40)
-	rays.modulate.a = 0.25
-	hero.add_child(rays)
-	var pair := UiKit.hbox(6)
-	pair.name = "BeforeAfter"
-	pair.alignment = BoxContainer.ALIGNMENT_CENTER
-	pair.position = Vector2(0, 0)
-	pair.size = Vector2(190, 176)
-	hero.add_child(pair)
-	var looks := [_after] if phase == "puppy" else [_before, _after]
-	var tilts := [-0.05, 0.04]
-	for i in looks.size():
-		var def: Dictionary = looks[i]
-		pair.add_child(_photo(def, 94 if looks.size() == 1 else 76, 0.0 if looks.size() == 1 else tilts[i]))
-	var ruler := _vertical_ruler()
-	if looks.size() == 1:  # uma foto só: a régua chega perto e o nome da fase cabe inteiro
-		pair.size.x = 150
-		ruler.position.x = 152
-	hero.add_child(ruler)
-	var card := ModalCard.open(self, {"title": "Cresceu!", "ribbon": Palette.HONEY,
-		"hero": hero, "confetti": not Motion.reduced, "haptic": "big"})
-	_confetti_behind(card)
-	# A sala da cerimônia continua atrás do fundo escurecido.
-	if _bg_scale > 0.0:
-		_geometry()
-		var bg := _backdrop(card)
-		card.move_child(bg, 0)
-	_add_unlocks(card)
-	card.add_text(str(_after.age) + " · " + str(_after.weight), &"SmallLabel")
-	card.add_text(str(_after.facts[0]), &"SmallLabel")
-	_add_summary(card)
-	card.add_primary("Que lindo!", _close).name = "CloseCeremony"
+	_skip = true  # quem chamou direto também encerra os passos
+	stage_name = "card"
+	if not is_instance_valid(_scene):
+		_build_scene()
+	_settle()
+	var width := PopBox.width(_sz.x)
+	var photo := _build_box(width)
+	_scene.move_child(_box, 0)
+	var ring := Panel.new()  # cantos redondos e borda da foto
+	ring.name = "CeremonyPhotoEdge"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var edge := StyleBoxFlat.new()
+	edge.draw_center = false
+	edge.border_color = PopBox.PAPER
+	edge.set_border_width_all(8)
+	edge.set_corner_radius_all(20)
+	ring.add_theme_stylebox_override("panel", edge)
+	ring.position = photo.position - Vector2.ONE * 7.0
+	ring.size = photo.size + Vector2.ONE * 14.0
+	_scene.add_child(ring)
+	var line := Panel.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	var thin := StyleBoxFlat.new()
+	thin.draw_center = false
+	thin.border_color = Color8(224, 184, 128)
+	thin.set_border_width_all(2)
+	thin.set_corner_radius_all(14)
+	line.add_theme_stylebox_override("panel", thin)
+	ring.add_child(line)
+	var photo_zoom := photo.size.x / PHOTO_ROOM.x
+	if Motion.reduced:
+		_view.position = photo.position
+		_view.size = photo.size
+		_cam = PHOTO_AT
+		_zoom = photo_zoom
+		_frame()
+		return
+	ring.modulate.a = 0.0
+	_box.modulate.a = 0.0
+	_box.scale = Vector2.ONE * 0.86
+	var from := _cam
+	var from_zoom := _zoom
+	Haptics.big()
+	var snap := ColorRect.new()  # o clique da foto
+	snap.color = Color(1.0, 0.98, 0.92, 0.7)
+	snap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	snap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.add_child(snap)
+	var shrink := _tween().set_parallel()
+	shrink.tween_property(snap, "color:a", 0.0, 0.35)
+	shrink.tween_method(func(t: float) -> void:
+		_view.position = photo.position * t
+		_view.size = _sz.lerp(photo.size, t)
+		_cam = from.lerp(PHOTO_AT, t)
+		_zoom = lerpf(from_zoom, photo_zoom, t), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	shrink.tween_property(_box, "modulate:a", 1.0, 0.2).set_delay(0.22)
+	shrink.tween_property(_box, "scale", Vector2.ONE, 0.42).set_delay(0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	shrink.tween_property(ring, "modulate:a", 1.0, 0.16).set_delay(0.46)
+	shrink.tween_callback(_party).set_delay(0.4)
+	_live_photo(_turn)
 
 
-## Mini régua vertical (`HeightMark`) ao lado das fotos: a marca antiga e a nova (que cresce), cada uma com o nome da fase.
-func _vertical_ruler() -> Control:
-	var ruler := Control.new()
-	ruler.name = "HeightMark"
-	ruler.position = Vector2(194, 4)
-	ruler.size = Vector2(106, 168)
-	ruler.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var index := GameState.growth.phase_index(phase)
-	var last := float(maxi(1, Database.growth.phases.size() - 1))
-	var base := 160.0
-	var span := 140.0
-	var old_y := base - float(maxi(0, index - 1)) / last * span
-	var new_y := base - float(index) / last * span
-	_mark_progress = 1.0 if Motion.reduced else 0.0
-	ruler.draw.connect(func() -> void:
-		var bar := Rect2(8, 2, 22, 164)
-		ruler.draw_rect(bar, Color8(244, 222, 176))
-		ruler.draw_rect(bar, Color8(190, 140, 80), false, 2.0)
-		for i in 14:
-			var y := 160.0 - i * 11.0
-			ruler.draw_line(Vector2(8, y), Vector2(20 if i % 5 == 0 else 15, y), Palette.INK_SOFT, 1.5)
-		ruler.draw_line(Vector2(8, old_y), Vector2(34, old_y), Color(Palette.INK_SOFT, 0.8), 3)
-		ruler.draw_line(Vector2(8, new_y), Vector2(8.0 + 26.0 * _mark_progress, new_y), Palette.HONEY_INK, 4))
-	var old_label := UiKit.short_label(str(_before.name), &"SmallLabel", Palette.INK_SOFT)
-	old_label.name = "HeightOld"
-	old_label.position = Vector2(38, old_y - 9.0)
-	ruler.add_child(old_label)
-	var phase_label := UiKit.short_label(str(_after.name), &"SmallLabel", Palette.HONEY_INK)
-	phase_label.name = "HeightPhase"
-	phase_label.position = Vector2(38, new_y - 9.0)
-	ruler.add_child(phase_label)
-	if not Motion.reduced:
-		ruler.create_tween().tween_method(func(value: float) -> void:
-			_mark_progress = value
-			ruler.queue_redraw(), 0.0, 1.0, Motion.SLIDE)
-	return ruler
-
-
-## O confete sai de trás da janela: só aparece pelas bordas e nunca cobre os rostos das fotos.
-func _confetti_behind(card: ModalCard) -> void:
-	for i in 4:
-		await get_tree().process_frame
-		if not is_instance_valid(card): return
-		if is_instance_valid(card.confetti):
-			card.move_child(card.confetti, card.panel.get_index())
-			return
-
-
-## Resumo da fase (congelado ao crescer) e o que abriu: só as linhas com número maior que zero.
-func _add_summary(card: Variant) -> void:
-	var summary: Dictionary = _record.get("summary", {})
-	var lines: Array[String] = []
-	for def: Dictionary in Database.growth.get("week_summary", []):
-		var value := int(summary.get(str(def.id), 0))
-		if value > 0:
-			lines.append(str(def.get("text_one", def.text)) if value == 1 and def.has("text_one") else str(def.text) % value)
-	if not lines.is_empty():
-		var recap: Control = card.add_text("A fase em resumo: " + " · ".join(lines), &"SmallLabel")
-		recap.name = "CeremonySummary"
-
-
-func _add_unlocks(card: Variant) -> void:
+## Monta a caixa e devolve onde a foto fica (na tela).
+func _build_box(width: float) -> Rect2:
+	var inner := width - 2.0 * (PopBox.EDGE + 14.0)
+	var left := PopBox.EDGE + 14.0
+	var photo_h := roundf(inner * PHOTO_ROOM.y / PHOTO_ROOM.x)
 	var unlocked: Array = _after.get("unlocks_text", [])
+	var y := PopBox.TOP + 4.0
+	_box = Control.new()
+	_box.name = "CeremonyBox"
+	_scene.add_child(_box)
+	var wood := PopBox.wood()
+	_box.add_child(wood)
+	CookV2.txt(_box, "Cresceu!", Rect2(PopBox.EDGE + 26.0, PopBox.EDGE + PopBox.TITLE_Y, width - 2.0 * (PopBox.EDGE + 26.0), PopBox.TITLE_H), 24, Palette.WOOD_INK,
+		HORIZONTAL_ALIGNMENT_CENTER, 18, 1, Color.TRANSPARENT, 0, "RibbonTitle")
+	var photo := Rect2(left, y, inner, photo_h)
+	y += photo_h + 12.0
+	CookV2.txt(_box, str(_after.name), Rect2(left, y, inner, 32), 26, Palette.WOOD_INK, HORIZONTAL_ALIGNMENT_CENTER, 18, 1, Color.TRANSPARENT, 0, "CeremonyPhase")
+	y += 38.0
+	_build_facts(Rect2(left, y, inner, 50))
+	y += 60.0
 	if not unlocked.is_empty():
-		var opened: Control = card.add_text("Abriu: " + " · ".join(PackedStringArray(unlocked)), &"SmallLabel")
-		opened.name = "CeremonyOpened"
+		CookV2.txt(_box, "Abriu: " + " · ".join(PackedStringArray(unlocked)), Rect2(left, y, inner, 36), 15, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 13, 2, Color.TRANSPARENT, 0, "CeremonyOpened")
+		y += 42.0
+	var go := FrameCard.button("Que lindo!", "green", 190.0, "CloseCeremony", _close)
+	go.position = Vector2((width - 190.0) / 2.0, y)
+	go.size = Vector2(190.0, FrameCard.TAP)
+	_box.add_child(go)
+	y += FrameCard.TAP + 14.0 + PopBox.EDGE
+	var cross := BagUi.plain_button(_close)
+	cross.name = "CloseButton"
+	cross.custom_minimum_size = Vector2.ONE * PopBox.CLOSE
+	cross.size = Vector2.ONE * PopBox.CLOSE
+	cross.position = PopBox.close_at(width)
+	PopBox.close_art(cross)
+	_box.add_child(cross)
+	_box.size = Vector2(width, y)
+	wood.size = _box.size
+	_box.pivot_offset = _box.size / 2.0
+	_box.position = Vector2(roundf((_sz.x - width) / 2.0), FrameCard.rest_y(y))
+	return Rect2(_box.position + photo.position, photo.size)
+
+
+## Idade, peso e presente, lado a lado: os dois primeiros andam do valor de antes para o de agora.
+func _build_facts(area: Rect2) -> void:
+	var gifts: Array = []
+	var rewards: Dictionary = _after.get("rewards", {})
+	if int(rewards.get("coins", 0)) > 0:
+		gifts.append([StepCardUi.tex("coin"), "+%d" % int(rewards.coins)])
+	for item: String in rewards.get("items", {}):
+		gifts.append([Database.item_icon(item), "×%d" % int(rewards.items[item])])
+	var columns := 3 if not gifts.is_empty() else 2
+	var wide := area.size.x / columns
+	_fact(Rect2(area.position, Vector2(wide, area.size.y)), "Idade", str(_before.age), str(_after.age), "CeremonyAge")
+	_fact(Rect2(area.position + Vector2(wide, 0), Vector2(wide, area.size.y)), "Peso", str(_before.weight), str(_after.weight), "CeremonyWeight")
+	for i in range(1, columns):
+		var rule := ColorRect.new()
+		rule.color = Color(Palette.WOOD_INK, 0.14)
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rule.position = area.position + Vector2(wide * i - 1.0, 6)
+		rule.size = Vector2(2, area.size.y - 10)
+		_box.add_child(rule)
+	if gifts.is_empty():
+		return
+	var at := area.position.x + wide * 2.0
+	_caption("Presente", Rect2(at, area.position.y, wide, 18))
+	var row := UiKit.hbox(3)
+	row.name = "CeremonyGift"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for gift: Array in gifts:
+		row.add_child(UiKit.icon(gift[0], 24 if gifts.size() > 1 else 28))
+		var count := StepCardUi.wood(str(gift[1]), 16 if gifts.size() > 1 else 18, Palette.WOOD_INK)
+		count.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if not (gifts.size() > 1 and gift[1] == "×1"):
+			row.add_child(count)
+	row.position = Vector2(at, area.position.y + 19)
+	row.size = Vector2(wide, 30)
+	_box.add_child(row)
+
+
+func _caption(text: String, area: Rect2) -> void:
+	CookV2.txt(_box, text, area, 13, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 12)
+
+
+func _fact(area: Rect2, caption: String, before: String, after: String, node_name: String) -> void:
+	_caption(caption, Rect2(area.position, Vector2(area.size.x, 18)))
+	var label := CookV2.txt(_box, after, Rect2(area.position + Vector2(3, 19), Vector2(area.size.x - 6, 30)), 19, Palette.WOOD_INK, HORIZONTAL_ALIGNMENT_CENTER, 13, 1, Color.TRANSPARENT, 0, node_name)
+	label.pivot_offset = label.size / 2.0
+	if Motion.reduced:
+		return
+	# Só números simples andam ("0,4 kg"); "1 ano e meio" troca direto.
+	var unit := after.get_slice(" ", 1)
+	var counts := before.get_slice_count(" ") == 2 and after.get_slice_count(" ") == 2 and before.get_slice(" ", 1) == unit
+	label.text = before
+	var tween := _tween()
+	tween.tween_interval(0.7)
+	if counts:
+		var low := before.get_slice(" ", 0).replace(",", ".").to_float()
+		var high := after.get_slice(" ", 0).replace(",", ".").to_float()
+		var decimal := after.contains(",")
+		tween.tween_method(func(value: float) -> void:
+			label.text = (("%.1f" % value).replace(".", ",") if decimal else str(roundi(value))) + " " + unit, low, high, 0.6)
+	tween.tween_callback(func() -> void:
+		label.text = after
+		Motion.bounce(label))
+
+
+func _party() -> void:
+	_confetti = Fx.new()
+	_confetti.name = "Confetti"
+	_scene.add_child(_confetti)
+	_scene.move_child(_confetti, 0)  # por trás da caixa
+	Haptics.success()
+	for side in 2:
+		var at := _box.position + Vector2(_box.size.x * side, _box.size.y * 0.08)
+		for i in 26:
+			var angle := lerpf(-1.9, -0.9, randf()) if side else lerpf(-2.25, -1.25, randf())
+			_confetti.add({"paper": true, "at": at + Vector2(-16 if side else 16, 0), "v": Vector2(cos(angle), sin(angle)) * randf_range(260, 620), "drag": 0.35, "g": 420.0, "size": randf_range(7, 11),
+				"color": CONFETTI[i % CONFETTI.size()], "spin": randf_range(-4, 4), "tilt": randf() * TAU, "life": randf_range(1.6, 2.4)})
+
+
+## A foto não para: ele abana o rabo, dá a patinha e late de vez em quando.
+func _live_photo(turn: int) -> void:
+	var sit := ["sit_0", "sit_1", "sit_2", "sit_3", "sit_4", "sit_5", "sit_6", "sit_7"]
+	var acts := [[["paw_0", "paw_1", "paw_2", "paw_3", "paw_4", "paw_5", "paw_4", "paw_5", "paw_4", "paw_3", "paw_2", "paw_1"], 9.0, 1.33],
+		[["talk_0", "talk_2", "talk_3", "talk_5", "talk_3", "talk_2"], 9.0, 0.67]]
+	var index := 0
+	while turn == _turn and is_instance_valid(_dog):
+		_dog.play(sit, 7.0)
+		await get_tree().create_timer(1.1 if index == 0 else 2.6).timeout
+		if turn != _turn: return
+		var act: Array = acts[index % 2]
+		_dog.play(act[0], float(act[1]), false)
+		if index % 2:
+			_hop(26.0, 0.34)
+		_hearts(2)
+		await get_tree().create_timer(float(act[2])).timeout
+		index += 1
 
 
 func _close() -> void:
 	GameState.acknowledge_growth(phase)
+	_skip = true
 	hide()
 	_clear()
 	closed.emit()
