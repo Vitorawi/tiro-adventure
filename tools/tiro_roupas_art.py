@@ -48,6 +48,9 @@ ROLLING = {10: (343, 53, 0, 343, 285, 0), 12: (343, 60, 0, 343, 290, 0), 15: (31
            75: (105, 255, -55, 300, 368, -58), 77: (160, 215, -38, 310, 385, -38), 79: (254, 117, -16, 325, 350, -10),
            83: (343, 53, 0, 343, 285, 0), 95: (343, 53, 0, 343, 285, 0)}
 NO_SUIT = (13, 82)          # rolando, a roupa de corpo sai entre estes quadros (foi desenhada só para ele sentado)
+ONLY = [x for a in sys.argv if a.startswith("--only=") for x in a[7:].split(",")]      # refaz só estes clipes (a entrada junto com o laço e a saída dela)
+NAKED = ("bath",)
+LOW = {"sleep": 200, "eat": 170}     # quanto a cabeça desce nesses clipes
 OVER = (300, 330, 720, 740)  # parte do quadro virtual que as máscaras cobrem
 OVER_K = .5
 
@@ -128,19 +131,35 @@ def gray(frame):
     return cv2.GaussianBlur(cv2.cvtColor((frame[..., :3] + 200 * (1 - frame[..., 3:] / 255)) / 255, cv2.COLOR_RGB2GRAY), (0, 0), 1.4)
 
 
-def follow(base, frames, area):
+def follow(base, frames, area, move=None, scores=None):
     mask = np.zeros(base.shape, np.uint8)
     x0, y0, x1, y1 = [t // 2 for t in area]
     mask[y0:y1, x0:x1] = 255
-    move, out = np.eye(2, 3, dtype=np.float32), []
+    move, out = np.eye(2, 3, dtype=np.float32) if move is None else move.copy(), []
     for g in frames:
+        score = 0
         try:
             score, found = cv2.findTransformECC(base, g, move.copy(), cv2.MOTION_EUCLIDEAN, (3, 120, 1e-5), mask, 5)
             move = found if score > .55 else move
         except cv2.error:
             pass        # tapado (a pata na frente): fica onde estava
+        if scores is not None:
+            scores.append(score)
         out.append(move * np.float32([[1, 1, 2], [1, 1, 2]]))
     return out
+
+
+def half(move):
+    return move / np.float32([[1, 1, 2], [1, 1, 2]])
+
+
+def both_ways(base, frames, area, move):
+    """Um clipe que começa deitado (ou comendo) e termina sentado: segue dos dois lados e fica com o melhor."""
+    a, b = [], []
+    go, back = follow(base, frames, area, move, a), follow(base, frames[::-1], area, None, b)[::-1]
+    b = b[::-1]
+    cut = max(range(len(frames) + 1), key=lambda i: sum(a[:i]) + sum(b[i:]))
+    return go[:cut] + back[cut:]
 
 
 def at(move, p):
@@ -157,7 +176,7 @@ def capsule(draw, a, b, r):
         draw.ellipse((p[0] - r, p[1] - r, p[0] + r, p[1] + r), fill=255)
 
 
-def over(frame, head, paw):
+def over(frame, head, paw, prop=None, low=0):
     """O que fica na frente da roupa: a cabeça até o queixo (o pelo dourado e a língua que passam dele também) e a pata erguida."""
     line = [at(head, p) for p in CHIN]
     a_side, b_side = line[0], line[-1]
@@ -171,6 +190,32 @@ def over(frame, head, paw):
         extra = Image.new("L", CANVAS)
         capsule(ImageDraw.Draw(extra), *paw, 43)
         m |= np.asarray(extra) > 0
+    if low > .1:        # abaixou a cabeça: ela inteira passa na frente
+        x, y = at(head, (507, 320))
+        extra = Image.new("L", CANVAS)
+        ImageDraw.Draw(extra).ellipse((x - 190, y - 190, x + 190, y + 115 + 75 * low), fill=255)
+        m |= np.asarray(extra) > 0
+    if prop:        # a tigela (com a ração) e a bolinha também passam na frente
+        r, g, b, a = (frame[..., i].astype(int) for i in range(4))
+        most, least = np.maximum(np.maximum(r, g), b), np.minimum(np.minimum(r, g), b)
+        if prop == "bowl":
+            vivid = (a > 90) & (g > r + 12) & (g > b + 4) & (g > 70)
+        else:
+            vivid = (a > 200) & (most > 190) & (most - least > .74 * most)
+        vivid[:520] = False
+        vivid = nd.binary_opening(vivid, iterations=3)
+        names, many = nd.label(nd.binary_closing(np.pad(vivid, 20), iterations=14)[20:-20, 20:-20])
+        if many:
+            sizes = nd.sum(vivid, names, range(1, many + 1))
+            if sizes.max() > 2500:
+                thing = nd.binary_dilation(nd.binary_fill_holes(names == 1 + int(np.argmax(sizes))), iterations=3)
+                if prop == "bowl":      # a ração, por cima da beirada
+                    ys, xs = np.nonzero(thing)
+                    extra = Image.new("L", CANVAS)
+                    w = (xs.max() - xs.min()) / 2
+                    ImageDraw.Draw(extra).ellipse((xs.min() + w * .22, ys.min() - 30, xs.max() - w * .22, ys.min() + 50), fill=255)
+                    thing = thing | (np.asarray(extra) > 0)
+                m |= thing
     return Image.fromarray((m * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1.6))
 
 
@@ -214,32 +259,52 @@ def main():
         items[name] = {"part": part, "k": round(k, 4), "hub": [round(size[0] / 2 + (hub[0] - x) / k, 1),
                                                                round(2 + (size[1] - 4) * hold + (hub[1] - y) / k, 1)]}
     data = json.loads((ROOT / f"game/data/dog_home_{PHASE}.json").read_text())
-    sheets, clips = {}, {}
+    old = json.loads((ROOT / f"game/data/dog_wear_{PHASE}.json").read_text())["clips"] if ONLY else {}
+    sheets, clips, last = {}, {}, {}
     first = gray(frames_of(data["clips"]["idle_breathe"], sheets)[0])
     belly = home.matte(ROOT / f"tools/art/tiro/home/{PHASE}/fonte/belly.mp4", True)[0]
     b = home.box(belly)
     rest = (b[3] - b[1], b[3], (b[0] + b[2]) / 2)
-    for name, clip in data["clips"].items():
-        if name in home.EXTRA:
-            clips[name] = {"same": home.EXTRA[name][0]}
+    order = sorted(data["clips"], key=lambda n: n.endswith(("_loop", "_exit")))      # a entrada antes do resto dela
+    for name, clip in ((n, data["clips"][n]) for n in order):
+        if ONLY and name not in ONLY:
+            clips[name] = old[name]
             continue
         drawn = frames_of(clip, sheets)
-        rows = []
+        rows, fronts = [], []
+        if name in NAKED:       # no banho ele tira tudo
+            clips[name] = {"points": [{"head": None, "neck": None, "body": None} for _ in drawn]}
+            continue
         if name in home.PARTS:
             start = home.PARTS[name][2]
             rows = [rolling(start + i, rest) for i in range(len(drawn))]
             clips[name] = {"points": rows}      # deitado nada passa na frente
         else:
             grays = [gray(f) for f in drawn]
-            heads, necks = follow(first, grays, (345, 190, 670, 400)), follow(first, grays, (395, 520, 500 if name == "lick_paw" else 620, 640))
+            areas = (345, 190, 670, 400), (395, 520, 500 if name == "lick_paw" else 620, 640)
+            who = name.split("_")[0]
+            begin = last.get(who, (None, None)) if name.endswith(("_loop", "_exit")) else (None, None)
+            track = both_ways if name.endswith("_exit") else follow
+            heads, necks = (track(first, grays, area, move) for area, move in zip(areas, begin))
+            if name.endswith("_enter"):
+                last[who] = [half(t[-1]) for t in (heads, necks)]
+            if name == "play_ball":     # a bolinha tapa o peito: ele só acompanha um pouco a cabeça
+                necks = [np.float32([[1, 0, .25 * (at(h, HEAD)[0] - HEAD[0])], [0, 1, .25 * (at(h, HEAD)[1] - HEAD[1])]]) for h in heads]
             paw, masks = None, []
             for i, (f, h, n) in enumerate(zip(drawn, heads, necks)):
                 if name == "lick_paw" and i in PAW:
                     paw = PAW[i]
                 body = [*at(n, BODY), turn(n), 1]
                 neck = [*at(n, NECK), turn(n), 1]
-                rows.append({"head": [*at(h, HEAD), turn(h), 1], "neck": neck, "body": body})
-                masks.append(over(f, h, paw).crop(OVER).resize((round((OVER[2] - OVER[0]) * OVER_K), round((OVER[3] - OVER[1]) * OVER_K)), Image.BILINEAR))
+                head, low = [*at(h, HEAD), turn(h), 1], 0
+                if who in LOW:      # de cabeça baixa se vê mais o alto dela
+                    low = min(1, max(0, at(h, HEAD)[1] - HEAD[1]) / LOW[who])
+                    head[1] += 24 * low
+                    if who == "sleep" and low > .72:
+                        neck = body = None      # deitado, a roupa de corpo fica escondida
+                rows.append({"head": head, "neck": neck, "body": body})
+                fronts.append(over(f, h, paw, home.PROPS.get(who if who != "play" else name), low))
+                masks.append(fronts[-1].crop(OVER).resize((round((OVER[2] - OVER[0]) * OVER_K), round((OVER[3] - OVER[1]) * OVER_K)), Image.BILINEAR))
             w, h = masks[0].size
             columns = 8
             sheet = Image.new("L", (w * columns, h * -(-len(masks) // columns)))
@@ -251,10 +316,11 @@ def main():
             for key, p in r.items():
                 if p:
                     r[key] = [round(p[0], 1), round(p[1], 1), round(p[2], 2), round(p[3], 3)]
+        seen = [r["neck"][1] for r in rows if r["neck"]] or [0]
         print(name, "cabeça", min(r["head"][1] for r in rows), max(r["head"][1] for r in rows), "giro", min(r["head"][2] for r in rows), max(r["head"][2] for r in rows),
-              "peito", min(r["neck"][1] for r in rows), max(r["neck"][1] for r in rows))
-        if "--conferir" in sys.argv:
-            check(name, drawn, rows, items, Path(sys.argv[sys.argv.index("--conferir") + 1]))
+              "peito", min(seen), max(seen))
+        if "--conferir" in sys.argv :
+            check(name, drawn, rows, fronts, items, Path(sys.argv[sys.argv.index("--conferir") + 1]))
     lines = ",\n    ".join(f'"{k}": {json.dumps(c)}' for k, c in clips.items())
     wear = ",\n    ".join(f'"{k}": {json.dumps(c)}' for k, c in items.items())
     (ROOT / f"game/data/dog_wear_{PHASE}.json").write_text(
@@ -281,29 +347,18 @@ def dress(frame, row, mask, names, items):
     return base
 
 
-def check(name, drawn, rows, items, to):
+def check(name, drawn, rows, fronts, items, to):
     to.mkdir(parents=True, exist_ok=True)
     sets = [["explorer_hat", "red_scarf"], ["star_glasses", "sailor_scarf"], ["yellow_bow", "knit_sweater"], ["flower_crown", "rain_coat", "blue_collar"]]
     picks = sorted({round(i * (len(drawn) - 1) / 7) for i in range(8)})
     sheet = Image.new("RGB", (len(picks) * 250, len(sets) * 250), (200, 225, 190))
     for col, i in enumerate(picks):
-        paw = None
-        if name == "lick_paw":
-            paw = PAW.get(max([k for k in PAW if k <= i], default=-1))
-        mask = None
-        if name not in home.PARTS:
-            mask = np.asarray(over(drawn[i], _head_of(rows[i]), paw)).astype(np.float32)
+        mask = np.asarray(fronts[i]).astype(np.float32) if fronts else None
         for line, names in enumerate(sets):
             im = dress(drawn[i], rows[i], mask, names, items).crop((210, 90, 830, 750))
             im.thumbnail((250, 250))
             sheet.paste(im, (col * 250, line * 250), im)
     sheet.save(to / f"{name}.jpg", quality=90)
-
-
-def _head_of(row):
-    x, y, a, _ = row["head"]
-    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-    return np.float32([[c, -s, x - c * HEAD[0] + s * HEAD[1]], [s, c, y - s * HEAD[0] - c * HEAD[1]]])
 
 
 if __name__ == "__main__":

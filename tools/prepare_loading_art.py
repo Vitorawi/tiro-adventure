@@ -5,7 +5,7 @@ from PIL import Image
 root = Path(__file__).resolve().parents[1]
 assets = {
     'puppy': 'tiro_puppy_box_v1_shiny.png',
-    'farm': 'tiro_carrot_chase_v2_shiny.png',
+    'farm': 'tiro_carrot_chase_v3_shiny.png',
     'logo': 'logo_as_aventuras_de_tiro_tiro_v1.png',
     'track': 'loading_track_v1.png',
     'fill': 'loading_fill_v1.png',

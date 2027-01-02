@@ -40,7 +40,8 @@ Pôr o retrato aprovado em `referencias/<fase>/retrato.webp` e a versão alargad
 `poses_da_home` é uma prancha com quadros bons dos vídeos do passo 2; `sentado`, a folha `sit` do passo 4; `costas`, a folha `back`.
 
 ### 2. Movimentos da home
-Sete vídeos em `home/<fase>/fonte/`, com estes nomes: `idle_breathe`, `head_tilt`, `close_eyes`, `sad`, `lick_paw`, `pet_head` (4 s) e `belly` (8 s, 4:3).
+Onze vídeos em `home/<fase>/fonte/`, com estes nomes: `idle_breathe`, `head_tilt`, `close_eyes`, `sad`, `lick_paw`, `pet_head` (4 s), `belly` (8 s, 4:3)
+e os cuidados, todos em 4:3: `eat` (6 s), `bath` (4 s), `play_ball` (4 s) e `sleep` (8 s).
 Todos começam e terminam no retrato, por isso as patas batem entre eles. Depois:
 
 ```
@@ -124,7 +125,7 @@ Nomes das fases no jogo: `explorer` (Aventureiro), `young` (Mocinho), `adult` (A
   `packs_test`, `content_test`. Os dois do Dentinhos servem de molde para a fase nova.
 - Fotos com a fase escolhida: `SHOT_PHASE=<fase do jogo>` antes de `cook_together_shots`, `lake_film`, `yard_ball_game_shots`, `yard_rain_shots`,
   `yard_run_shots`, `trick_game_shots`, `trick_box_shots`, `tricks_hand_shots`. Chapéus nos truques: `trick_hat_sheet.gd -- --phase=<fase do jogo>`.
-- Passar pela tabela "Mapa completo" do README, uma linha por vez, e **abrir as fotos**. Foi na tela de Missões e nos pedidos da cozinha
+- Refazer o almanaque (`SHOT_PHASE=<fase>` com `tests/dog_almanac_shots.gd`, depois `tools/tiro_almanaque.py`) e **abrir as fotos**, uma por vez. Foi na tela de Missões e nos pedidos da cozinha
   que o rostinho antigo tinha sobrado.
 
 ### 9. Passeio de coleira (uns 50 créditos)
@@ -137,6 +138,5 @@ Nomes das fases no jogo: `explorer` (Aventureiro), `young` (Mocinho), `adult` (A
 6. Conferir com `tests/leash_trail_film.gd` e `leash_old_film.gd` (os dois jeitos de passeio) e `walk_box_shots.gd` (o menu).
 
 ## Ainda não tem receita
-- **Comer, banho, bolinha e dormir deitado na home:** o Dentinhos ainda usa outros clipes no lugar. Quando forem feitos, entram no passo 2.
-- **O pequeno do mapa:** segue com o desenho antigo, de propósito. O do mapa tem receita própria em
+- **O pequeno do mapa:** o Dentinhos usa o do bebê, mais alto. Um próprio tem receita em
   `docs/plans/isometrico/05_TIRO_BEBE.md`.

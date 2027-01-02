@@ -8,7 +8,7 @@
       "phases": {
         "newborn": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 58},
         "puppy": {"home": "puppy", "game": "puppy", "map": "puppy", "height": 64},
-        "teething": {"home": "young", "game": "dentinhos", "map": "young", "height": 70, "clips": "res://data/dog_home_dentinhos.json", "wear": "res://data/dog_wear_dentinhos.json"},
+        "teething": {"home": "young", "game": "dentinhos", "map": "puppy", "height": 70, "clips": "res://data/dog_home_dentinhos.json", "wear": "res://data/dog_wear_dentinhos.json"},
         "explorer": {"home": "young", "game": "puppy", "map": "young", "height": 75},
         "young": {"home": "adult", "game": "puppy", "map": "mocinho", "height": 80},
         "adult": {"home": "adult", "game": "puppy", "map": "adult", "height": 84}
