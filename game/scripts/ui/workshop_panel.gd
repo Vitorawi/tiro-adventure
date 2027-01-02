@@ -133,17 +133,14 @@ func go_skills(on: bool) -> void:
 func _mark_tabs() -> void:
 	for id: String in _tabs:
 		var chosen := id == station_id
-		(_tabs[id].on as Control).visible = chosen
-		(_tabs[id].off as Control).visible = not chosen
-		var button := _tabs[id].button as Button
-		button.set_meta("selected", chosen)
+		(_tabs[id].tab as ScreenTab).set_on(chosen, true)
 		# quantas coisas prontas esperam nas outras mesas
 		var ready := 0
 		if id != "out" and not chosen:
 			ready = GameState.station(id).queue.filter(func(entry: Dictionary) -> bool: return float(entry.ready_at) <= GameState.now()).size()
-		var badge := (_tabs[id].face as Control).get_node_or_null("Ready") as Panel
+		var badge := (_tabs[id].tab as Control).get_node_or_null("Ready") as Panel
 		if badge == null and ready > 0:
-			badge = HomeUi.patch(_tabs[id].face as Control, Rect2(58, 0, 20, 20), Color("2b9946"), 10)
+			badge = HomeUi.patch(_tabs[id].tab as Control, Rect2((_tabs[id].tab as ScreenTab).corner() - Vector2(10, 10), Vector2(20, 20)), Color("2b9946"), 10)
 			badge.name = "Ready"
 			HomeUi.text(badge, "", Rect2(0, 0, 20, 19), 13, Color.WHITE, INK, 0, "Text")
 		if badge != null:
@@ -197,7 +194,7 @@ func _apply_layout() -> void:
 	var cx := _v.x / 2.0
 	var rows := 1 if _few else 2
 	var box_h := 9.0 + rows * 107.0 + CardPager.TOP + (10.0 if _few else 22.0)
-	_bar_y = _v.y - 78.0
+	_bar_y = _v.y - ScreenBar.tall(_v.x)
 	_box_y = _bar_y - box_h
 	var stage := _box_y + 4.0
 	var k := stage / FLOOR
@@ -224,17 +221,8 @@ func _apply_layout() -> void:
 	_rail.queue_redraw()
 	_place_box(box_h, 0.0)
 	_bar_box.position = Vector2(0, _bar_y)
-	_bar_art.size = Vector2(_v.x, 112)
-	var count := _tabs.size()
-	var gap := minf(104.0, (_v.x - 8.0) / count)
-	var i := 0
-	for id: String in _tabs:
-		var button := _tabs[id].button as Control
-		button.size.x = minf(TAB_W, gap)  # com muitas estações, cada toque fica só com a sua
-		button.pivot_offset = button.size / 2.0
-		button.position = Vector2(cx + (i - (count - 1) / 2.0) * gap - button.size.x / 2.0, 3)
-		(_tabs[id].face as Control).position.x = (button.size.x - TAB_W) / 2.0
-		i += 1
+	_bar_art.size = Vector2(_v.x, ScreenBar.tall(_v.x))
+	ScreenBar.place(_tabs.values().map(func(one: Dictionary) -> ScreenTab: return one.tab), _v.x)
 	_fx.size = _v
 	_place_say()
 

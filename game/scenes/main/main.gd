@@ -16,9 +16,6 @@ extends Control
 	&"bag": %BagTab,
 }
 @onready var _hud: Hud = %TopBar
-@onready var _toast: PanelContainer = %Toast
-@onready var _toast_text: Label = %ToastText
-@onready var _toast_icon: TextureRect = %ToastIcon
 
 ## Os avisos moram na central: um por vez, erro > momento > foto > info, embaixo, acima da barra de abas (ou da folha).
 
@@ -34,7 +31,6 @@ var _pet_dot: Label  # foto nova para ver, quando a tela do Tiro não está aber
 var _bag_dot: Label  # presente esperando espaço na Mochila
 ## Quem pede para esconder a linha 2 do HUD (além dos bloqueios automáticos: folha, bandeja, viagem, cartões).
 var _row2_blockers: Dictionary = {}
-var _row2_was_hidden := false
 const CARE_MAX_WAIT := 10000
 var _care_since := -1
 var _celebration: CanvasLayer
@@ -54,7 +50,7 @@ func _ready() -> void:
 	load("res://scripts/ui/drag_scroll.gd").call("install", self)
 	_notice = Notice.new()
 	add_child(_notice)
-	_notice.setup(self, _hud, _toast, _toast_text, _toast_icon)
+	_notice.setup(self, _hud)
 	_notice.blocked = notice_blocked
 	_notice.bottom_y = notice_bottom
 	_notice.on_pet_screen = func() -> bool: return _current_screen == &"pet"
@@ -392,14 +388,13 @@ func notice_blocked() -> bool:
 		or (BuyBalloon.current() != null and not notice_in_strip())  # sem a faixa à vista, o aviso cairia em cima do botão
 
 
-## O aviso sai na faixa do topo (abas Tiro, Mapa e Missões livres) ou embaixo (Mochila, folha, painel, bandeja ou
-## mini-cartão aberto). Com a roda de comidas a faixa aparece só para o aviso.
+## O aviso sai na própria faixa do topo (abas Tiro, Mapa e Missões livres) ou, com ela coberta, na igual por cima da tela. Com a roda de comidas a faixa aparece só para o aviso.
 func notice_in_strip() -> bool:
 	return _hud.visible and _hud.next_step.notices_here and (not _row2_covered() or _only_food_wheel()) \
 		and PurchaseCard.current() == null and get_node_or_null("PopoverCatcher") == null
 
 
-## Onde o aviso de baixo TERMINA (y): logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,
+## Onde termina (y) o que aparece preso embaixo: logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,
 ## logo acima do topo dela (o aviso segue a folha enquanto ela sobe). Se acima da folha não sobra espaço livre abaixo
 ## do HUD (folha alta), o aviso fica junto à barra de abas, por cima da folha: nunca cobre o HUD nem some.
 func notice_bottom(height: float) -> float:
@@ -544,9 +539,6 @@ func _check_row2() -> void:
 	# Na chegada a linha 2 se recolhe, mas a Laís continua falando na faixa.
 	_hud.next_step.voice_row = not hidden or _only_food_wheel() or _arriving()
 	_hud.set_row2_shown(not hidden)
-	if hidden != _row2_was_hidden:
-		_row2_was_hidden = hidden
-		_notice.retarget()
 	var top := Hud.ROW2_TOP + 8.0 if _row2_empty() else Hud.HEIGHT + 8.0
 	for screen_id: StringName in [&"tasks", &"bag"]:
 		_screens[screen_id].call("set_content_top", top)

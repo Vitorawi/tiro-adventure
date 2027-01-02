@@ -16,7 +16,7 @@ extends CookPanel
 ## `InvQueueButton`/`InvCookButton`), `DishesHalf`, `InventHalf`, `BookTab`, `CloseButton`, `NewDish` (a revelação).
 
 const WIDE := 360.0
-const MIN_TALL := 737.0
+const MIN_TALL := 763.0
 const KDIR := "res://assets/sprites/ui/kitchen/"
 const V3 := "res://assets/sprites/ui/cook_together/v3/"
 const BROWN := Color("5a2c12")
@@ -24,7 +24,6 @@ const CREAM := Color("fff3dc")
 const WOOD := Color("6a3214")
 const RISE := [0.25, 1.14, 0.45, 1.0]
 const AWAY := [0.5, 0.0, 0.8, 0.6]
-const TAB_W := 86.0  # desenho de um botão da barra
 const COLORS: Array[String] = ["r", "b", "g", "y"]
 const FEW := 3  # até tantos pratos: uma fileira só, sem tipos nem páginas
 const WHOM := {"merchant": "o Feirante", "bloblo": "a vovó", "lais": "a Laís", "nina": "a Nina", "guide": "o Guia", "artisan": "a Artesã"}
@@ -498,31 +497,23 @@ func _make_tabs() -> void:
 		old.queue_free()
 	_tabs.clear()
 	for data: Dictionary in _tab_list():
-		var button := _button(_bar_box, str(data.node), Rect2(0, 0, TAB_W, 74), _on_tab.bind(str(data.id)))
+		var button := _button(_bar_box, str(data.node), Rect2(0, 0, 84, 100), _on_tab.bind(str(data.id)))
 		_tabs[str(data.id)] = tab_face(button, data)
 	_mark_tabs()
 
 
-## O desenho de um botão da barra: {button, face, on, off, icon, seal (só nas Habilidades)}.
+## Um botão da barra: {button, tab (`ScreenTab`), icon, seal (só nas Habilidades)}.
 static func tab_face(button: Button, data: Dictionary) -> Dictionary:
-	var face := NotebookKit.group(button, "Face")  # o desenho, sempre no meio do botão
-	var rays: TextureRect
+	var tab := ScreenBar.tab(button, str(data.text), load(str(data.icon)) as Texture2D)
+	var result := {"button": button, "tab": tab, "icon": tab.icon}
 	if data.id == "skills":
-		rays = SeedBox.pic(face, load("res://assets/sprites/ui/missions/rays.png") as Texture2D, Rect2(1, -15, 84, 84), "Rays")
-		rays.pivot_offset = Vector2(42, 42)
+		var rays := tab.behind(load("res://assets/sprites/ui/missions/rays.png") as Texture2D, 96.0)
 		rays.modulate = Color(1.0, 0.86, 0.4, 0.9)
-	var off := SeedBox.pic(face, load("res://assets/sprites/ui/recipe_book/rb_tab.png") as Texture2D, Rect2(16, 0, 54, 54), "Disc")
-	var on := SeedBox.pic(face, load("res://assets/sprites/ui/recipe_book/rb_tab_on.png") as Texture2D, Rect2(9.5, -5.5, 67, 66), "DiscOn")
-	var icon := SeedBox.pic(face, load(str(data.icon)) as Texture2D, Rect2(23, 7, 40, 38), "Icon")
-	icon.pivot_offset = Vector2(20, 19)
-	HomeUi.text(face, str(data.text), Rect2(-6, 52, 98, 17), 14, CREAM, Color("2c0f02"), 5, "Text")
-	var result := {"button": button, "face": face, "on": on, "off": off, "icon": icon}
-	if data.id == "skills":
 		var seal := SkillsSeal.new()
 		seal.rays = rays
-		seal.position = Vector2(50, 0)
+		seal.position = tab.corner() - Vector2(11, 11)
 		seal.size = Vector2(22, 22)
-		face.add_child(seal)
+		tab.add_child(seal)
 		result.seal = seal
 	return result
 
@@ -530,9 +521,7 @@ static func tab_face(button: Button, data: Dictionary) -> Dictionary:
 func _mark_tabs() -> void:
 	for id: String in _tabs:
 		var chosen := id == ("skills" if skills_mode else "invent" if invent_mode else "cook")
-		(_tabs[id].on as Control).visible = chosen
-		(_tabs[id].off as Control).visible = not chosen
-		(_tabs[id].button as Button).set_meta("selected", chosen)
+		(_tabs[id].tab as ScreenTab).set_on(chosen, true)
 
 
 # --- Medidas ------------------------------------------------------------------------------
@@ -548,7 +537,7 @@ func _apply_layout() -> void:
 	var tabs := 0.0 if _few else 56.0
 	var rows := 1 if _few else 2
 	var box_h := 9.0 + tabs + rows * 107.0 + CardPager.TOP + (14.0 if _few else 22.0)
-	_bar_y = _v.y - 78.0
+	_bar_y = _v.y - ScreenBar.tall(_v.x)
 	_box_y = _bar_y - box_h
 	_queue_y = _box_y - 65.0
 	_base = _queue_y - 6.0
@@ -579,17 +568,8 @@ func _apply_layout() -> void:
 	_place_box(box_h, tabs)
 	_skills.place(_v, _card.position, _queue.position, Rect2(_box.position, _box.size))
 	_bar_box.position = Vector2(0, _bar_y)
-	_bar_art.size = Vector2(_v.x, 112)
-	var count := _tabs.size()
-	var gap := minf(104.0, (_v.x - 8.0) / count)
-	var i := 0
-	for id: String in _tabs:
-		var button := _tabs[id].button as Control
-		button.size.x = minf(TAB_W, gap)  # com cinco botões, cada toque fica só com o seu
-		button.pivot_offset = button.size / 2.0
-		button.position = Vector2(cx + (i - (count - 1) / 2.0) * gap - button.size.x / 2.0, 3)
-		(_tabs[id].face as Control).position.x = (button.size.x - TAB_W) / 2.0
-		i += 1
+	_bar_art.size = Vector2(_v.x, ScreenBar.tall(_v.x))
+	ScreenBar.place(_tabs.values().map(func(one: Dictionary) -> ScreenTab: return one.tab), _v.x)
 	_fx.size = _v
 	_place_say()
 

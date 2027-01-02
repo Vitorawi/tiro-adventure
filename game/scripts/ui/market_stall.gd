@@ -551,31 +551,24 @@ func _build_tabs() -> void:
 		var data := list[i]
 		var id := str(data.id)
 		var button := _tap_button(_bar, str(data.node), _on_tab.bind(id))
-		button.size = Vector2(92, 78)
-		var off := _pic(button, load("res://assets/sprites/ui/recipe_book/rb_tab.png") as Texture2D, Rect2(18, 0, 56, 56), "Disc")
-		var on := _pic(button, load("res://assets/sprites/ui/recipe_book/rb_tab_on.png") as Texture2D, Rect2(11.5, -5.5, 69, 68), "DiscOn")
-		var icon := _pic(button, data.icon as Texture2D, Rect2(25, 6, 42, 42), "Icon")
-		icon.pivot_offset = Vector2(21, 21)
-		HomeUi.text(button, str(data.text), Rect2(-6, 55, 104, 20), 14, CREAM, Color("2c0f02"), 5, "Text")
-		_tabs[id] = {"button": button, "on": on, "off": off, "icon": icon}
+		var tab := ScreenBar.tab(button, str(data.text), data.icon as Texture2D)
+		_tabs[id] = {"button": button, "tab": tab, "icon": tab.icon}
 	_mark_tabs()
 
 
 func _mark_tabs() -> void:
 	for id: String in _tabs:
 		var chosen := id == mode
-		(_tabs[id].on as Control).visible = chosen
-		(_tabs[id].off as Control).visible = not chosen
-		(_tabs[id].button as Button).set_meta("selected", chosen)
+		(_tabs[id].tab as ScreenTab).set_on(chosen, true)
 	if not _tabs.has("buy"):
 		return
 	# A flor enquanto há pacote liberado ainda não visto.
-	var button := _tabs.buy.button as Button
+	var button := _tabs.buy.tab as Control
 	var badge := button.get_node_or_null("NewBadge") as Control
 	var fresh := mode != "buy" and _packs().any(func(id: String) -> bool:
 		return GameState.shop_item_locked(id) == "" and not GameState.progress.seen.has("shop_item:" + id))
 	if fresh and badge == null:
-		Marks.pin_novelty(button, Vector2(71, 7), 27.0)
+		Marks.pin_novelty(button, Vector2(28, 12), 27.0)
 	elif not fresh and badge != null:
 		button.remove_child(badge)
 		badge.queue_free()
@@ -682,12 +675,7 @@ func _layout() -> void:
 		_box.position.x = (_v.x - WIDE) / 2.0
 		_box.fit(_v.y)
 	_bar_art.size = _bar.size
-	var count := _tabs.size()
-	var gap := minf(108.0, _v.x / count)
-	var i := 0
-	for id: String in _tabs:
-		(_tabs[id].button as Control).position = Vector2(_v.x / 2.0 + (i - (count - 1) / 2.0) * gap - 46.0, 13)
-		i += 1
+	ScreenBar.place(_tabs.values().map(func(one: Dictionary) -> ScreenTab: return one.tab), _v.x)
 	var cloth := maxf(435.0, _v.x + 40.0)
 	_awning.size = Vector2(cloth, cloth * 272.0 / 1160.0)
 	_awning.position = Vector2((_v.x - cloth) / 2.0, _awning_y())
@@ -720,7 +708,7 @@ func _person_y() -> float:
 
 
 func _bar_y() -> float:
-	return _v.y - 97.0
+	return _v.y - ScreenBar.tall(_v.x)
 
 
 func _awning_y() -> float:

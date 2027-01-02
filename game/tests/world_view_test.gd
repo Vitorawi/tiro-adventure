@@ -369,11 +369,11 @@ func _world_bar() -> void:
 		await _enter(id)
 		main.call("_show_toast", "Um aviso enquanto você olha o mundo")
 		await process_frame
-		var toast: Control = main.get_node("Toast")
+		var toast: Control = main.get("_notice").node_on_screen()
 		check(not toast.get_global_rect().intersects(pill.get_global_rect()), id + ": aviso não cobre a pílula")
 		for npc: Control in faces.get_children():
 			check(not toast.get_global_rect().intersects(npc.get_global_rect()), id + ": aviso não cobre os rostos")
-		toast.hide()
+		main.get("_notice").finish_current()
 	await _enter("farm")
 	# Tocar no rosto abre a conversa; a pílula abre a lista de mundos.
 	pill.pressed.emit()

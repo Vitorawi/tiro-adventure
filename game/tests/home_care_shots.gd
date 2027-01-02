@@ -36,7 +36,7 @@ func quiet() -> void:
 	if guide != null:
 		guide.set_process(false)
 		guide.hide()
-	var notice := node("Toast")
+	var notice := node("TopNotice")
 	if notice != null:
 		notice.hide()
 	node("MoodBubble").hide()

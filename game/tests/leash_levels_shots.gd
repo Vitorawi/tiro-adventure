@@ -35,7 +35,7 @@ func pause(seconds: float) -> void:
 
 
 func shot(name: String) -> void:
-	for toast_name: String in ["Toast", "MomentNotice"]:
+	for toast_name: String in ["TopNotice", "MomentNotice"]:
 		var toast := main.find_child(toast_name, true, false)
 		if toast != null:
 			toast.hide()

@@ -13,17 +13,14 @@ extends RefCounted
 ## `_label` e `_divider` são usadas por outras telas.
 
 const SIDE := ItemUi.SIDE
-const IN_L := 28.0  # moldura "map_frame" (a de madeira sem placa): da borda ao creme
-const IN_R := 26.0
-const HEAD_TOP := 46.0  # topo da moldura até a linha do cabeçalho: botões de 40 a 10 px das bordas do creme
-const HEAD_H := 44.0
-const TOP := 102.0  # fim do cabeçalho + 14 px
-const BOTTOM := 39.0  # base do creme (21) + 18 px
-const PAD := 16.0  # respiro do conteúdo até a borda interna da madeira, dos dois lados
+const IN := PopBox.EDGE
+const TOP := PopBox.TOP + 8.0
+const BOTTOM := PopBox.EDGE + 14.0
+const TAIL := ItemUi.TAIL
+const PAD := 12.0  # respiro do conteúdo até a madeira, dos dois lados
 const BTN := Vector2(96, 44)  # Ir: 96 de largura, 44 de alvo (39 desenhados)
 const BODY_FONT := "res://assets/fonts/font_body.tres"
 const GAP := ItemUi.GAP
-const TAIL := ItemUi.TAIL
 const PANEL_SIDE := ItemUi.PANEL_SIDE
 const GUTTER := ItemUi.GUTTER
 const SCROLL_TAKE := 12.0  # com rolagem, a coluna perde 12 px: 14 de folga entre o cartão e a barra
@@ -143,7 +140,7 @@ static func build(kind: String, id: String, amount: int, history: Array[Dictiona
 	var live := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
 		box.name = "HelpBoard"
 		box.add_theme_constant_override("separation", 0)
-		box.add_child(_frame(_spec(kind, id, amount, history), history, model, ItemUi.panel_width()))
+		box.add_child(_frame(_spec(kind, id, amount, history), history, model, PopBox.width(_screen().x)))
 		var tail := Control.new()
 		tail.custom_minimum_size.y = TAIL
 		tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -292,8 +289,9 @@ static func _screen() -> Vector2:
 
 
 static func _frame(spec: Dictionary, history: Array[Dictionary], model: Dictionary, width: float) -> Control:
-	var cw := width - IN_L - IN_R - PAD * 2.0
-	var avail := _screen().y - float((load("res://scripts/ui/hud.gd") as GDScript).get_script_constant_map()["SHEET_TOP"]) - TAIL
+	var cw := width - IN * 2.0 - PAD * 2.0
+	var area_y := FrameCard.area()
+	var avail := area_y.y - area_y.x - PopBox.CLOSE / 2.0
 	var room := maxf(avail - (TOP + BOTTOM), 120.0)
 	var column := _column(spec, cw)
 	var natural := _natural(column)
@@ -310,7 +308,7 @@ static func _frame(spec: Dictionary, history: Array[Dictionary], model: Dictiona
 	frame.custom_minimum_size = Vector2(width, TOP + shown + BOTTOM)
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	frame.set_meta("natural_h", natural)
-	var art := SellUi.nine("frame", Vector4i(215, 340, 215, 160), "Art", null, "map_")
+	var art := PopBox.wood()
 	frame.add_child(art)
 	StepCardUi.stretch(art)
 	var grow := SCROLL_INTO_PAD if scrolls else 0.0
@@ -318,28 +316,29 @@ static func _frame(spec: Dictionary, history: Array[Dictionary], model: Dictiona
 	var area := SellUi.scrolled(column, cw + grow, shown, scrolls, model.get_or_add("stack_state", {"scroll": 0}), "HelpScroll", "HelpBar", gutter)
 	area.name = "HelpArea"
 	frame.add_child(area)
-	SellUi.place(area, 0.0, IN_L + PAD, 1.0, -(IN_R + PAD) + grow, 0.0, TOP, 0.0, TOP + shown)
+	SellUi.place(area, 0.0, IN + PAD, 1.0, -(IN + PAD) + grow, 0.0, TOP, 0.0, TOP + shown)
 	var overlay := _overlay(width, history)
 	frame.add_child(overlay)
 	StepCardUi.stretch(overlay)
 	return frame
 
 
-## Cabeçalho limpo dentro do creme: voltar (só com histórico), título marrom simples e X de madeira, sem placa.
+## O que todo pop-up tem (título no meio, X no canto) e, com histórico, o voltar.
 static func _overlay(width: float, history: Array[Dictionary]) -> Control:
-	var layer := ItemUi._overlay(width, "Como fazer")
-	layer.find_child("ItemTitle", true, false).free()
-	var title := MissionUi.text("Como fazer", 20, Palette.WOOD_INK, 0)
+	var layer := Control.new()
+	layer.name = "Overlay"
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := MissionUi.text("Como fazer", PopBox.TITLE_PX, Palette.WOOD_INK, 0)
 	title.name = "HelpTitle"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(title)
-	SellUi.place(title, 0.0, IN_L + 60.0, 1.0, -(IN_R + 62.0), 0.0, HEAD_TOP, 0.0, HEAD_TOP + HEAD_H)
-	var close := layer.find_child("CloseButton", true, false) as Control
-	SellUi.place(close, 1.0, -(IN_R + 52.0), 1.0, -(IN_R + 8.0), 0.0, HEAD_TOP, 0.0, HEAD_TOP + HEAD_H)
-	var close_picture := close.get_child(0) as Control  # X redondo de 40 desenhados (alvo 44)
-	close_picture.offset_left = -20.0
-	close_picture.offset_right = 20.0
-	close_picture.offset_top = -20.0
-	close_picture.offset_bottom = 20.0
+	SellUi.place(title, 0.0, 60.0, 1.0, -60.0, 0.0, PopBox.EDGE + PopBox.TITLE_Y, 0.0, PopBox.EDGE + PopBox.TITLE_Y + PopBox.TITLE_H)
+	var close := BagUi.plain_button(func() -> void: Events.sheet_close_requested.emit())
+	close.name = "CloseButton"
+	close.position = PopBox.close_at(width)
+	close.size = Vector2.ONE * PopBox.CLOSE
+	PopBox.close_art(close)
+	layer.add_child(close)
 	if history.is_empty():
 		return layer
 	var previous: Dictionary = history.back()
@@ -369,7 +368,7 @@ static func _overlay(width: float, history: Array[Dictionary]) -> Control:
 	arrow.offset_bottom = 11.0
 	back.pressed.connect(func() -> void: Motion.bounce(plate))
 	layer.add_child(back)
-	SellUi.place(back, 0.0, IN_L + 8.0, 0.0, IN_L + 52.0, 0.0, HEAD_TOP, 0.0, HEAD_TOP + HEAD_H)
+	SellUi.place(back, 0.0, IN + 6.0, 0.0, IN + 50.0, 0.0, IN + 5.0, 0.0, IN + 49.0)
 	return layer
 
 

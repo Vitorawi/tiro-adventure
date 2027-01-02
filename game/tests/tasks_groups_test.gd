@@ -23,7 +23,7 @@ func clear_modals() -> void:
 	for member: String in ["_celebration", "_welcome", "_growth_ceremony", "_walk_result"]:
 		var modal: CanvasLayer = main.get(member)
 		if modal: modal.hide()
-	main.find_child("Toast", true, false).hide()
+	main.get("_notice").finish_current()
 
 func capture(id: String) -> void:
 	if "--screenshots" not in OS.get_cmdline_user_args(): return

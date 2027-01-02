@@ -11,7 +11,7 @@ const ASKS := {
 	"MealBubble": "balão da comidinha", "NeedBubble": "balão do cuidado", "WishBubble": "balão do desejo",
 	"MoodBubble": "fala do Tiro", "GiveGift": "botão Dar",
 	"NotebookNewBadge": "selo do caderninho", "AlbumNewBadge": "selo do Álbum", "CollectWalk": "achados do passeio", "VisitBubble": "amigo em visita",
-	"NpcMapBadge": "selo do Mapa", "PetNewDot": "ponto na aba Tiro", "BagGiftDot": "ponto na Mochila", "Toast": "aviso",
+	"NpcMapBadge": "selo do Mapa", "PetNewDot": "ponto na aba Tiro", "BagGiftDot": "ponto na Mochila", "TopNotice": "aviso",
 	"TutorialHand": "mão do guia", "TutorialBalloon": "balão do guia", "WeekTutorialHint": "dica do guia",
 }
 

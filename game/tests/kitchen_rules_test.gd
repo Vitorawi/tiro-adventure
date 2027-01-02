@@ -268,8 +268,8 @@ func _shell() -> void:
 	await wait(0.4)
 	root.get_node("Events").emit_signal("toast_requested", "Aviso de teste")
 	await wait(0.4)
-	var toast := main.find_child("Toast", true, false) as Control
-	check(toast != null and toast.is_visible_in_tree(), "o aviso aparece com a cozinha aberta")
+	var toast := main.get("_notice").call("node_on_screen") as Control
+	check(toast != null and toast.is_visible_in_tree() and toast.get_global_rect().position.y < 100.0, "o aviso aparece com a cozinha aberta")
 	await tap(find("TogetherButton"))
 	await wait(0.6)
 	var game: Control = load("res://scripts/ui/cook_together.gd").call("current")

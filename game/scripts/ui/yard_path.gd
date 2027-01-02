@@ -8,7 +8,7 @@ extends PlayBox
 ## Herda da `PlayBox` para valer tudo o que já olha `PlayBox.current()` (avisos, guia, câmera, abas).
 
 const TALL := 640.0               # altura da caixa (encolhe em tela baixa)
-const FOOT := 78.0                # barra de baixo
+const FOOT := ScreenBar.TALL                # barra de baixo
 const FRAME := 0.27               # escala da moldura de madeira (peça de 1056 px)
 const VIEW := 19.0                # onde a pintura começa, debaixo da madeira
 const HEAD := 34.0                # onde o cabeçalho termina, por cima da pintura
@@ -220,24 +220,23 @@ func _make_foot() -> void:
 	var bar := _plain("PathBar", Rect2(0, _high, WIDTH, FOOT), _box)
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	var wide := _host.size.x + 24.0
-	var board := SeedBox.pic(bar, HomeUi.tex("tabbar"), Rect2((WIDTH - wide) / 2.0, 0, wide, 112), "Board")
+	var board := SeedBox.pic(bar, HomeUi.tex("tabbar"), Rect2((WIDTH - wide) / 2.0, 0, wide, FOOT), "Board")
 	board.stretch_mode = TextureRect.STRETCH_SCALE
 	var list: Array[Array] = [
 		["PathTab", "Caminho", ART + "icon_path.png", _show_progress.bind(false)],
 		["ProgressTab", "Progresso", ART + "icon_stars.png", _show_progress.bind(true)],
 		["CloseBox", "Sair", KitchenPanel.KDIR + "tab_out.png", close]]
 	for i in list.size():
-		var x := WIDTH / 2.0 + (i - 1) * 104.0 - KitchenPanel.TAB_W / 2.0
-		var one := _bare(str(list[i][0]), Rect2(x, 3, KitchenPanel.TAB_W, 74), bar, list[i][3])
+		var one := _bare(str(list[i][0]), Rect2(0, 0, 84, 100), bar, list[i][3])
 		_tabs[str(list[i][0])] = KitchenPanel.tab_face(one, {"id": "path", "text": list[i][1], "icon": list[i][2]})
+	ScreenBar.place(_tabs.values().map(func(one: Dictionary) -> ScreenTab: return one.tab), WIDTH)
 	_mark_tabs(false)
 
 
 func _mark_tabs(progress: bool) -> void:
 	for id: String in _tabs:
 		var chosen := id == ("ProgressTab" if progress else "PathTab")
-		(_tabs[id].on as Control).visible = chosen
-		(_tabs[id].off as Control).visible = not chosen
+		(_tabs[id].tab as ScreenTab).set_on(chosen, true)
 		if not Motion.reduced and chosen and is_inside_tree():
 			var icon := _tabs[id].icon as Control
 			icon.scale = Vector2.ONE * 0.8

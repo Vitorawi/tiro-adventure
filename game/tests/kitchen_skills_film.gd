@@ -38,7 +38,7 @@ func _run() -> void:
 	# 1. Cozinhar põe na fila (o tempo corre) e dá o ponto que faltava: chega a habilidade nova.
 	await tap(find("QueueButton"))
 	await wait(3.2)
-	await tap(main.find_child("GoldNotice", true, false).find_child("StepOpen", true, false) as Control)
+	await tap(main.find_child("TopNotice", true, false).find_child("StepOpen", true, false) as Control)
 	await wait(4.2)
 	# 2. Uma lá da frente, uma que já tem, e o "Ganhe" que leva a cozinhar.
 	await tap(find("Skill_light_hand"))

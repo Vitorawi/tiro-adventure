@@ -195,7 +195,6 @@ func _notices() -> void:
 	await frames()
 	check(notice.text_on_screen() == "As cenouras cresceram!" and notice.node_on_screen() == step(), "o aviso sai na faixa")
 	check(text.text.replace("\n", " ") == "As cenouras cresceram!" and not part("StripTag").visible and not part("StepGo").visible, "a faixa vira: sem nome nem botão")
-	check(not (main.get_node("Toast") as Control).visible, "nada embaixo")
 	notice.finish_current()
 	await frames()
 	check(text.text == phrase and part("StepGo").visible and notice.text_on_screen() == "", "depois volta ao passo")
@@ -219,7 +218,7 @@ func _notices() -> void:
 	step().pressed.emit()
 	await frames()
 	check(opened.size() == 1 and notice.showing() == "", "tocar no aviso chama a ação dele")
-	# Na Mochila também sai na faixa do alto (a faixa do espaço dá lugar a ele); com folha aberta, embaixo.
+	# Na Mochila também sai na faixa do alto (a faixa do espaço dá lugar a ele); com folha aberta, na faixa por cima.
 	main.call("show_screen", &"bag")
 	await frames()
 	notice.notify("info", "Na mochila")
@@ -236,7 +235,7 @@ func _notices() -> void:
 	content.custom_minimum_size.y = 120.0
 	events.emit_signal("sheet_requested", "Folha", content)
 	await frames(8)
-	check(notice.node_on_screen() == main.get_node("Toast") and notice.text_on_screen() == "Antes da folha", "abriu a folha: o aviso desce")
+	check((notice.node_on_screen() as Control).get_global_rect().position.y < 100.0 and notice.text_on_screen() == "Antes da folha", "abriu a folha: o aviso continua no alto")
 	notice.finish_current()
 	events.emit_signal("sheet_close_requested")
 	await frames(8)

@@ -31,12 +31,9 @@ func pause(seconds: float = 0.25) -> void:
 func shot(name: String) -> void:
 	if not screenshots:
 		return
-	var toast := main.find_child("Toast", true, false) as Control
-	var show_toast := toast.visible
-	toast.hide()
+	main.get("_notice").finish_current()
 	await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
-	toast.visible = show_toast
 	var folder := ProjectSettings.globalize_path("res://../build/screenshots/e10_cart")
 	DirAccess.make_dir_recursive_absolute(folder)
 	check(frame.save_png(folder.path_join("%dx%d_%s.png" % [frame.get_width(), frame.get_height(), name])) == OK, "captura " + name)

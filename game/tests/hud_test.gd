@@ -82,28 +82,16 @@ func _numbers() -> void:
 
 
 func _toast() -> void:
-	var toast: Control = main.get_node("Toast")
-	var text: Label = main.find_child("ToastText", true, false)
 	var notice: Object = main.get("_notice")
-	main.get("_hud").next_step.notices_here = false  # o aviso de baixo: quando a faixa do alto não pode falar
+	main.get("_hud").next_step.notices_here = false  # a faixa da home não pode falar: entra a que flutua, igual
 	root.get_node("Events").emit_signal("toast_requested", "Primeiro aviso")
 	root.get_node("Events").emit_signal("toast_requested", "Segundo aviso")
-	await process_frame
-	check(toast.visible and text.text == "Segundo aviso" and notice.queued() == 0, "dois avisos seguidos: o novo troca o da tela, sem fila")
-	check(not main.find_child("ToastIcon", true, false).visible, "aviso comum sem ícone")
-	await create_timer(0.4).timeout  # termina a subida do aviso
-	var tab_top: float = main.size.y + (main.get("_tab_art") as Control).offset_top
-	check(toast.get_global_rect().end.y <= tab_top and toast.get_global_rect().end.y >= tab_top - 24.0, "aviso fica logo acima da barra de abas (fim %f, abas %f)" % [toast.get_global_rect().end.y, tab_top])
-	check(toast.size.x <= 300.5 and toast.size.y >= 44.0, "aviso com até 300 px de largura e 44 de altura")
-	var middle := toast.position.x + toast.size.x / 2.0
-	check(absf(middle - main.size.x / 2.0) < 2.0, "aviso centralizado")
+	await create_timer(0.5).timeout
+	var strip: Control = notice.node_on_screen()
+	check(strip != null and strip.is_visible_in_tree() and notice.text_on_screen() == "Segundo aviso" and notice.queued() == 0, "dois avisos seguidos: o novo troca o da tela, sem fila")
+	check(strip.get_global_rect().position.y >= 0.0 and strip.get_global_rect().end.y < 160.0, "aviso sempre no alto (%s)" % str(strip.get_global_rect()))
+	check(absf(strip.get_global_rect().get_center().x - main.size.x / 2.0) < 4.0, "aviso centralizado")
 	notice.finish_current()
-	root.get_node("Events").emit_signal("toast_requested", "Missão concluída! Próximo: um texto bem comprido para quebrar em duas linhas no celular")
-	await process_frame
-	check(main.find_child("ToastIcon", true, false).visible, "Missão concluída leva o ícone de check")
-	check(toast.size.x <= 320.0 and toast.size.y <= 90.0, "aviso comprido quebra em até duas linhas (%s)" % str(toast.size))
-	notice.finish_current()
-	toast.hide()
 	main.get("_hud").next_step.notices_here = true
 
 

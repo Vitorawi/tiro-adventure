@@ -231,6 +231,10 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 		return _base(str(goal.get("label", "Lendas")), "Pesca nível 5: um vulto enorme aparece às vezes, uma vez por dia. Use massa de milho ou isca artificial.", Places.goal_target(goal), "Ir")
 	if type == "stat" and (key == "fish" or key.begins_with("fish:") or key.begins_with("fish_")):
 		return _base(str(goal.get("label", "Pescar")), "Na lagoa do Sítio: leve a isca até o peixe e siga a patinha dourada.", Places.goal_target(goal), "Ir")
+	if type == "stat" and key.begins_with("buy:") and Database.progression.shop_items.has(key.trim_prefix("buy:")):
+		# A chave é o pacote da loja: mostra o nome dele ("Semente de abóbora"), nunca o código.
+		var pack: String = key.trim_prefix("buy:")
+		return describe("shop", pack, 1, trail)
 	if type == "stat" and key.begins_with("bought:"):
 		return _base(str(goal.get("label", "Comprar")), "Comprar na banca da vovó: aba Comprar, escolha o pacote e toque em Comprar.", Places.goal_target(goal), "Ir")
 	match type:
@@ -382,6 +386,8 @@ static func _need(kind: String, id: String, amount: int) -> Dictionary:
 			if id.begins_with("leash_walk:"):
 				var route := id.trim_prefix("leash_walk:")
 				label = "Passear junto: " + str(Database.walks.walks.get(route, {}).get("name", route))
+			elif Database.progression.shop_items.has(id.trim_prefix("buy:")):
+				label = str(Database.progression.shop_items[id.trim_prefix("buy:")].name)
 	return {"kind": kind, "id": id, "amount": amount, "have": have, "label": label}
 
 
@@ -660,6 +666,9 @@ static func need_icon(need: Dictionary) -> Texture2D:
 			return icon_for("growth", id)
 		"courage":
 			return UiKit.ui_icon("tab_pet")
+		"stat":
+			if Database.progression.shop_items.has(id.trim_prefix("buy:")):
+				return UiKit.ui_icon(str(Database.progression.shop_items[id.trim_prefix("buy:")].get("icon", "tab_tasks")))
 	return UiKit.ui_icon("tab_tasks")
 
 

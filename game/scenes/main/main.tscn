@@ -179,37 +179,3 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_update")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_update")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
 text = "Nova versão! Tocar para atualizar"
-
-[node name="Toast" type="PanelContainer" parent="."]
-unique_name_in_owner = true
-visible = false
-z_index = 12
-layout_mode = 0
-offset_top = -40.0
-mouse_filter = 2
-theme_type_variation = &"PillPanel"
-
-[node name="Row" type="HBoxContainer" parent="Toast"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="ToastIcon" type="TextureRect" parent="Toast/Row"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(32, 32)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="ToastText" type="Label" parent="Toast/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_type_variation = &"StrongLabel"
-vertical_alignment = 1
-autowrap_mode = 3
-max_lines_visible = 2

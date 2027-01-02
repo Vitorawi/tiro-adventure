@@ -6,7 +6,7 @@ extends Control
 
 const WIDE := 360.0
 const MIN_TALL := 560.0
-const BAR := 74.0
+const BAR := ScreenBar.TALL
 const KEY := "notebook"
 const TABS := [["mundo", "Mundo", "part_book.png"], ["tiro", "Tiro", "part_tiro.png"], ["ajuda", "Ajuda", "part_help.png"], ["sair", "Sair", ""]]
 const GROUPS: Array[String] = ["truques", "roupas", "medalhas", "diario"]
@@ -374,43 +374,23 @@ func _build_reader_tap() -> void:
 
 
 func _build_bar(tall: float) -> void:
+	var tall_bar := ScreenBar.tall(_v.x)
 	_bar = NotebookKit.group(_canvas, "Bar", Rect2(0, tall - BAR, _v.x, BAR))
-	var wood := NotebookKit.fill(_bar, HomeUi.tex("tabbar"), Rect2(-3, -4, _v.x + 6.0, 112), "Board")
-	wood.stretch_mode = TextureRect.STRETCH_SCALE
-	var step := (minf(_v.x, 420.0) - 16.0) / 4.0
-	var from := (_v.x - step * 4.0) / 2.0
-	for i in 4:
-		var id := str(TABS[i][0])
-		var button := NotebookKit.tap(_bar, "Tab_" + id, Rect2(from + i * step + (step - 78.0) / 2.0, 0, 78, BAR), _on_tab.bind(id))
+	ScreenBar.art(_bar).size = Vector2(_v.x, tall_bar)
+	var faces: Array = []
+	for row: Array in TABS:
+		var id := str(row[0])
+		var button := NotebookKit.tap(_bar, "Tab_" + id, Rect2(0, 0, 84, 100), _on_tab.bind(id))
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
-		var disc := NotebookKit.group(button, "Disc", Rect2(12, -6, 54, 54))
-		disc.pivot_offset = Vector2(27, 27)
-		NotebookKit.fill(disc, _disc_art(false), Rect2(0, 0, 54, 54), "Off")
-		NotebookKit.fill(disc, _disc_art(true), Rect2(-6.5, -5.5, 67, 66), "On")
-		var icon := KitchenFx.art("res://assets/sprites/ui/kitchen/tab_out.png") if id == "sair" else NotebookKit.art(str(TABS[i][2]))
-		NotebookKit.pic(disc, icon, Rect2(7.5, 7.5, 39, 39), "Icon")
-		HomeUi.text(button, str(TABS[i][1]), Rect2(-8, 46, 94, 18), 14, NotebookKit.CREAM, Color("2c0f02"), 5, "Caption")
+		var icon := KitchenFx.art(ScreenBar.OUT) if id == "sair" else NotebookKit.art(str(row[2]))
+		faces.append(ScreenBar.tab(button, str(row[1]), icon))
+	ScreenBar.place(faces, _v.x)
 	_mark_tab(false)
-
-
-static func _disc_art(on: bool) -> Texture2D:
-	return KitchenFx.art("res://assets/sprites/ui/recipe_book/rb_tab%s.png" % ("_on" if on else ""))
 
 
 func _mark_tab(animate: bool) -> void:
 	for row: Array in TABS:
-		var disc := _bar.get_node("Tab_%s/Disc" % row[0]) as Control
-		var on := str(row[0]) == tab
-		(disc.get_node("On") as Control).visible = on
-		(disc.get_node("Off") as Control).visible = not on
-		var big := Vector2.ONE * (1.1 if on else 1.0)
-		var y := -8.0 if on else -6.0
-		if animate and not Motion.reduced:
-			NotebookKit.ease_to(disc, "scale", big, 0.32, NotebookKit.SPRING)
-			NotebookKit.ease_to(disc, "position:y", y, 0.32, NotebookKit.SPRING)
-		else:
-			disc.scale = big
-			disc.position.y = y
+		(_bar.get_node("Tab_%s/Face" % row[0]) as ScreenTab).set_on(str(row[0]) == tab, animate)
 
 
 func _sync_tray(animate: bool) -> void:
@@ -832,7 +812,7 @@ func _on_tab(id: String) -> void:
 	if _busy or closing:
 		return
 	if id == "sair":
-		NotebookKit.squash(_bar.get_node("Tab_sair/Disc") as Control)
+		NotebookKit.squash(_bar.get_node("Tab_sair") as Control)
 		close()
 		return
 	if id == tab and id == "mundo":

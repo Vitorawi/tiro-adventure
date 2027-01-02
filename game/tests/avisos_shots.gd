@@ -114,8 +114,8 @@ func _run() -> void:
 	await _clear()
 	notice.call("notify", "error", "Silo sem espaço: abra lugar para Morango ×1")
 	await _shot("h_erro_embaixo", 0.55)
-	var toast := main.get_node("Toast") as Control
-	_check(toast.visible and toast.get_global_rect().position.y >= HUD_HEIGHT, "erro fora do lugar")
+	var toast := notice.call("node_on_screen") as Control
+	_check(toast.visible and toast.get_global_rect().end.y < 160.0, "erro fora do lugar")
 	await _clear()
 	# 8. conquista dourada
 	main.call("_chef_notice", 1)

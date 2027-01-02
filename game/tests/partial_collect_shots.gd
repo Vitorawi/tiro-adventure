@@ -73,7 +73,7 @@ func _hide_modals() -> void:
 	if is_instance_valid(intro) and (intro as Node).is_inside_tree():
 		(intro as Node).queue_free()
 	main.set("_modal_queue", [] as Array[Callable])
-	for hidden_name: String in ["Notice", "Toast", "MomentNotice"]:
+	for hidden_name: String in ["Notice", "TopNotice", "MomentNotice"]:
 		var extra := main.find_child(hidden_name, true, false) as CanvasItem
 		if extra:
 			extra.hide()
