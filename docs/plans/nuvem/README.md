@@ -18,3 +18,4 @@ Ação de 9 ms sem diferença com a nuvem ligada; batida de 1 s 0,007 ms; guarda
 
 ## Falta
 1. OK do Vitor para ligar no TestFlight (`enabled.dev`) e medir no iPhone. 2. Telas de conta, no padrão de telas. 3. Domínio e plano pago para o e-mail. 4. Texto de privacidade (crianças). 5. Servidor prod. 6. Com muitos jogadores, mandar `passos` para o Basin/R2 e deixar só os resumos no D1.
+7. Visitante que fica 180 dias sem abrir perde a entrada e o jogo dele passa a ser recusado (`jogo_de_outra_conta`): decidir antes do público (prazo maior ou número novo de jogo).
