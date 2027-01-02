@@ -82,9 +82,17 @@ var _zoom := 0.5
 
 ## Um cachorro com os pés no chão da sala. `height` = altura dele sentado, igual em toda pose.
 class Pup extends Node2D:
-	const POSES := ["idle_0", "idle_1", "joy", "turn", "look_up", "puzzled", "chew", "run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7",
-		"sit_0", "sit_1", "sit_2", "sit_3", "sit_4", "sit_5", "sit_6", "sit_7", "spin_0", "spin_1", "spin_2", "spin_3", "spin_4", "spin_5", "spin_6", "spin_7",
-		"talk_0", "talk_2", "talk_3", "talk_5", "paw_0", "paw_1", "paw_2", "paw_3", "paw_4", "paw_5"]
+	const POSES := ["joy", "turn", "look_up", "puzzled", "chew", "run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7", "sit_0", "sit_6",
+		"spin_0", "spin_1", "spin_2", "spin_3", "spin_4", "spin_5", "spin_6", "spin_7", "talk_0", "talk_2", "talk_3", "paw_0", "paw_2", "paw_3", "paw_4", "paw_5"]
+	const PLANTED := preload("res://assets/shaders/dog_planted.gdshader")
+	## Cada pose sentada foi desenhada à parte: quanto andar de lado (em alturas dele) para as patas caírem no lugar das da
+	## `sit_0`. Sem isto ele escorrega a cada troca. Medido casando as patas da frente dos desenhos.
+	const SHIFT := {"look_up": -0.064, "puzzled": 0.009, "chew": 0.009, "sit_6": -0.003, "paw_0": -0.012, "paw_2": -0.012, "paw_3": -0.015, "paw_4": -0.012, "paw_5": -0.018,
+		"talk_0": -0.012, "talk_2": -0.006, "talk_3": 0.012}
+	const TALL := {"sit_6": 1.042}  # a piscada foi desenhada mais baixa que a `sit_0`
+	const TAILS := ["sit_0", "sit_6", "talk_0", "talk_2", "talk_3"]
+	const STRIDE := 300.0           # chão que um ciclo de corrida cobre
+	const BLINK := Vector2(2.3, 0.12)
 
 	var art := Sprite2D.new()
 	var height := 200.0
@@ -95,9 +103,17 @@ class Pup extends Node2D:
 	var frames: Array = []  # nomes das poses em cartaz
 	var fps := 8.0
 	var loop := true
+	var wagging := 0.0      # 0..1: o quanto o rabo abana
+	var running := false    # o passo segue o chão andado
+	var _wag := 0.0
+	var _ran := 0.0
+	var _last := Vector2.ZERO
+	var _paint := ShaderMaterial.new()
 	var _time := 0.0
 	var _foot := Vector2.ZERO
 	var _unit := 1.0
+	var _shift := 0.0
+	var _tall := 1.0
 	var _shadow := Node2D.new()
 	var _kept: Dictionary = {}  # desenhos já abertos: a cena não relê o arquivo a cada quadro
 
@@ -117,10 +133,11 @@ class Pup extends Node2D:
 	func dress(def: Dictionary) -> void:
 		drawn = str(def.body) == "puppy"
 		if drawn:
-			art.material = null
+			_paint.shader = PLANTED
+			art.material = _paint
 			for pose_id: String in POSES:
 				_kept[pose_id] = DogArt.pose(pose_id)
-			play(["sit_0"])
+			rest()
 			return
 		frames = []
 		art.texture = DogLook.pose_texture(str(def.body))
@@ -134,10 +151,21 @@ class Pup extends Node2D:
 		material.set_shader_parameter("coat", float(def.coat))
 		art.material = material
 
+	## Sentado e firme: um desenho só, que respira, pisca e abana o rabo.
+	func rest() -> void:
+		play(["sit_0"])
+
+	func run() -> void:
+		play(["run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7"])
+		running = drawn
+		_ran = 0.0
+		_last = position
+
 	func play(names: Array, speed: float = 8.0, again: bool = true) -> void:
 		if not drawn:
 			return
 		frames = names
+		running = false
 		fps = speed
 		loop = again
 		_time = 0.0
@@ -148,15 +176,34 @@ class Pup extends Node2D:
 		art.texture = _kept[pose_id]
 		_foot = DogArt.pose_point(pose_id, "foot")
 		_unit = DogArt.pose_scale(pose_id, 1.0)
+		_shift = float(SHIFT.get(pose_id, 0.0))
+		_tall = float(TALL.get(pose_id, 1.0))
 
 	func _process(delta: float) -> void:
 		_time += delta
-		if frames.size() > 1:
+		if running:
+			_ran += position.distance_to(_last)
+			_last = position
+			_show(str(frames[int(_ran / STRIDE * frames.size()) % frames.size()]))
+		elif frames.size() > 1:
 			var at := int(_time * fps)
 			_show(str(frames[at % frames.size() if loop else mini(at, frames.size() - 1)]))
-		var air := 1.0 + 0.014 * sin(_time * 4.2) * breathe
-		art.scale = Vector2(height * _unit * squash.x / air, height * _unit * squash.y * air)
-		art.position = -_foot * art.scale - Vector2(0, lift)
+		elif frames == ["sit_0"]:
+			_show("sit_6" if breathe > 0.0 and fmod(_time, BLINK.x) > BLINK.x - BLINK.y else "sit_0")
+		var air := 1.0 + 0.014 * sin(_time * 3.2) * breathe
+		if drawn:
+			var size := height * _unit
+			_wag = move_toward(_wag, wagging if frames.size() > 0 and TAILS.has(frames[0]) else 0.0, delta * 4.0)
+			art.scale = Vector2.ONE * size
+			art.position = -_foot * size + Vector2(_shift * height, -lift)
+			_paint.set_shader_parameter("foot", _foot)
+			_paint.set_shader_parameter("unit", _unit)
+			_paint.set_shader_parameter("tall", squash.y * air * _tall)
+			_paint.set_shader_parameter("wide", squash.x)
+			_paint.set_shader_parameter("wag", 0.13 * _wag * sin(_time * 11.0))
+		else:
+			art.scale = Vector2(height * _unit * squash.x, height * _unit * squash.y * air)
+			art.position = -_foot * art.scale - Vector2(0, lift)
 		_shadow.queue_redraw()
 
 
@@ -457,7 +504,8 @@ func _step_intro() -> void:
 	_zoom = 0.50 * _k
 	_scene.modulate.a = 0.0
 	_tween().tween_property(_scene, "modulate:a", 1.0, 0.4)
-	_dog.play(["idle_0", "idle_1"], 3.0)
+	_dog.rest()
+	_dog.wagging = 1.0
 	_look(Vector2(480, 1500), 0.53, 1.5)
 	_say("come")
 	_tween().tween_property(_hint, "modulate:a", 1.0, 0.4).set_delay(1.4)
@@ -473,17 +521,18 @@ func _step_intro() -> void:
 	_hop(46.0, 0.34)
 	_dog.play(["joy"])
 	await _wait(0.34)
-	_dog.play(["idle_0"])
-	await _wait(0.2)
+	_dog.rest()
+	_squash(0.92, 0.3)
+	await _wait(0.25)
 
 
-## Corre do tapete até a régua, derrapa, vira e senta.
+## Corre do tapete até a régua, vira e senta.
 func _step_walk() -> void:
 	stage_name = "walk"
 	_look(Vector2(735, 1410), 0.66, 1.35)
 	_dog.breathe = 0.0
-	_dog.play(["run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7"], 15.0)
-	_tween().tween_property(_dog, "position", DOOR - Vector2(20, 0), 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_dog.run()
+	_tween().tween_property(_dog, "position", DOOR, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not _dog.drawn:
 		for i in 3:
 			_hop(34.0, 0.3, i * 0.33)
@@ -491,12 +540,11 @@ func _step_walk() -> void:
 		_dust(0.12 + i * 0.17, RUG.lerp(DOOR, 0.06 + i * 0.19))
 	await _wait(1.0)
 	_dog.play(["turn"])
-	_tween().tween_property(_dog, "position", DOOR, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	_dust(0.0, DOOR + Vector2(40, 0))
-	await _wait(0.22)
+	await _wait(0.14)
 	_dog.breathe = 1.0
-	_dog.play(["sit_0", "sit_1", "sit_2", "sit_3", "sit_4", "sit_5", "sit_6", "sit_7"], 7.0)
-	_squash(0.84, 0.3)
+	_dog.rest()
+	_squash(0.9, 0.3)
 	Haptics.tap()
 	await _wait(0.3)
 
@@ -525,8 +573,7 @@ func _step_mark_new() -> void:
 
 func _step_hold() -> void:
 	stage_name = "hold"
-	_dog.play(["talk_0", "talk_2", "talk_3", "talk_5", "talk_3", "talk_0"], 10.0, false)
-	_hop(40.0, 0.36)
+	_bark()
 	_hearts(5)
 	await _wait(0.95)
 
@@ -583,7 +630,7 @@ func _place_tag(key: String, label: String) -> void:
 	pop.tween_property(tag, "rotation", 0.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
-## Ele cresce na frente da régua: três estirões, cada um maior, com a luz subindo junto.
+## Ele cresce na frente da régua: uma subida só, lisa, com a luz subindo junto.
 func _step_grow() -> void:
 	stage_name = "glow"
 	_say("glow")
@@ -602,22 +649,28 @@ func _step_grow() -> void:
 	if str(_before.body) != str(_after.body):
 		await _switch_body()
 	else:
-		for step: Array in [[0.3, 0.46], [0.62, 0.46], [1.0, 0.0]]:
-			_level_to(float(step[0]), 0.34)
-			_stretch(1.15, 0.5)
+		# Encolhe um tiquinho, e sobe de uma vez só, devagar e liso, com as patas no mesmo lugar.
+		_tween().tween_property(_dog, "squash", Vector2(1.04, 0.93), 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		await _wait(0.2)
+		if _skip: return
+		_level_to(1.0, 1.15)
+		var rise := _tween()
+		rise.tween_property(_dog, "squash", Vector2(0.98, 1.05), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		rise.tween_property(_dog, "squash", Vector2.ONE, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		for i in 3:
 			_ring()
 			Haptics.tap()
-			await _wait(0.12 if float(step[1]) == 0.0 else float(step[1]))
+			await _wait(0.38)
 			if _skip: return
-	# O último estirão é um salto: gira no ar e cai sentado, já do tamanho novo.
+	# No fim, um salto de alegria: gira no ar e cai sentado, já do tamanho novo.
 	_dog.breathe = 0.0
 	_hop(150.0, 0.62)
 	_dog.play(["spin_0", "spin_1", "spin_2", "spin_3", "spin_4", "spin_5", "spin_6", "spin_7"], 13.0, false)
 	await _wait(0.62)
 	if _skip: return
 	_dog.breathe = 1.0
-	_dog.play(["sit_0", "sit_6", "sit_7"], 5.0, false)
-	_squash(0.78, 0.5)
+	_dog.rest()
+	_squash(0.88, 0.3)
 	_dust(0.0, DOOR + Vector2(90, 0))
 	_dust(0.0, DOOR - Vector2(90, 0))
 	Haptics.success()
@@ -630,7 +683,7 @@ func _level_to(value: float, seconds: float) -> void:
 	var from := _level
 	_tween().tween_method(func(t: float) -> void:
 		_level = lerpf(from, value, t)
-		_dog.height = lerpf(SIZE_OLD, SIZE_NEW, _level), 0.0, 1.0, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_dog.height = lerpf(SIZE_OLD, SIZE_NEW, _level), 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Corpos diferentes: silhuetas claras alternam dentro da luz, no máximo três por segundo.
@@ -661,18 +714,15 @@ func _hop(high: float, seconds: float, late: float = 0.0) -> void:
 	_tween().tween_method(func(t: float) -> void: _dog.lift = high * 4.0 * t * (1.0 - t), 0.0, 1.0, seconds).set_delay(late)
 
 
-## Achata e volta com mola.
+## Achata ao pousar e volta uma vez só, sem ficar balançando.
 func _squash(low: float, seconds: float) -> void:
-	_dog.squash = Vector2(2.0 - low, low)
-	_tween().tween_property(_dog, "squash", Vector2.ONE, seconds * 2.0).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_dog.squash = Vector2(1.0 + (1.0 - low) * 0.5, low)
+	_tween().tween_property(_dog, "squash", Vector2.ONE, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Estica para cima e volta com mola.
-func _stretch(high: float, seconds: float) -> void:
-	var tween := _tween()
-	tween.tween_property(_dog, "squash", Vector2(1.1, 0.88), 0.09)
-	tween.tween_property(_dog, "squash", Vector2(0.92, high), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_dog, "squash", Vector2.ONE, seconds).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+## Um latido, sentado no lugar.
+func _bark() -> void:
+	_dog.play(["talk_0", "talk_2", "talk_3", "talk_3", "talk_3", "talk_2", "talk_0", "sit_0"], 11.0, false)
 
 
 func _dust(late: float, at: Vector2) -> void:
@@ -923,22 +973,24 @@ func _party() -> void:
 				"color": CONFETTI[i % CONFETTI.size()], "spin": randf_range(-4, 4), "tilt": randf() * TAU, "life": randf_range(1.6, 2.4)})
 
 
-## A foto não para: ele abana o rabo, dá a patinha e late de vez em quando.
+## A foto não para: sentado no lugar, ele respira, pisca e abana o rabo; de vez em quando dá a patinha ou late.
 func _live_photo(turn: int) -> void:
-	var sit := ["sit_0", "sit_1", "sit_2", "sit_3", "sit_4", "sit_5", "sit_6", "sit_7"]
-	var acts := [[["paw_0", "paw_1", "paw_2", "paw_3", "paw_4", "paw_5", "paw_4", "paw_5", "paw_4", "paw_3", "paw_2", "paw_1"], 9.0, 1.33],
-		[["talk_0", "talk_2", "talk_3", "talk_5", "talk_3", "talk_2"], 9.0, 0.67]]
+	var paw := ["paw_0", "paw_2", "paw_3", "paw_4", "paw_4", "paw_4", "paw_5", "paw_5", "paw_4", "paw_4", "paw_5", "paw_5", "paw_4", "paw_4", "paw_3", "paw_2", "paw_0", "sit_0"]
 	var index := 0
 	while turn == _turn and is_instance_valid(_dog):
-		_dog.play(sit, 7.0)
-		await get_tree().create_timer(1.1 if index == 0 else 2.6).timeout
+		_dog.rest()
+		_dog.wagging = 1.0
+		await get_tree().create_timer(1.3 if index == 0 else 3.2).timeout
 		if turn != _turn: return
-		var act: Array = acts[index % 2]
-		_dog.play(act[0], float(act[1]), false)
+		_dog.wagging = 0.0
+		await get_tree().create_timer(0.25).timeout
+		if turn != _turn: return
 		if index % 2:
-			_hop(26.0, 0.34)
+			_bark()
+		else:
+			_dog.play(paw, 11.0, false)
 		_hearts(2)
-		await get_tree().create_timer(float(act[2])).timeout
+		await get_tree().create_timer(0.75 if index % 2 else 1.65).timeout
 		index += 1
 
 

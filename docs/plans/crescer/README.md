@@ -40,7 +40,7 @@ imagem grande brigando com os ícones e, depois, a versão lisa demais. O que va
 O balão das Patinhas tem dois caminhos: a comida e a faixa das estrelas (15 = 1 dia, provisório). As estrelas voam até as patinhas e a conta sobe ali mesmo. O total de estrelas nunca desce.
 
 ### Cerimônia (02/01/2027)
-Do Crescer! até a lista nova: a sala da régua, ele corre até o batente, a marca, a luz, o crescimento em três estirões com giro, a
+Do Crescer! até a lista nova: a sala da régua, ele corre até o batente, a marca, a luz, o crescimento numa subida só, com giro no fim, a
 marca nova e a fita dourada que mostra quanto subiu. A sala vira a foto viva da caixa "Cresceu!". Capricho só em Recém-chegado para
 Filhotinho; as outras fases esperam as poses (`Pup.dress` em `growth_ceremony.gd`).
 
