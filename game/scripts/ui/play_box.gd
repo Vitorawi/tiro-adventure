@@ -6,8 +6,7 @@ extends Control
 ## (`TrickUi.open_nina()`). Desenho e números em docs/plans/menu_brincar/README.md.
 
 const WIDTH := 352.0
-const HEIGHT := 318.0
-const BOTTOM := 6.0
+const HEIGHT := 318.0 + PopBox.HEAD
 const SLOP := 12.0
 const PULL := 60.0                # puxou isto para baixo: fecha
 const KEY := "play_box"
@@ -132,7 +131,7 @@ func _build(shell: Control) -> void:
 		var card := PlayCard.new()
 		_box.add_child(card)
 		card.setup(list[i], str(list[i].reason), i)
-		card.position = Vector2(12.0 + (i % 2) * 168.0, 32.0 + (i / 2) * 142.0)
+		card.position = Vector2(12.0 + (i % 2) * 168.0, 23.0 + PopBox.HEAD + (i / 2) * 142.0)
 		card.set_meta("home", card.position)
 		card.visible = false
 		card.button_down.connect(_squeeze.bind(card, true))
@@ -141,14 +140,13 @@ func _build(shell: Control) -> void:
 		_cards.append(card)
 		for path in card.art_paths():
 			_pending.append([card, path])
-	title(_box, str(MENUS[kind].title), WIDTH / 2.0 - (0.0 if kind == "stage" else 12.0))
+	PopBox.heading(_box, str(MENUS[kind].title), Vector2(96.0 if kind == "stage" else 44.0, WIDTH - 44.0))
 	_make_close()
 	if kind == "stage":
 		_make_cookies()
 	_main = _host if _host.has_method("set_row2_blocker") else null
 	if _main != null:
 		_main.call("set_row2_blocker", KEY, true)
-		_main.call("set_tabs_down", true)
 	_look(true)
 	_host.resized.connect(_on_resized)
 	Events.sheet_requested.connect(_on_sheet)
@@ -158,7 +156,9 @@ func _build(shell: Control) -> void:
 		while not _pending.is_empty():
 			_load_next()
 	else:
-		_box.position.y = _host.size.y + 24.0
+		_box.position.y = _rest_y + 90.0
+		_box.modulate.a = 0.0
+		create_tween().tween_property(_box, "modulate:a", 1.0, 0.14)
 		_slide_to(_rest_y, 0.32, true)
 
 
@@ -208,7 +208,7 @@ static func asked_trick() -> String:
 
 
 func _place() -> void:
-	_rest_y = _host.size.y - BOTTOM - HEIGHT
+	_rest_y = PopBox.tabs_top(_host) - PopBox.LIFT - HEIGHT
 	_box.position = Vector2(roundf((_host.size.x - WIDTH) / 2.0), _rest_y)
 	if _nina != null:
 		_nina.follow(_box.position, 0.0)
@@ -288,10 +288,10 @@ func _make_close() -> void:
 	button.focus_mode = Control.FOCUS_NONE
 	for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(phase, StyleBoxEmpty.new())
-	button.position = Vector2(308, -22)
+	button.position = PopBox.close_at(WIDTH)
 	button.size = Vector2(48, 48)
 	button.pivot_offset = button.size / 2.0
-	SeedBox.pic(button, SeedBox.art("close"), Rect2(6, 4, 40, 40), "Picture")
+	SeedBox.pic(button, SeedBox.art("close"), Rect2(4, 4, 40, 40), "Picture")
 	button.button_down.connect(func() -> void: button.scale = Vector2.ONE * 0.9)
 	button.button_up.connect(func() -> void: button.scale = Vector2.ONE)
 	button.pressed.connect(close)
@@ -309,7 +309,7 @@ func _make_cookies() -> void:
 	button.set_meta("count", count)
 	for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(phase, StyleBoxEmpty.new())
-	button.position = Vector2(4, -24)
+	button.position = Vector2(10, 1)
 	button.size = Vector2(76, 50)
 	button.pivot_offset = button.size / 2.0
 	var pill := Panel.new()
@@ -468,7 +468,8 @@ func close(immediate: bool = false) -> void:
 	for button: Node in _box.find_children("*", "Button", true, false):
 		(button as Button).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slide_to(_host.size.y + 24.0, 0.2, false).tween_callback(queue_free)
+	create_tween().tween_property(_box, "modulate:a", 0.0, 0.18)
+	_slide_to(_box.position.y + 90.0, 0.2, false).tween_callback(queue_free)
 
 
 ## Devolve a tela como estava: faixa, abas, câmera e botões.
@@ -523,6 +524,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key != null and key.pressed and key.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		close()
+
+
+## A barra de abas continua à vista e recebendo o dedo.
+func _has_point(point: Vector2) -> bool:
+	return point.y < PopBox.tabs_top(_host) - 14.0 if is_instance_valid(_host) else true
 
 
 ## Tocar fora da caixa fecha.

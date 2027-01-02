@@ -12,6 +12,7 @@ var placeholder_height := 0.0
 var _more: Button
 var _more_icon: TextureRect
 signal layout_requested
+signal close_requested
 
 func _init() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -22,19 +23,29 @@ func _init() -> void:
 	art.name = "Art"
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(art)
-	var frame := StepCardUi.patch("frame", 42, 42)
-	frame.patch_margin_bottom = 72
-	frame.name = "Frame"
-	frame.scale = Vector2.ONE / 3.0
+	var frame := PopBox.wood("Frame")
 	art.add_child(frame)
-	art.resized.connect(func() -> void: frame.size = art.size.max(Vector2.ONE) * 3.0)
+	var title := HomeUi.text(art, "Brincar", Rect2(0, PopBox.TITLE_Y + 2.0, 10, PopBox.TITLE_H), PopBox.TITLE_PX, Palette.WOOD_INK)
+	title.name = "BoxTitle"
+	var cross := BagUi.plain_button(func() -> void: close_requested.emit())
+	cross.name = "CloseBox"
+	cross.size = Vector2.ONE * PopBox.CLOSE
+	PopBox.close_art(cross)
+	art.resized.connect(func() -> void:
+		frame.size = art.size
+		title.size.x = art.size.x
+		cross.position = PopBox.close_at(art.size.x))
 	var body := MarginContainer.new()
 	body.name = "Body"
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side: String in ["left", "right", "top"]:
-		body.add_theme_constant_override("margin_" + side, 20)
-	body.add_theme_constant_override("margin_bottom", 28)
+	for side: String in ["left", "right", "bottom"]:
+		body.add_theme_constant_override("margin_" + side, 26)
+	body.add_theme_constant_override("margin_top", 50)
 	add_child(body)
+	var over := Control.new()  # o X por cima de tudo
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(over)
+	over.add_child(cross)
 	scroll = ScrollContainer.new()
 	scroll.name = "FoodScroll"
 	scroll.set_meta("own_drag_scroll", true)  # o ícone é a pega de arrastar a comida; o gesto é do PetCareTray

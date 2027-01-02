@@ -6,14 +6,13 @@ extends Control
 ## para o vazio mais perto; de lado troca de página; para cima carrega a planta e semeia por onde o dedo passar.
 
 const WIDTH := 352.0
-const BOTTOM := 6.0
 const CARD := Vector2(94.0, 108.0)
 const GAP := 7.0
 const SIDE := 17.0
 const PER_PAGE := 6
 const PAGE := 3.0 * (94.0 + 7.0)
 const VIEW_X := 11.0
-const VIEW_Y := 10.0
+const VIEW_Y := 10.0 + PopBox.HEAD
 const VIEW_W := 330.0
 const TITLE := "O que vamos plantar?"
 const SLOP := 9.0
@@ -32,7 +31,7 @@ static var _last_page := 0
 ## Canteiros com semente voando até eles (vale mesmo depois de a caixa fechar).
 static var _held: Dictionary = {}
 
-var _title: Panel
+var _title: Label
 var room: RoomView
 var aim := -1
 var page := 0
@@ -140,13 +139,11 @@ func _build(first: int) -> void:
 	_main = _host if _host.has_method("set_row2_blocker") else null
 	if _main:
 		_main.call("set_row2_blocker", "seed_box", true)
-		if _main.has_method("set_tabs_down"):
-			_main.call("set_tabs_down", true)
 	_bar = _host.find_child("WorldBar", true, false) as CanvasItem
 	if _bar != null:
 		_bar_was = _bar.visible
 		_bar.visible = false
-	room.frame_plots(_host.global_position.y + Hud.ROW2_TOP, _host.global_position.y + _rest_y - 30.0)
+	room.frame_plots(_host.global_position.y + Hud.ROW2_TOP, _host.global_position.y + _rest_y - 10.0)
 	_host.resized.connect(_on_resized)
 	Events.state_changed.connect(_on_state_changed)
 	Events.sheet_requested.connect(_on_sheet)
@@ -303,28 +300,17 @@ func _make_box() -> void:
 	var count := _ids.size()
 	_pages = maxi(1, ceili(float(count) / PER_PAGE))
 	var two := count > 3
-	_height = 318.0 if _pages > 1 else (276.0 if two else 162.0)
-	_rest_y = _host.size.y - BOTTOM - _height
+	_height = (318.0 if _pages > 1 else (276.0 if two else 162.0)) + PopBox.HEAD
+	_rest_y = PopBox.tabs_top(_host) - PopBox.LIFT - _height
 	_box.size = Vector2(WIDTH, _height)
 	_box.position = Vector2(roundf((_host.size.x - WIDTH) / 2.0), _rest_y)
-	var shadow := Panel.new()
-	var shadow_style := _pill(INK, 32, INK, 0)
-	shadow_style.shadow_color = Color(0.2, 0.08, 0.02, 0.4)
-	shadow_style.shadow_size = 14
-	shadow_style.shadow_offset = Vector2(0, -3)
-	shadow.add_theme_stylebox_override("panel", shadow_style)
-	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shadow.position = Vector2(6, 6)
-	shadow.size = Vector2(WIDTH - 12.0, _height - 12.0)
-	_box.add_child(shadow)
-	var wood := pic(_box, art(_wood_file(count)), Rect2(0, 0, WIDTH, _height), "Wood")
-	wood.stretch_mode = TextureRect.STRETCH_SCALE
+	PlayBox.wood(_box)
 	_view = Control.new()
 	_view.name = "View"
 	_view.clip_contents = true
 	_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	_view.position = Vector2(VIEW_X, VIEW_Y)
-	_view.size = Vector2(VIEW_W, 246.0 if two else _height - 24.0)
+	_view.size = Vector2(VIEW_W, 246.0 if two else 138.0)
 	_view.gui_input.connect(_on_view_input)
 	_box.add_child(_view)
 	_track = Control.new()
@@ -339,16 +325,16 @@ func _make_box() -> void:
 		_track.add_child(card)
 		_cards[_ids[i]] = card
 	_make_title()
-	_prev = _make_round("PagePrev", load(CookV2.DIR + "cv_arrow.png") as Texture2D, Rect2(18, 255, 50, 48), Rect2(3, 2, 44, 44), func() -> void: turn(page - 1))
+	_prev = _make_round("PagePrev", load(CookV2.DIR + "cv_arrow.png") as Texture2D, Rect2(18, 255 + PopBox.HEAD, 50, 48), Rect2(3, 2, 44, 44), func() -> void: turn(page - 1))
 	for child: Node in _prev.get_children():
 		(child as TextureRect).flip_h = true
-	_next = _make_round("PageNext", load(CookV2.DIR + "cv_arrow.png") as Texture2D, Rect2(WIDTH - 68.0, 255, 50, 48), Rect2(3, 2, 44, 44), func() -> void: turn(page + 1))
+	_next = _make_round("PageNext", load(CookV2.DIR + "cv_arrow.png") as Texture2D, Rect2(WIDTH - 68.0, 255 + PopBox.HEAD, 50, 48), Rect2(3, 2, 44, 44), func() -> void: turn(page + 1))
 	_dots = HBoxContainer.new()
 	_dots.name = "Dots"
 	_dots.alignment = BoxContainer.ALIGNMENT_CENTER
 	_dots.add_theme_constant_override("separation", 0)
 	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dots.position = Vector2(72, 255)
+	_dots.position = Vector2(72, 255 + PopBox.HEAD)
 	_dots.size = Vector2(WIDTH - 144.0, 48)
 	_box.add_child(_dots)
 	if _pages > 1:
@@ -357,25 +343,13 @@ func _make_box() -> void:
 			dot.name = "PageDot_%d" % i
 			dot.pressed.connect(turn.bind(i))
 			_dots.add_child(dot)
-	_make_round("CloseBox", art("close"), Rect2(WIDTH - 45.0, -21, 48, 48), Rect2(3, 3, 42, 42), func() -> void: close())
+	_make_round("CloseBox", art("close"), Rect2(PopBox.close_at(WIDTH), Vector2(48, 48)), Rect2(4, 4, 40, 40), func() -> void: close())
 	_prev.visible = _pages > 1
 	_next.visible = _pages > 1
 
 
 func _make_title() -> void:
-	var title := Panel.new()
-	title.name = "BoxTitle"
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := _pill(INK, 18, CREAM, 3)
-	style.shadow_color = Color(0.2, 0.08, 0.02, 0.4)
-	style.shadow_size = 3
-	style.shadow_offset = Vector2(0, 3)
-	title.add_theme_stylebox_override("panel", style)
-	_box.add_child(title)
-	_title = title
-	var label := HomeUi.text(title, "", Rect2(0, 0, 10, 34), 18, CREAM)
-	label.name = "Text"
-	_write_title(TITLE)
+	_title = PopBox.heading(_box, TITLE, Vector2(44, WIDTH - 44.0))
 
 
 ## Na lição, o próprio título diz a frase do guia ("Toque na cenoura."): um balão ali em cima o cobria.
@@ -388,20 +362,8 @@ func guide_hush() -> void:
 
 
 func _write_title(text: String) -> void:
-	var label := _title.get_node("Text") as Label
-	if label.text == text:
-		return
-	var font := load(HomeUi.FONT) as Font
-	var px := 18
-	while px > 13 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > WIDTH - 150.0:
-		px -= 1
-	var width := minf(ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 46.0, WIDTH - 104.0)
-	HomeUi.resize(label, px)
-	label.text = text
-	label.position = Vector2.ZERO
-	label.size = Vector2(width, 34)
-	_title.position = Vector2(roundf((WIDTH - width) / 2.0), -19)
-	_title.size = Vector2(width, 36)
+	if _title.text != text:
+		PopBox.fit_heading(_title, text)
 
 
 func _make_round(node_name: String, texture: Texture2D, rect: Rect2, picture: Rect2, action: Callable) -> Button:
@@ -569,7 +531,9 @@ func _slide_box(to_y: float, seconds: float, x1: float, y1: float, x2: float, y2
 func _open_motion() -> void:
 	if Motion.reduced or not is_inside_tree():
 		return
-	_box.position.y = _host.size.y + 44.0
+	_box.position.y = _rest_y + 90.0
+	_box.modulate.a = 0.0
+	create_tween().tween_property(_box, "modulate:a", 1.0, 0.14)
 	_slide_box(_rest_y, 0.46, 0.25, 1.22, 0.45, 1.0)
 	for i in _ids.size():
 		if i / PER_PAGE != page:
@@ -597,8 +561,6 @@ func close(immediate: bool = false) -> void:
 		_mark.dismiss(immediate or Motion.reduced)
 	if _main and is_instance_valid(_main):
 		_main.call("set_row2_blocker", "seed_box", false)
-		if _main.has_method("set_tabs_down"):
-			_main.call("set_tabs_down", false, immediate)
 	_restore_bar()
 	if is_instance_valid(room):
 		_release_plots(immediate or Motion.reduced)
@@ -613,7 +575,8 @@ func close(immediate: bool = false) -> void:
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for button: Node in _box.find_children("*", "Button", true, false):
 		(button as Button).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slide_box(_host.size.y + 44.0, 0.34, 0.5, 0.0, 0.8, 0.6).tween_callback(queue_free)
+	create_tween().tween_property(_box, "modulate:a", 0.0, 0.2)
+	_slide_box(_rest_y + 90.0, 0.22, 0.5, 0.0, 0.8, 0.6).tween_callback(queue_free)
 
 
 ## Fechou: os canteiros plantados agora pedem água, um depois do outro.
@@ -675,9 +638,9 @@ func _on_resized() -> void:
 	if closing:
 		return
 	size = _host.size
-	_rest_y = _host.size.y - BOTTOM - _height
+	_rest_y = PopBox.tabs_top(_host) - PopBox.LIFT - _height
 	_box.position = Vector2(roundf((_host.size.x - WIDTH) / 2.0), _rest_y)
-	room.frame_plots(_host.global_position.y + Hud.ROW2_TOP, _host.global_position.y + _rest_y - 30.0)
+	room.frame_plots(_host.global_position.y + Hud.ROW2_TOP, _host.global_position.y + _rest_y - 10.0)
 
 
 func _on_state_changed() -> void:

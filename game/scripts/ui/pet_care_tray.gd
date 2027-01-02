@@ -97,6 +97,7 @@ func _ready() -> void:
 	_choice = ChoiceWindow.new()
 	_choice.name = "CareChoice"
 	pet_screen.add_child(_choice)
+	_choice.close_requested.connect(close_food_menu)
 	_choice.layout_requested.connect(func() -> void: _place_choice.call_deferred())
 	resized.connect(func() -> void:
 		_refresh_row()

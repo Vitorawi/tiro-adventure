@@ -66,3 +66,35 @@ static func close_art(button: Control) -> void:
 ## Onde o X fica numa caixa desta largura.
 static func close_at(box_width: float) -> Vector2:
 	return Vector2(box_width - 40.0, -22.0)
+
+
+# --- Caixa de cartões (sementes, truques, pomar) ------------------------------------
+# A mesma caixa, com os cartões direto na madeira: sobe por cima do mapa e para logo acima da barra de abas.
+
+const HEAD := 24.0    # a faixa do título, além da folga da madeira
+const LIFT := 4.0     # entre a caixa e a barra de abas
+
+
+## Topo da barra de abas dentro de `host` (embaixo da tela quando ela não está ali).
+static func tabs_top(host: Control) -> float:
+	var art := host.find_child("TabBarArt", true, false) as Control
+	if art != null and art.is_visible_in_tree():
+		return art.global_position.y - host.global_position.y
+	return host.size.y - 6.0
+
+
+## O título escrito na própria madeira, no meio da caixa (`between` = começo e fim do espaço livre).
+static func heading(box: Control, value: String, between: Vector2) -> Label:
+	var label := HomeUi.text(box, value, Rect2(between.x, TITLE_Y, between.y - between.x, TITLE_H), TITLE_PX, SeedBox.CREAM)
+	label.name = "BoxTitle"
+	fit_heading(label, value)
+	return label
+
+
+static func fit_heading(label: Label, value: String) -> void:
+	var font := load(HomeUi.FONT) as Font
+	var px := TITLE_PX
+	while px > 13 and font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label.size.x:
+		px -= 1
+	HomeUi.resize(label, px)
+	label.text = value

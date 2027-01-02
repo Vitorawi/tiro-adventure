@@ -83,7 +83,7 @@ func _build(shell: Control) -> void:
 	_all = green(_box, "PickAll", "Pegar tudo", Vector2(WIDE / 2.0, TALL - 4.0), Vector2(164, 46), 21)
 	_all.pressed.connect(pick_all)
 	_make_close()
-	(_box.get_node("CloseBox") as Control).position = Vector2(WIDE - 40.0, -12.0)
+	(_box.get_node("CloseBox") as Control).position = PopBox.close_at(WIDE)
 	_main = _host if _host.has_method("set_row2_blocker") else null
 	_look(true)
 	_host.resized.connect(_on_resized)
