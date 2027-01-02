@@ -12,12 +12,8 @@ const SKETCH := "res://assets/sprites/ui/album/sketch/%s.png"
 const COVER := "cover"
 const LOCK := "lock"
 const TAPES := ["red", "green", "yellow"]
-const TILTS := [-1.0, 0.8, 0.7, -0.9, -0.7, 1.0]
-const CENTER := 187.0
-const BOX := 330.0   ## largura da caixa de madeira da folha
-const IN := 13.0     ## folga da madeira em volta dos cartões
-const GAP := 9.0
-const FOOT := 184.0  ## o que fica embaixo da caixa: a faixa de quem fala, as bolinhas e o pé da folha
+const TILTS := [-2.6, 1.9, 1.4, -2.2, -1.6, 2.5]
+const CENTER := 185.0
 const TODO_INK := Color("7c4520")
 const GOLD := Color("ffb92e")
 const DASH := Color("c79c68")
@@ -55,7 +51,7 @@ static func art(file: String) -> Texture2D:
 static func rows(count: int) -> Array:
 	match count:
 		4: return [2, 2]
-		5: return [2, 2, 1]
+		5: return [2, 1, 2]
 	return [2, 2, 2]
 
 
@@ -147,7 +143,6 @@ func _photos(index: int, chosen: String) -> void:
 	_trail(index)
 	var ids: Array = data.photos
 	var boxes := layout(ids.size(), size.y / k)
-	_wood(boxes[0].position.y - IN, boxes[-1].end.y + IN)
 	for i in ids.size():
 		var id := str(ids[i])
 		var spot: Rect2 = boxes[i]
@@ -159,26 +154,26 @@ func _photos(index: int, chosen: String) -> void:
 ## Onde ficam as fotos de uma página com `count` fotos numa folha de `height` (medidas de 360).
 static func layout(count: int, height: float) -> Array[Rect2]:
 	var plan := rows(count)
-	var top := 102.0 + IN
-	var bottom := height - FOOT - IN
-	var side := minf((BOX - 2.0 * IN - GAP) / 2.0, (bottom - top - GAP * (plan.size() - 1)) / plan.size())
-	var y := top + (bottom - top - side * plan.size() - GAP * (plan.size() - 1)) / 2.0
-	# A caixa tem sempre a mesma largura: quando a foto precisa encolher, o espaço se divide igual dos lados e no meio.
-	var space := (BOX - side * 2.0) / 3.0
+	# Três fileiras usam um pouco mais da folha: com o menu do jogo embaixo ela é mais curta.
+	var tight := plan.size() > 2
+	var top := 89.0 if tight else 96.0
+	var bottom := height - (164.0 if tight else 186.0)
+	var gap := 10.0 if tight else 13.0
+	var side := minf(152.0 if count <= 4 else 148.0, (bottom - top - gap * (plan.size() - 1)) / plan.size())
+	var free := bottom - top - side * plan.size()
+	var between := minf(30.0, free / (plan.size() + 1) + (4.0 if plan.size() < 3 else 0.0))
+	var used := side * plan.size() + between * (plan.size() - 1)
+	var y := top + (bottom - top - used) / 2.0
 	var result: Array[Rect2] = []
 	for i in plan.size():
 		for j in int(plan[i]):
 			var x := CENTER - side / 2.0
-			if int(plan[i]) == 2: x += (1.0 if j == 1 else -1.0) * (side + space) / 2.0
-			result.append(Rect2(x, y + i * (side + GAP), side, side))
+			var shift := 0.0
+			if int(plan[i]) == 2:
+				x += (1.0 if j == 1 else -1.0) * (side / 2.0 + 5.0)
+				shift = 5.0 if j == 1 else -4.0
+			result.append(Rect2(x, y + i * (side + between) + shift, side, side))
 	return result
-
-
-## A caixa de madeira onde moram as fotos e o índice, igual às outras caixas do jogo.
-func _wood(from: float, to: float) -> Control:
-	var box := _box(self, at(CENTER - BOX / 2.0, from, BOX, to - from), "AlbumBox")
-	PlayBox.wood(box)
-	return box
 
 
 ## A trilha da página: uma bolinha por foto e a caixinha no fim.
@@ -239,11 +234,10 @@ func _tile(id: String, rect: Rect2, tilt: float, tape: String, chosen: bool) -> 
 	root.set_meta("photo", id)
 	root.set_meta("state", state)
 	if state == "missing":
-		root.add_child(DashedPaper.make(rect.size, k, 9.0, 0.9))
+		root.add_child(DashedPaper.make(rect.size, k))
 		if ResourceLoader.exists(SKETCH % id):
-			_picture(root, load(SKETCH % id) as Texture2D, Rect2(s * 0.1, s * 0.04, s * 0.8, s * 0.68), "Sketch")
-		var words := _caption(root, str(GameState.photo_hint(id).todo), TODO_INK)
-		_keep(words, Rect2(s * 0.06, s * 0.72, s * 0.88, s * 0.23))
+			_picture(root, load(SKETCH % id) as Texture2D, Rect2(s * 0.085, s * 0.05, s * 0.83, s * 0.7), "Sketch")
+		_caption(root, str(GameState.photo_hint(id).todo), TODO_INK)
 		if chosen: set_chosen(root, true)
 		return root
 	var inside := _box(root, Rect2(Vector2.ZERO, rect.size), "Inside")
@@ -270,7 +264,7 @@ func _caption(host: Control, value: String, ink := Palette.WOOD_INK) -> Label:
 	var s := host.size.x
 	var rect := Rect2(s * 0.05, s * 0.8, s * 0.9, s * 0.175)
 	var label := HomeUi.text(host, value, rect, px(12.5 if s < 170.0 * k else 14.5), ink, ink, 0, "Caption")
-	if HomeText.width_of(value, label.theme.default_font_size) > s * 0.88: _wrap(label, Rect2(s * 0.06, s * 0.79, s * 0.88, s * 0.19))
+	if HomeText.width_of(value, label.theme.default_font_size) > s * 0.88: _wrap(label, Rect2(s * 0.06, s * 0.775, s * 0.88, s * 0.19))
 	else: _keep(label, rect)
 	return label
 
@@ -333,18 +327,10 @@ func _cover() -> void:
 	for i in pages.size():
 		if GameState.album_page_open(i): open.append(i)
 	var next := next_closed()
-	var cells: Array = []
-	cells.append_array(open)
-	if next >= 0: cells.append(LOCK)
-	var columns := 2 if cells.size() <= 4 else 3
-	var lines := ceili(cells.size() / float(columns))
-	var end := size.y / k - FOOT
-	# A foto cede espaço quando o índice cresce: cartão pequeno demais não mostra a figura da página.
-	var s := clampf(end - 70.0 - 24.0 - 2.0 * IN - lines * 124.0 - (lines - 1) * GAP, 126.0, 190.0)
-	var from := 70.0 + s + 16.0
-	var high := minf(132.0, (end - from - 2.0 * IN - (lines - 1) * GAP) / lines)
-	from += maxf(0.0, (end - from - 2.0 * IN - lines * high - (lines - 1) * GAP) / 2.0)
-	_wood(from, from + 2.0 * IN + lines * high + (lines - 1) * GAP)
+	var lines := ceili((open.size() + (1 if next >= 0 else 0)) / 2.0)
+	var height := size.y / k
+	var step := minf(50.0, (height - 186.0 - 78.0 - 150.0) / maxi(1, lines))
+	var s := clampf(height - 186.0 - 78.0 - lines * step - 20.0, 126.0, 196.0)
 	var shown := AlbumButton.shown_id()
 	if shown != "":
 		var rect := at(CENTER - s / 2.0, 70, s, s)
@@ -354,59 +340,44 @@ func _cover() -> void:
 			var tag := panel(self, at(CENTER + s / 2.0 - 74.0, 70.0 + s - 11.0, 74, 24), Color("dff0bb"), 12 * k, Color("5d8a2a"), 2 * k, "OnHome")
 			HomeUi.text(tag, "Na Home", Rect2(Vector2.ZERO, tag.size), px(13), Color("35600f"))
 			tag.rotation_degrees = -2.0
-	var wide := (BOX - 2.0 * IN - (columns - 1) * GAP) / columns
+	var y := 78.0 + s + 20.0
+	var cells: Array = []
+	cells.append_array(open)
+	if next >= 0: cells.append(LOCK)
 	for i in cells.size():
-		var rect := at(CENTER - BOX / 2.0 + IN + (i % columns) * (wide + GAP), from + IN + (i / columns) * (high + GAP), wide, high)
+		var rect := at(CENTER - 153.0 + (i % 2) * 158.0, y + (i / 2) * step, 148, minf(42.0, step - 6.0))
 		_tabs.append([rect, cells[i]])
 		if cells[i] is int: _index_tab(int(cells[i]), rect)
 		else: _closed_tab(rect)
 
 
-## Um cartão do índice: a figura da página, o nome e quantas fotos ela já tem.
 func _index_tab(index: int, rect: Rect2) -> void:
 	var data: Dictionary = GameState.album_pages()[index]
-	var ids: Array = data.photos
-	var fresh := ids.any(func(id: Variant) -> bool: return GameState.photo_sealed(str(id)) > 0 and GameState.photo_rarity(str(id)) <= 0)
+	var fresh := (data.photos as Array).any(func(id: Variant) -> bool: return GameState.photo_sealed(str(id)) > 0 and GameState.photo_rarity(str(id)) <= 0)
 	var full := GameState.album_page_full(index)
 	var hot := fresh or (full and not GameState.album_page_paid(index))
-	var card := panel(self, rect, Color("fff8ea"), 13 * k, GOLD if hot else Color("e2c594"), 2.5 * k, "AlbumTab_" + str(data.id))
-	var style := card.get_theme_stylebox("panel") as StyleBoxFlat
-	style.border_width_bottom = roundi(5.0 * k)
+	var edge := Color("e2503d") if hot else (Color("7aa833") if full else Color("cda978"))
+	var card := panel(self, rect, Color("fff0e4") if hot else Color("fffaf0"), 12 * k, edge, 2.5 * k, "AlbumTab_" + str(data.id))
 	card.set_meta("hot", hot)
-	var words := 34.0 * k
-	var art_box := Rect2(6 * k, 6 * k, rect.size.x - 12 * k, rect.size.y - words - 12 * k)
-	var best := ""
-	for id: Variant in ids:
-		if GameState.photo_rarity(str(id)) > (GameState.photo_rarity(best) if best != "" else 0): best = str(id)
-	var window := panel(card, art_box, Color("f1ddb6"), 9 * k, Color(), 0.0, "Window")
-	window.clip_contents = true
-	var full_window := Rect2(Vector2.ZERO, art_box.size)
-	if best != "":
-		# No jogo publicado a foto chega pela rede: o cartão nasce no papel e ganha a figura quando ela chega.
-		var photo: WeakRef = weakref(_picture(window, null, full_window, "Photo", TextureRect.STRETCH_KEEP_ASPECT_COVERED))
-		AlbumArt.request(PhotoCard.art_resource_path(best, GameState.photo_shown_rarity(best)), func(texture: Texture2D) -> void:
-			if photo.get_ref() != null: (photo.get_ref() as TextureRect).texture = texture)
-	elif ResourceLoader.exists(SKETCH % str(ids[0])):
-		_picture(window, load(SKETCH % str(ids[0])) as Texture2D, full_window, "Photo", TextureRect.STRETCH_KEEP_ASPECT_COVERED)
-	var box := Rect2(5 * k, rect.size.y - words - 4 * k, rect.size.x - 10 * k, words)
-	var name_label := HomeUi.text(card, str(data.name), box, px(13), Palette.WOOD_INK, Palette.WOOD_INK, 0, "Name")
-	_wrap(name_label, box)
-	var corner := Vector2(rect.size.x - 9 * k, rect.size.y - words - 9 * k)
+	var name_label := HomeUi.text(card, str(data.name), Rect2(10 * k, 0, rect.size.x - 54 * k, rect.size.y), px(14), Palette.WOOD_INK, Palette.WOOD_INK, 0, "Name")
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_wrap(name_label, Rect2(10 * k, 0, rect.size.x - 54 * k, rect.size.y))
 	if full and GameState.album_page_paid(index):
-		CookV2.contained(card, "check", corner - Vector2(12, 10) * k, 26.0 * k, "Check")
+		CookV2.contained(card, "check", Vector2(rect.size.x - 21 * k, rect.size.y / 2.0), 24.0 * k, "Check")
 	else:
-		var pill := panel(card, Rect2(corner - Vector2(36, 22) * k, Vector2(36, 21) * k), Color("fff3d6"), 11 * k, Color("a35a1c"), 1.5 * k, "Count")
-		HomeUi.text(pill, "%d/%d" % [GameState.album_page_have(index), ids.size()], Rect2(Vector2.ZERO, pill.size), px(13), Color("6a3a16"))
-	if hot: Marks.pin_novelty(card, Vector2(rect.size.x - 9.0 * k, 7.0 * k), 30.0 * k)
+		var pill := panel(card, Rect2(rect.size.x - 41 * k, rect.size.y / 2.0 - 10.5 * k, 33 * k, 21 * k), Color("f0dcb4"), 11 * k, Color(), 0.0, "Count")
+		HomeUi.text(pill, "%d/%d" % [GameState.album_page_have(index), (data.photos as Array).size()], Rect2(Vector2.ZERO, pill.size), px(13), Color("6a3a16"))
+	if hot:
+		panel(card, Rect2(rect.size.x - 10 * k, -7 * k, 16 * k, 16 * k), Color("e2503d"), 8 * k, Color("fff3dc"), 2.5 * k, "HotDot")
 
 
 func _closed_tab(rect: Rect2) -> void:
-	var paper := DashedPaper.make(rect.size, k, 13.0)
+	var paper := DashedPaper.make(rect.size, k, 12.0)
 	paper.name = "AlbumTab_lock"
 	paper.position = rect.position
 	paper.modulate.a = 0.75
 	add_child(paper)
-	Padlock.put(paper, rect.size / 2.0, 30.0 * k, "Lock")
+	Padlock.put(paper, rect.size / 2.0, 17.0 * k, "Lock")
 
 
 ## A próxima página que ainda não abriu (-1 = todas abertas).
@@ -466,16 +437,14 @@ func _process(delta: float) -> void:
 class DashedPaper extends Control:
 	var unit := 1.0
 	var radius := 9.0
-	var paper := 0.62
 	var chosen := false
 
-	static func make(new_size: Vector2, scale_by: float, corner := 9.0, fill := 0.62) -> DashedPaper:
+	static func make(new_size: Vector2, scale_by: float, corner := 9.0) -> DashedPaper:
 		var result := DashedPaper.new()
 		result.name = "DashedPaper"
 		result.size = new_size
 		result.unit = scale_by
 		result.radius = corner * scale_by
-		result.paper = fill
 		result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return result
 
@@ -493,7 +462,7 @@ class DashedPaper extends Control:
 			style.set_border_width_all(maxi(2, roundi(3.5 * unit)))
 			draw_style_box(style, Rect2(Vector2.ZERO, size).grow(1.5 * unit))
 			return
-		style.bg_color = Color(1.0, 0.97, 0.9, paper)
+		style.bg_color = Color(1.0, 0.99, 0.95, 0.62)
 		draw_style_box(style, Rect2(Vector2.ZERO, size))
 		var line := _outline(Rect2(Vector2.ZERO, size).grow(-1.2 * unit))
 		var dash := 6.0 * unit
