@@ -175,6 +175,9 @@ static func open_end(host: Control, outcome: Dictionary, on_again: Callable, on_
 	body.add_theme_constant_override("separation", 8)
 	body.custom_minimum_size.x = width
 	var goal: Dictionary = outcome.get("goal", {})
+	var air := Control.new()   # a estrela do meio, mais alta, não encosta no título
+	air.custom_minimum_size.y = 2.0
+	body.add_child(air)
 	body.add_child(YardGoal.stars_row(int(outcome.paws), Motion.reduced, func(_i: int) -> void: _confetti(root, 14)))
 	var points := _text("ResultScore", 34 if goal.is_empty() else 28)
 	points.text = "%d pontos" % int(outcome.score) if goal.is_empty() else YardGoal.amount(goal, int(outcome.goal_have))
@@ -251,10 +254,11 @@ static func _frame(root: Control, title: String, node_name: String, content: Con
 	return frame
 
 
-static func _fit(root: Control, frame: FrameCard, content: Control) -> void:
-	if not is_instance_valid(frame) or not is_instance_valid(root):
+## Chega adiado: sem tipo nos argumentos, porque a tela pode já ter fechado.
+static func _fit(root: Variant, frame: Variant, content: Variant) -> void:
+	if not is_instance_valid(frame) or not is_instance_valid(root) or not is_instance_valid(content):
 		return
-	var height := content.get_combined_minimum_size().y
+	var height: float = content.get_combined_minimum_size().y
 	content.size = Vector2(content.custom_minimum_size.x, height)
 	frame.fit(height)
 	frame.position = Vector2(FrameCard.rest_x(), roundf((root.size.y - frame.size.y) * 0.5))

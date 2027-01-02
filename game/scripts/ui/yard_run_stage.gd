@@ -344,7 +344,7 @@ func _draw_world() -> void:
 	for i in range(_bale_at, run.bales.size()):
 		if float(run.bales[i].from) - _dist > FAR:
 			break
-		_list_bale(run.bales[i], near)
+		_list_bale(run.bales[i], -Z0 + 45.0)   # o fardo vai até a beirada de baixo da tela
 	for thing: Dictionary in run.things:
 		var gap := run.thing_d(thing) - _dist
 		if gap < near:
@@ -506,7 +506,7 @@ func _draw_strip(bale: Dictionary, near: float, far: float) -> void:
 	var mid := run.lane_x(int(bale.lane))
 	var high := float(run.d.bale.height)
 	var half := float(run.d.lane.width) * 0.5
-	var alpha := _fade(far)
+	var alpha := clampf((FAR - far) / FADE, 0.0, 1.0)
 	var v0 := (near + _dist) / 130.0
 	var v1 := (far + _dist) / 130.0
 	# o lado que se vê

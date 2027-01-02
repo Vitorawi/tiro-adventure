@@ -599,9 +599,9 @@ func _refresh_hud() -> void:
 	if _goal != null:
 		_goal.visible = not tutorial
 		return
-	# A 1ª estrela enche com o caminho (é chegar); a 2ª e a 3ª, com os pontos.
+	# A 1ª estrela enche com o caminho (é chegar) e nunca fica atrás da 2ª; a 2ª e a 3ª, com os pontos.
 	var cuts := YardRun.cuts(run.level)
-	var parts := [run.progress(), _shown_score / maxf(1.0, float(cuts[1])),
+	var parts := [maxf(run.progress(), _shown_score / maxf(1.0, float(cuts[1]))), _shown_score / maxf(1.0, float(cuts[1])),
 			(_shown_score - float(cuts[1])) / maxf(1.0, float(cuts[2]) - float(cuts[1]))]
 	var lit := 0
 	for i in 3:
@@ -609,7 +609,8 @@ func _refresh_hud() -> void:
 		if part >= 1.0:
 			lit += 1
 		var side := _medals[i].size.x
-		var fill := roundf(part * side)
+		var fill := roundf((part if part >= 1.0 else part * 0.75) * side)
+		_golds[i].modulate.a = 1.0 if part >= 1.0 else 0.4   # estrela pela metade não parece ganha
 		_fills[i].position = _medals[i].position + Vector2(0, side - fill)
 		_fills[i].size = Vector2(side, fill)
 		_golds[i].position = Vector2(0, fill - side)
