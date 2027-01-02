@@ -24,7 +24,7 @@ Os textos prontos para o Scenario estão em [PROMPTS.md](PROMPTS.md); como o jog
 
 | Pasta | O que tem |
 |---|---|
-| `tools/art/tiro/referencias/<fase>/` | as imagens que vão para o Scenario: `retrato`, `retrato_4x3`, `poses_da_home`, `sentado`, `costas`, `guia_cinza` |
+| `tools/art/tiro/referencias/<fase>/` | as imagens que vão para o Scenario: `retrato`, `retrato_4x3`, `retrato_3x4`, `poses_da_home`, `sentado`, `costas`, `guia_cinza` |
 | `tools/art/tiro/home/<fase>/fonte/` | os vídeos da home (`.mp4`) e `roupas/{acessorios,corpo}.webp` |
 | `tools/art/tiro/home/<fase>/ajustes.json` | só o que for diferente dos números do Dentinhos (opcional) |
 | `tools/art/tiro/jogo/<fase>/fonte/` | as 21 folhas de poses e `clipes/` (vídeos + `clipes.json`) |
@@ -36,7 +36,7 @@ Os textos prontos para o Scenario estão em [PROMPTS.md](PROMPTS.md); como o jog
 ## Os passos
 
 ### 1. Referências
-Pôr o retrato aprovado em `referencias/<fase>/retrato.webp` e a versão alargada com fundo liso (4:3) em `retrato_4x3.webp`. As outras nascem no caminho:
+Pôr o retrato aprovado em `referencias/<fase>/retrato.webp` e a versão alargada com fundo liso (4:3) em `retrato_4x3.webp`. Movimento que põe algo em cima da cabeça (a espuma do banho) usa `retrato_3x4.webp`, com folga no alto: sem espaço, o modelo achata o cachorro. Depois de gerar, compare a largura dele com a do quadro parado. As outras nascem no caminho:
 `poses_da_home` é uma prancha com quadros bons dos vídeos do passo 2; `sentado`, a folha `sit` do passo 4; `costas`, a folha `back`.
 
 ### 2. Movimentos da home

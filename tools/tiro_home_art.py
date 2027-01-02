@@ -41,7 +41,7 @@ ORDERS = {
     "sleep_enter": ("sleep", 400, list(range(10, 41)), STEP),
     "sleep_loop": ("sleep", 400, list(range(41, 58)), 0.13),
     "sleep_exit": ("sleep", 400, list(range(73, 92)), STEP),
-    "bath": ("bath", 400, list(range(0, 21)) + list(range(19, 11, -1)) + list(range(34, 39)) + [7, 5, 4, 3, 2, 1, 0], STEP),
+    "bath": ("bath", 400, list(range(0, 12)) + [(11, 31, .33), (11, 31, .67)] + list(range(31, 46)), STEP),
     "play_ball": ("play_ball", 400, list(range(0, 48)), STEP),
 }
 PROPS = {"bath": "foam", "play_ball": "ball", "eat": "bowl"}     # o que vem junto com ele no vídeo
@@ -87,7 +87,7 @@ def matte(path, wide=False, prop=""):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), tmp + "/%03d.png"], check=True)
         files = sorted(Path(tmp).glob("*.png"))[1::2]
-        out, ground, start = [], None, None
+        out, ground = [], None
         for file in files:
             a = np.asarray(Image.open(file).convert("RGB")).astype(float)
             h = a.shape[0]
@@ -96,13 +96,7 @@ def matte(path, wide=False, prop=""):
             k = h / 720
             if ground is None:
                 ground = np.median(a[:h // 20].reshape(-1, 3), 0)
-                start = a
-            if prop == "foam":
-                move = feet_shift(a, start)
-                a = cap_foam(a, ground)
-                a = np.roll(a, -move, 0) if move > 0 else a
-                a[-max(1, move):] = ground if move > 0 else a[-1:]
-            elif prop == "ball":
+            if prop == "ball":
                 a = close_ball(a, ground)
             elif prop == "bowl":
                 a = close_bowl(a, ground)
@@ -120,19 +114,12 @@ def matte(path, wide=False, prop=""):
             if prop == "foam":
                 if not out:
                     dog = full[..., 3] > 128
-                full = foam(a, ground, full, 40, dog)
+                full = foam(a, ground, full, dog)
             out.append(Image.fromarray(full.clip(0, 255).astype("uint8"), "RGBA"))
         return out
 
 
 INK = np.array([38.0, 26, 22])
-
-
-def feet_shift(a, first):
-    """A câmera escorrega no fim do banho: quanto o desenho inteiro desceu (linha das patas)."""
-    def line(f):
-        return np.where((f[:, 200:440, 0] - f[:, 200:440, 2] > 70).sum(1) > 20)[0].max()
-    return int(line(a) - line(first))
 
 
 def close_ball(a, ground):
@@ -198,8 +185,10 @@ def close_bowl(a, ground):
     return out
 
 
-def foam(a, ground, rgba, pad, dog):
+def foam(a, ground, rgba, dog):
     """Espuma e bolhas soltas: o que é claro e azulado fora do cachorro entra com a transparência da própria bolha."""
+    rows = np.where(dog.any(1))[0]
+    head, tall = rows.min(), np.ptp(rows)     # ele parado, no primeiro quadro
     light = np.clip(((a - ground) / (np.array(BUBBLE) - ground)).min(2) * 1.25 - .05, 0, 1)
     dark = np.clip((ground - a).max(2) / 90 - .12, 0, 1)
     solid = rgba[..., 3] / 255
@@ -207,26 +196,20 @@ def foam(a, ground, rgba, pad, dog):
     lab, n = nd.label(white)
     if n:
         white = lab == 1 + np.argmax(nd.sum(white, lab, range(1, n + 1)))
-    lump = nd.binary_closing(white, iterations=2)
-    # a espuma fina na frente da cabeça tem quase a cor do fundo: ali o desenho é inteiro
-    dog = dog & (np.arange(len(dog))[:, None] < 200)
-    veil = dog & (a.mean(2) > ground.mean() + 5) & (a[..., 2] > a[..., 0] - 4)
-    veil = nd.binary_opening(veil)
-    gap = nd.binary_closing(veil | (solid > .9), iterations=5) & nd.binary_dilation(veil, iterations=9)
-    middle = np.zeros(dog.shape, bool)
-    middle[:, 250:392] = True              # no alto da cabeça o vão entre a espuma e o pelo é maior
-    gap |= nd.binary_closing(veil | (solid > .9), iterations=13) & nd.binary_dilation(veil, iterations=24) & middle
-    veil = (veil | gap) & dog & (solid < .95)
-    lab, n = nd.label(veil)
-    for k, spot in enumerate(nd.find_objects(lab), 1):
-        if (lab[spot] == k).sum() < 120:
-            veil[spot][lab[spot] == k] = False
-    solid = np.maximum(solid, nd.gaussian_filter(veil.astype(float), .6) * nd.binary_dilation(veil))
-    near = nd.binary_dilation(lump, iterations=34)
+    lump = nd.binary_fill_holes(nd.binary_closing(white, iterations=4))
+    lump &= ~nd.binary_opening(np.abs(a - ground).max(2) < 40, iterations=3)       # dentro da bolha grande é vidro
+    # a cabeça quase não sai do lugar: o que é dele no primeiro quadro é inteiro em todos, e o miolo da espuma também
+    dog = dog & (np.arange(len(dog))[:, None] < head + tall * .26)
+    lab, _ = nd.label(np.abs(a - ground).max(2) <= 34)          # o fundo que apareceu porque ele se encolheu um pouco
+    empty = nd.binary_dilation((lab == np.bincount(lab[0]).argmax()), iterations=2)
+    core = nd.binary_erosion(dog, iterations=2) & ~empty
+    solid = np.maximum(solid, nd.gaussian_filter((core | lump).astype(float), .8) * (core | nd.binary_dilation(lump)))
+    solid = np.where(core, 1, solid)
+    near = nd.binary_dilation(lump, iterations=70)
     grey = np.abs(a - ground).max(2) < 46
     # só é bolha se for cinza-azulado como o fundo; o pelo é laranja ou preto
     cold = (a[..., 0] - a[..., 2] < 22) & (a.mean(2) > 110)
-    top = np.where(a.shape[0] * .36 > np.arange(a.shape[0]), 1, 0)[:, None].astype(bool)
+    top = (np.arange(len(dog)) < head + tall * .23)[:, None]
     film = cold & ~nd.binary_erosion(lump, iterations=2) & (near & top | (solid < .05)) & ~dog      # por cima dele a espuma é inteira
     bubble = np.maximum(light, .16 * (solid > .5))
     alpha = np.where(film, np.where(solid > .05, np.minimum(solid, np.maximum(bubble, dark * .5)), light), solid)
@@ -236,7 +219,7 @@ def foam(a, ground, rgba, pad, dog):
     keep = np.zeros(n + 1, bool)
     for k, spot in enumerate(nd.find_objects(lab), 1):
         part = lab[spot] == k
-        touches = spot[0].start <= pad + 1
+        touches = spot[0].start <= 1
         keep[k] = part.sum() > 60 and light[spot][part].max() > .45 and not touches
     alpha = np.where((solid < .05) & ~nd.binary_fill_holes(keep[lab]), 0, alpha)
     inner = nd.binary_fill_holes(keep[lab]) & (solid < .05)
@@ -244,30 +227,8 @@ def foam(a, ground, rgba, pad, dog):
     t = np.maximum(alpha, .05)[..., None]
     clear = np.clip((a - ground * (1 - t)) / t, 0, 255)          # a cor sem o cinza do fundo
     clear = np.where(film[..., None] | inner[..., None], clear * .5 + np.array(BUBBLE) * .5, rgba[..., :3])
-    clear = np.where(veil[..., None], a, clear)
+    clear = np.where((core | lump)[..., None], a, clear)
     return np.dstack([clear, alpha * 255])
-
-
-def cap_foam(a, ground, pad=40):
-    """A espuma passa do alto do vídeo: uma bolha inteira, copiada do próprio vídeo, fecha o corte."""
-    out = np.concatenate([np.tile(ground, (pad, a.shape[1], 1)), a])
-    cut = np.where(np.abs(a[1] - ground).max(1) > 40)[0]
-    cut = cut[(cut > 250) & (cut < 400)]
-    if len(cut) < 8:
-        return out
-    cx, r = (cut.min() + cut.max()) / 2, max(13, len(cut) / 2 + 2)
-    yy, xx = np.mgrid[0:pad + 14, 0:a.shape[1]]
-    d = np.hypot(xx - cx, yy - (pad + 2)) / r
-    body = ground * .9 + np.array(BUBBLE) * .1
-    shade = np.clip(.5 + (yy - pad - 2) / r * .3 + (xx - cx) / r * .12, 0, 1)[..., None]
-    color = body * (1 - shade * .25) + np.array(BUBBLE) * shade * .25
-    rim = np.clip(1 - np.abs(d - .9) / .1, 0, 1)[..., None]
-    color = color * (1 - rim * .75) + np.array([236, 245, 252.]) * rim * .75
-    shine = np.clip(1.4 - np.hypot(xx - cx + r * .38, yy - pad - 2 + r * .4) / (r * .18), 0, 1)[..., None]
-    color = color * (1 - shine) + 252 * shine
-    cover = (np.clip((1 - d) * r + .5, 0, 1) * np.clip((pad + 8 - yy) / 8, 0, 1))[..., None]
-    out[:pad + 14] = out[:pad + 14] * (1 - cover) + color * cover
-    return out
 
 
 def lying(i):
