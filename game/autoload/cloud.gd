@@ -57,7 +57,8 @@ func _ready() -> void:
 	set_process_input(false)
 	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/cloud.json"))
 	_config = file if file is Dictionary else {}
-	var channel := BuildInfo.channel()
+	# O app de iPhone tem a própria chave: ligar nele não liga o site.
+	var channel := "ios" if OS.has_feature("ios") else BuildInfo.channel()
 	# Testes, capturas e simulações rodam pelo editor: nunca falam com o servidor sozinhos.
 	if bool(_config.get("enabled", {}).get(channel, false)) and not OS.has_feature("editor"):
 		start(str(_config.get("url", {}).get(channel, "")))

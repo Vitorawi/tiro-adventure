@@ -1,6 +1,6 @@
 {
-  "enabled": {"dev": false, "prod": false},
-  "url": {"dev": "https://tiro-adventure-dev.vitorawi.workers.dev", "prod": ""},
+  "enabled": {"ios": true, "dev": false, "prod": false},
+  "url": {"ios": "https://tiro-adventure-dev.vitorawi.workers.dev", "dev": "https://tiro-adventure-dev.vitorawi.workers.dev", "prod": ""},
   "first_send": 8,
   "send_every": 120,
   "send_steps": 150,

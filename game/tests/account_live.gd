@@ -45,6 +45,9 @@ func _run() -> void:
 	var cloud := root.get_node("Cloud")
 	for name: String in DirAccess.get_files_at("user://test_account_live/cloud/"):
 		DirAccess.remove_absolute("user://test_account_live/cloud/" + name)
+	# Sobra de uma rodada anterior: com os espaços cheios, o jogo da nuvem não teria onde entrar.
+	for slot: int in range(1, 6):
+		DirAccess.remove_absolute(saver.call("slot_path", slot))
 	saver.call("delete_save")
 	cloud.start(args["--cloud"], {"first_send": 9999, "save_every": 0})
 	state.coins = 77
