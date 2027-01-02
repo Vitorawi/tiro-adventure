@@ -90,6 +90,10 @@ def main() -> None:
     with Pool() as pool:
         for part in pool.map(one_sheet, [(s, p, tune, pup, out, base.SRC) for s, p in sheets.items()]):
             images.update(part)
+    if (base.SRC / "run_back2.webp").exists():
+        base.OUT, keep = out, base.OUT
+        base.run_back(images)
+        base.OUT = keep
     if (base.SRC / "tail.webp").exists():
         tails(images, out, tune)
     if (base.SRC / "blink.webp").exists():
@@ -166,7 +170,7 @@ def clips(images: dict, out: Path) -> None:
     import tiro_home_art as home
     plan = json.loads((base.SRC / "clipes/clipes.json").read_text())
     for clip, info in plan["videos"].items():
-        frames = home.matte(ROOT / info["video"], True)
+        frames = [alone(f) for f in home.matte(ROOT / info["video"], True)]
         rest = home.box(frames[info.get("regua", 0)])   # nos 4:3 o desenho so acerta a altura no fim: `regua` -1
         k, floor, middle = base_height(images) / (rest[3] - rest[1]), rest[3], (rest[0] + rest[2]) / 2
         boxes = [home.box(frames[i]) for i in info["quadros"]]
@@ -191,6 +195,16 @@ def clips(images: dict, out: Path) -> None:
     for clip, poses in plan["copias"].items():
         for i, pose in enumerate(poses):
             images[f"{clip}_{i}"] = {"file": pose, **images[pose]}
+
+
+def alone(im: Image.Image) -> Image.Image:
+    """Só o cachorro: tira riscos soltos que o recorte deixou em volta."""
+    a = np.array(im)
+    lab, n = base.nd.label(a[..., 3] > 30)
+    if n > 1:
+        area = base.nd.sum(lab > 0, lab, range(1, n + 1))
+        a[..., 3] = np.where(np.isin(lab, [i + 1 for i in range(n) if area[i] > .01 * area.max()]), a[..., 3], 0)
+    return Image.fromarray(a)
 
 
 def closed(im: Image.Image, cut: bool) -> Image.Image:

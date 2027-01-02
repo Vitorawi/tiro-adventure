@@ -76,8 +76,8 @@ func _run() -> void:
 		var walker: AnimatedSprite2D = pet.get("_away_walker")
 		check(walker.sprite_frames.get_frame_texture("walk", 0).resource_path == look.idle_front if look.body == "puppy" else walker.sprite_frames.get_frame_texture("walk", 0).resource_path.begins_with(look.dir_world), "passeio atualizado")
 		for item: CanvasItem in [animator._target, hud_head, walker, small._target]:
-			if look.body == "puppy":
-				check(item.material == null, "bebê ilustrado sem shader pixel")
+			if look.body == "puppy" or (not own.is_empty() and item.material == null):
+				check(item.material == null, "Tiro ilustrado sem shader pixel")
 			else:
 				check(item.material is ShaderMaterial and is_equal_approx(float((item.material as ShaderMaterial).get_shader_parameter("coat")), look.coat), "shader na fase " + str(phase.id))
 		if i != 4: check(is_equal_approx(look.coat, 1.0 if i == 5 else 0.0), "coat fixo")

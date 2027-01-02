@@ -10,6 +10,7 @@ const IDLE := &"idle_breathe"
 const SLEEP := &"sleep"
 const ROLL := &"roll_over"
 const CLOTHES_CACHE_LIMIT := 48
+const WEAR_SHADER := preload("res://assets/shaders/dog_wear.gdshader")
 const ANIMAREF := preload("res://scripts/ui/animaref_clips.gd")
 const FEEDING := [&"eat_enter", &"eat_loop", &"eat_exit"]
 const SLEEP_SEQUENCE := [&"sleep_enter", &"sleep_loop", &"sleep_exit"]
@@ -110,6 +111,7 @@ static func portrait(px: int = 64) -> Control:
 	holder.add_child(target)
 	var animator := PetAnimator.new()
 	animator._portrait_holder = holder
+	animator.allow_illustrated_puppy = not DogArt.home_clips().is_empty()
 	holder.add_child(animator)
 	animator.setup(target)
 	animator.set_sleeping(GameState.dog.sleeping)
@@ -613,8 +615,17 @@ func _show() -> void:
 		_puppy_bow.position = (_target.size - fit) * 0.5 + fit * Vector2(0.41, 0.26) - _puppy_bow.size * 0.5
 		_puppy_bow.show()
 	var drawn := list.size() - 1 - index if _reverse else index
+	if external and not _set.is_empty():
+		_dress(drawn)
+		return
 	for slot: String in _clothes:
 		var layer: TextureRect = _clothes[slot]
+		if layer.material != null:
+			layer.material = null
+			layer.pivot_offset = Vector2.ZERO
+			layer.rotation = 0.0
+			layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var id := str(try_on.get(slot, GameState.progress.equipped.get(slot, "")))
 		var path := str(Database.collections.get(id, {}).get("overlay", ""))
 		layer.visible = not external and _look.body != "puppy" and path != "" and str(_clip) in Database.collections.get(id, {}).get("show_in", _anchors.get("show_in", []))
@@ -636,12 +647,67 @@ func _show() -> void:
 		layer.position = Vector2(float(offset[0]), float(offset[1])) * _target.size / Vector2(256, 216)
 
 
+## Roupas da home ilustrada: cada peça é um desenho só, presa à cabeça, ao pescoço ou ao peito deste quadro. Anda e gira junto,
+## nunca estica. Deitado de barriga para cima a roupa de corpo não aparece (não há o desenho dela assim).
+func _dress(drawn: int) -> void:
+	var wear := DogArt.home_wear()
+	var clip: Dictionary = wear.get("clips", {}).get(str(_clip), {})
+	if clip.has("same"): clip = wear.clips[clip.same]
+	var points: Array = clip.get("points", [])
+	var order: Array = _set.clips.get(str(_clip), {}).get("order", [])
+	var at := int(order[mini(drawn, order.size() - 1)]) if not order.is_empty() else 0
+	var canvas: Vector2 = Vector2(wear.canvas[0], wear.canvas[1]) if wear.has("canvas") else Vector2.ONE
+	var zoom := minf(_target.size.x / canvas.x, _target.size.y / canvas.y)
+	var corner := (_target.size - canvas * zoom) * 0.5
+	for slot: String in _clothes:
+		var layer: TextureRect = _clothes[slot]
+		var id := str(try_on.get(slot, GameState.progress.equipped.get(slot, "")))
+		if slot == "head" and GameState.tiro_party(): id = "party_hat"
+		var item: Dictionary = wear.get("items", {}).get(id, {})
+		var spot: Variant = points[at].get(item.part) if not item.is_empty() and at < points.size() else null
+		layer.visible = spot != null
+		if spot == null: continue
+		var path := str(wear.dir) + id + ".png"
+		if not _clothes_cache.has(path): _clothes_cache[path] = load(path)
+		var paint := layer.material as ShaderMaterial
+		if paint == null:
+			paint = ShaderMaterial.new()
+			paint.shader = WEAR_SHADER
+			paint.set_shader_parameter("area", Vector4(wear.over_area[0], wear.over_area[1], wear.over_area[2] - wear.over_area[0], wear.over_area[3] - wear.over_area[1]))
+			layer.material = paint
+			layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			layer.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		layer.texture = _clothes_cache[path]
+		layer.size = layer.texture.get_size()
+		var hub := Vector2(item.hub[0], item.hub[1])
+		var big := float(item.k) * float(spot[3])
+		var angle := deg_to_rad(float(spot[2]))
+		layer.pivot_offset = hub
+		layer.scale = Vector2.ONE * big * zoom
+		layer.rotation = angle
+		layer.position = corner + Vector2(spot[0], spot[1]) * zoom - hub
+		var masked: bool = item.part != "head" and clip.has("over")
+		paint.set_shader_parameter("masked", masked)
+		if masked:
+			var over := str(wear.dir) + str(clip.over) + ".png"
+			if not _clothes_cache.has(over): _clothes_cache[over] = load(over)
+			paint.set_shader_parameter("over", _clothes_cache[over])
+			paint.set_shader_parameter("hub", hub)
+			paint.set_shader_parameter("place", Vector4(spot[0], spot[1], cos(angle) * big, sin(angle) * big))
+			paint.set_shader_parameter("cell", Vector4(at % int(clip.columns), at / int(clip.columns), int(clip.columns), int(clip.rows)))
+
+
 ## Usa a união dos quadros do clipe: cabe inteiro sem oscilar a cada quadro.
 ## O canvas varia entre corpos/poses; o recorte antigo pressupunha o adulto em pé.
 func _fit_portrait(frames: Array) -> void:
 	if _portrait_holder == null: return
 	var key := str(_look.dir_pet) + str(_clip)
 	if _look.get("body", "") == "puppy": key = "puppy_reference_portrait"
+	if _animaref_enabled() and not _set.is_empty():
+		# Sentado, com espaço para o chapéu: o mesmo recorte em todos os clipes.
+		key = "home_" + str(_set.dir)
+		var tall: Vector2 = _target.texture.get_size()
+		_portrait_bounds[key] = Rect2(tall * Vector2(0.27, 0.08), tall * Vector2(0.47, 0.79))
 	if not _portrait_bounds.has(key):
 		var bounds := Rect2()
 		for texture: Texture2D in frames:

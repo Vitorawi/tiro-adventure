@@ -16,6 +16,10 @@ var _hint: Label
 var _points: HBoxContainer
 var _button: Button
 var _animator: PetAnimator
+var _figure: TiroFigure   # fase com joguinhos desenhados: o mesmo Tiro do palco, quadro a quadro
+var _move: Array[String] = []
+var _move_at := 0.0
+var _move_fps := 12.0
 var _guided_done := false
 ## Como a mãozinha fala de cada gesto.
 const GESTURE_SAY := {
@@ -59,6 +63,15 @@ func _ready() -> void:
 	_animator = PetAnimator.new()
 	add_child(_animator)
 	_animator.setup(dog)
+	if not DogArt.home_clips().is_empty():
+		dog.self_modulate.a = 0.0
+		for layer: Node in dog.get_children(): (layer as CanvasItem).modulate.a = 0.0
+		_figure = TiroFigure.new()
+		_figure.name = "TrickFigure"
+		_figure.unit = 158.0 * float(TiroFigure.art().px_per_unit) / DogArt.UNIT_PX
+		_figure.refresh()
+		_figure.position = Vector2(85, 168)
+		dog.add_child(_figure)
 	_track = GestureTrack.new()
 	_track.name = "TrickTrack"
 	_track.strip_top = 6.0
@@ -91,6 +104,27 @@ func _ready() -> void:
 	_hint.text = "Quando o cartão chegar ao anel, desenhe o %s no quadrado" % _gesture_name()
 	_refresh_points()
 	_begin_round.call_deferred()
+
+
+## O truque (ou a cabecinha de lado, quando erra) no Tiro da fase.
+func _perform(clip: String, legacy: Callable) -> void:
+	if _figure == null:
+		legacy.call()
+		return
+	_move = TiroFigure.clip(clip)
+	_move_fps = float(TiroFigure.CLIPS[clip][1])
+	_move_at = 0.0
+
+
+func _process(delta: float) -> void:
+	if _figure == null or _move.is_empty():
+		return
+	_move_at += delta * _move_fps
+	if int(_move_at) >= _move.size():
+		_move.clear()
+		_figure.set_pose(TiroFigure.REST)
+		return
+	_figure.set_pose(_move[int(_move_at)])
 
 
 func _gesture_name() -> String:
@@ -159,11 +193,11 @@ func _on_card(index: int, result: int, _id: String) -> void:
 	if result > 0:
 		hits += 1
 		_feedback.text = "Perfeito!" if result == 2 else "Isso!"
-		_animator.react(StringName(Database.progression.tricks[trick_id].animation))
+		_perform(str(TiroFigure.TRICKS[trick_id]), func() -> void: _animator.react(StringName(Database.progression.tricks[trick_id].animation)))
 		Haptics.tap()
 	else:
 		_feedback.text = "Quase! Tente de novo"
-		_animator.play_lesson_pose(&"head_tilt")
+		_perform("look", func() -> void: _animator.play_lesson_pose(&"head_tilt"))
 	_refresh_points()
 
 
@@ -199,7 +233,7 @@ func attempt() -> void:
 	_hint.text = "Muito bem!"
 	_track.show_box = false  # já aprendeu: o "Desenhe aqui" sai, fica só o Tiro mostrando o truque
 	_track.queue_redraw()
-	_animator.react(StringName(Database.progression.tricks[trick_id].animation))
+	_perform(str(TiroFigure.TRICKS[trick_id]), func() -> void: _animator.react(StringName(Database.progression.tricks[trick_id].animation)))
 	var done := StepCardUi.go_button("Pronto!", func() -> void: Events.sheet_close_requested.emit())
 	done.name = "TrickDone"
 	done.custom_minimum_size.y = 52
