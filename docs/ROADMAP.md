@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-- **02/01/2027, nuvem (branch `claude/project-thread-elvmhm`, desligada, não publicado):** servidor de contas, jogos salvos e histórico, painel e o jogo ligado a ele. Falta: OK do Vitor para ligar no TestFlight, medir no iPhone, telas de conta, e-mail (domínio e plano pago), texto de privacidade e servidor do jogo publicado. Ver `docs/plans/nuvem/README.md`.
+- **02/01/2027, nuvem (branch `claude/project-thread-elvmhm`, não publicado no site):** contas, jogos salvos e histórico, com telas de conta, tempos por missão, capítulo e partida, e a página Ritmo no painel. Ligada só no app de iPhone (`cloud.json → enabled.ios`). Falta: ver no iPhone, e-mail para recuperar a senha (domínio e plano pago), texto de privacidade, servidor prod. Ver `docs/plans/nuvem/README.md`.
 - **02/01/2027, versão 0.1.9 preparada (branch `claude/project-thread-q81tfg`, NÃO enviada: espera o OK do Vitor):** junta o alto da cozinha, o Tiro do Caderno, os truques animados, o Dentinhos novo e a corrida em três pistas. Na fase Dentinhos a corrida ainda mostra o bebê (`"only": "puppy"` na cena `run` de `dog_scenes.json`; tirar quando as oito poses `run2_*` existirem). `growth_visual_test` falha só porque o Dentinhos ilustrado da home ainda não veste roupas nem usa o shader pixel.
 - **02/01/2027, versão 0.1.9 preparada (branch `claude/project-thread-q81tfg`, NÃO enviada: espera o OK do Vitor):** junta o alto da cozinha, o Tiro do Caderno, os truques animados, o Dentinhos novo e a corrida em três pistas. O Dentinhos já veste as roupas na home, faz os seis truques com quadros desenhados e corre de costas na corrida.
 
