@@ -138,7 +138,7 @@ A faixa 344×58 com o balão `home_nova_strip` (as mesmas nove partes do `Speake
 - Linha de y 26 a 32, do primeiro ao último ossinho, `#dcbf92`; a parte andada `#ffb92e`.
 - Ossinho `i` com meio em `x = 32 + gap * i` e y 29, `gap = 216 / (need − 1)`, tamanho `minf(33, gap − 4)`; feito `road_bone`, por fazer `road_bone_off`. Um passo só: x 40.
 - Mais de 9 passos: mostra 7, `off = clampi(have − 4, 0, need − 7)`; os ossinhos ficam num recorte de (3, 0) 276×58 com as pontas sumindo (degradê nos 18 px de cada lado).
-- Tirinho (`mini_0..8`, 50×42,7) em pé na borda de cima: x = `maxf(2, x do último feito − 27)`, y −39. Parado: quadro 0 por 300 ms, quadro 1 por 170. A M3 faz ele andar.
+- Tirinho (`tirinho_0..8 (`DogArt.mini`)`, 50×42,7) em pé na borda de cima: x = `maxf(2, x do último feito − 27)`, y −39. Parado: quadro 0 por 300 ms, quadro 1 por 170. A M3 faz ele andar.
 - Caixinha (`ui/missions/gift.png`, 240×217) desenhada em 48×43,4 com o canto em (284,5, 8); alvo de toque (283, −12) 52×65. Com `box` verdadeiro, dá um pulinho a cada 1,5 s. Nó `RoadBox`: tocar balança (320 ms) e a etiqueta diz
   "Faltam 5 passos" ou "Falta 1 passo" por 1,9 s; com `box`, emite `box_tapped`.
 - Etiqueta `RoadTag` "Capítulo 16" em (15, base −9), como a do nome na faixa. Depois do último capítulo: "História completa", todos os ossinhos cheios.

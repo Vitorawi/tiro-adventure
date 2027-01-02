@@ -2,7 +2,7 @@ class_name MapTop
 extends Node2D
 ## O que passa por cima dos lugares: o Tirinho andando na estrada, a poeira, as borboletas e a festa de um lugar que abre.
 
-const DOG := 49.0
+const DOG := 46.0
 const BUTTERFLIES: Array[Vector3] = [Vector3(185, 545, 0.0), Vector3(150, 300, 2.2)]
 
 var clock := 0.0
@@ -67,7 +67,7 @@ func _dog() -> void:
 	MapArt.shadow(self, at + Vector2(0.0, -2.0), Vector2(17, 6), 0.34)
 	var art := MapArt.dog(frame)
 	var box := Vector2(DOG, DOG * art.get_height() / art.get_width())
-	draw_set_transform(at, 0.0, Vector2((-1.0 if dog_left else 1.0) * born, born * (1.0 if walking else 1.0 + 0.012 * sin(time * 2.6))))
+	draw_set_transform(at, 0.0, Vector2((-1.0 if dog_left else 1.0) * born, born))
 	draw_texture_rect(art, Rect2(-box.x / 2.0, -box.y + 2.5, box.x, box.y), false)
 	draw_set_transform(Vector2.ZERO)
 

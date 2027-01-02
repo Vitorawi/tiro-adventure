@@ -37,6 +37,15 @@
               ]
             },
             "reader": "res://assets/sprites/dogs/tiro/puppy/home/reader.png",
+            "pictures": {
+              "face": "res://assets/sprites/ui/notebook/part_tiro.png",
+              "taste_liked": "res://assets/sprites/ui/home/taste_liked.png",
+              "taste_odd": "res://assets/sprites/ui/home/taste_odd.png",
+              "taste_grimace": "res://assets/sprites/ui/home/taste_grimace.png",
+              "arrival_peek": "res://assets/sprites/ui/intro/arrival_peek.png",
+              "arrival_jump": "res://assets/sprites/ui/intro/arrival_jump.png",
+              "arrival_pup": "res://assets/sprites/ui/intro/arrival_pup.png"
+            },
             "growth": "res://assets/sprites/ui/growth/dog_puppy.png",
             "growth_pencil": "res://assets/sprites/ui/growth/dog_puppy_pencil.png"
           },

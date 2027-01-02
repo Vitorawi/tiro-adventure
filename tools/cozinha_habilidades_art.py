@@ -10,6 +10,7 @@ from PIL import Image
 
 RAIZ = Path(__file__).resolve().parent.parent
 FONTE = RAIZ / "tools/art/cozinha_habilidades/fonte/habilidades.png"
+FAREJA = RAIZ / "tools/art/codex/fonte/tiro_leitor.webp"
 SAIDA = RAIZ / "game/assets/sprites/ui/kitchen"
 IDS = ["together", "sniff", "queue3", "quick_fire", "preview", "light_hand", "thrifty", "big_pot", "chef_hat"]
 COLUNAS = [0, 332, 686, 1024]
@@ -23,6 +24,8 @@ def main() -> None:
     for i, nome in enumerate(IDS):
         c, l = i % 3, i // 3
         parte = folha.crop((COLUNAS[c], LINHAS[l], COLUNAS[c + 1], LINHAS[l + 1]))
+        if nome == "sniff":  # o Tiro de hoje: nona pose da folha do leitor
+            parte = Image.open(FAREJA).convert("RGBA").crop((1560, 1005, 2304, 1485))
         caixa = parte.getchannel("A").point(lambda a: 255 if a > 10 else 0).getbbox()
         parte = parte.crop(caixa)
         zoom = (LADO - FOLGA * 2) / max(parte.size)

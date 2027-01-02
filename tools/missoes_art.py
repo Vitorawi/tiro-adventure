@@ -374,13 +374,6 @@ def pieces() -> None:
     closed.alpha_composite(lid)
     closed = closed.crop(closed.getchannel("A").point(lambda v: 255 if v > 30 else 0).getbbox())
     save(closed.resize((240, round(240 * closed.height / closed.width)), Image.LANCZOS), "gift")
-    # Tirinho da trilha: abanando (0, 1), orgulhoso (2) e andando (3..8), todos no mesmo recorte
-    names = ["greet_0", "greet_1", "proud"] + [f"walk_{i}" for i in range(6)]
-    frames = [game(f"ui/leash/tiro_{n}.png") for n in names]
-    boxes = [f.getbbox() for f in frames]
-    box = (min(v[0] for v in boxes), min(v[1] for v in boxes), max(v[2] for v in boxes), max(v[3] for v in boxes))
-    for i, frame in enumerate(frames):
-        save(frame.crop(box), f"mini_{i}")
 
 
 # Cabeça de cada pessoa no cartãozinho de baixo (tanque de 50x51 px): esquerda, topo e altura da pessoa, como no protótipo.

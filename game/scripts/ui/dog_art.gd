@@ -62,6 +62,21 @@ static func reader() -> Texture2D:
 	return load(path if path != "" else home(str(stage().game), "reader"))
 
 
+## Desenho solto dele na interface ("face" no Caderno, "taste_liked"...); "" se não for do cachorro. Corpo sem o seu usa o do filhote.
+static func picture(name: String) -> String:
+	for id: String in [stage().home, stage().game]:
+		var path := str((body(id).home.get("pictures", {}) as Dictionary).get(name, ""))
+		if path != "":
+			return path
+	return ""
+
+
+## A carinha dele para uma comida ("liked", "odd", "grimace"); "favorite" é o coração, igual para todo cachorro.
+static func taste(reaction: String) -> String:
+	var path := picture("taste_" + reaction)
+	return path if path != "" else "res://assets/sprites/ui/home/taste_%s.png" % reaction
+
+
 ## Passear junto: `name` é "tiro_run_0", "tiro_proud"... ("" se não existe). `run` = passeio de plataforma, `other` = o resto.
 static func walk_path(name: String) -> String:
 	var walk: Dictionary = body(str(stage().game)).walk
