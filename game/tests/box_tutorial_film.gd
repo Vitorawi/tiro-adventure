@@ -223,8 +223,10 @@ func _run() -> void:
 			if one.id == id: lesson = one
 		var stage: Dictionary = lesson.steps[step]
 		heard.append("%5.1f  %s/%d  %s  %s" % [clock, id, step, stage.target, guide.call("_say")])
-		await wait(2.6 if film else 1.1)
-		clock += 2.6 if film else 1.1
+		var demo := str(stage.target).begins_with("@box_demo_")
+		var read := 5.8 if film and demo else 2.6 if film else 1.1  # no filme a demonstração aparece inteira
+		await wait(read)
+		clock += read
 		var said := str(board().get("_said"))
 		if said != str(guide.call("_say")) and key == "%s/%d" % [guide.get("active"), guide.get("step")]:
 			heard.append("       !! no balão: " + said)
@@ -272,6 +274,14 @@ func _late() -> void:
 	await wait(1.2)
 	var id := str(guide.get("active"))
 	print("%s: %.1f s, %s/%d, balão: %s, caixa %s" % [scene, clock, id, guide.get("step"), board().get("_said"), board().call("guide_state")])
+	if scene in ["help", "more"]:  # passa por todas as demonstrações, com fotos no meio de cada uma
+		for k in 5 if scene == "help" else 2:
+			for part in 6:
+				await shot("%s_%s_%d" % [scene, str(guide.get("_anchor_name")).trim_prefix("@box_demo_"), part])
+				await wait(0.75)
+			await tap(Vector2(180, 250))
+			await wait(0.5)
+		await wait(1.0)
 	await shot(scene)
 	quit(0 if id != "" else 1)
 

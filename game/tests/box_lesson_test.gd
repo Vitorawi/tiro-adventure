@@ -16,6 +16,8 @@ class FakeBox extends Control:
 
 	func guide_state() -> Dictionary: return box
 	func tutorial_rect(id: String) -> Rect2: return spots.get(id, Rect2())
+	var pointed := ""
+	func guide_point(id: String) -> void: pointed = id
 	func guide_hush() -> void: said = ""
 	func guide_say(text: String) -> void:
 		if text != said: line.append(text)
@@ -117,7 +119,8 @@ func _run() -> void:
 	guide = main.find_child("WeekTutorial", true, false)
 	guide.set("_resume_pending", false)
 	fake = FakeBox.new()
-	fake.spots = {"@box_who": Rect2(170, 150, 54, 50), "@box_most": Rect2(20, 340, 320, 60),
+	fake.spots = {"@box_demo_places": Rect2(30, 220, 300, 90), "@box_demo_cook": Rect2(30, 220, 300, 90), "@box_demo_close": Rect2(30, 220, 300, 90),
+		"@box_demo_old": Rect2(30, 220, 300, 90), "@box_demo_tip": Rect2(30, 220, 300, 90),
 		"@box_slots": Rect2(30, 220, 300, 90), "@box_slot": Rect2(30, 220, 90, 90), "@box_tray": Rect2(20, 340, 320, 60),
 		"@box_stars": Rect2(120, 170, 120, 30), "@box_ready": Rect2(40, 460, 80, 80), "@box_invent": Rect2(230, 460, 90, 80)}
 	main.add_child(fake)
@@ -126,38 +129,32 @@ func _run() -> void:
 	# 1. A primeira caixa, seguindo tudo.
 	var blank := Vector2(180, 620)
 	await wait(0.6)
-	says(said(9), "abriu")
+	check(fake.said.begins_with("Encha a caixa ") and not fake.said.contains("{"), "abriu falando da caixa de verdade: " + fake.said)
+	check(fake.pointed == "@box_demo_places", "e a mão demonstra pondo os três pratos")
 	await tap(blank)
-	says(said(10), "um toque em qualquer lugar passa a fala")
+	says(said(11), "um toque em qualquer lugar passa a fala")
+	check(fake.pointed == "@box_demo_cook", "a mão cozinha")
 	await tap(blank)
-	says(said(10), "toque em cima da hora não pula a fala")
+	says(said(11), "toque em cima da hora não pula a fala")
 	await wait(5.5)
-	says(said(10), "parada, a fala espera: nada passa sozinho")
+	says(said(11), "parada, a fala espera: nada passa sozinho")
 	check((main.find_child("BoxTapHint", true, false) as Control).visible, "a pílula diz que é só tocar")
 	check(not (main.find_child("WeekTutorialHint", true, false) as Control).visible, "nada de balão solto: quem fala é o Feirante")
 	await next(blank)
-	says(said(11), "terceira fala")
-	await next(blank)
-	check(fake.said.contains("vezes: use até") and not fake.said.contains("{"), "o exemplo fala do ingrediente da caixa de verdade: " + fake.said)
-	await next(blank)
-	says(said(13), "as estrelas")
+	says(said(12), "terceira fala")
+	check(fake.pointed == "@box_demo_close", "a mão fecha a caixa")
 	await next(blank)
 	says("Puxe o prato até o lugar dele.", "acabou de explicar: o gesto")
 	check(not (main.find_child("BoxTapHint", true, false) as Control).visible, "no gesto a pílula some")
 	await wait(0.8)
 	check((guide.get("_hand") as Control).is_visible_in_tree(), "a mãozinha mostra o arrasto")
 	await put({"filled": 1})
-	says("Viu? O que você usou saiu daqui.", "o primeiro prato entrou")
-	await next(blank)
-	says("Os outros pratos usam o que sobrou.", "e o que isso muda")
-	await next(blank)
 	says("Agora este! Puxe para o lugar dele.", "ainda há prato pronto que cabe")
 	fake.spots["@box_ready"] = Rect2()
 	await wait()
 	says("Falta outro tipo. Vamos inventar?", "sem prato pronto: Inventar")
 	await put({"filled": 2})
-	says("Só mais um e a caixa fecha!", "dois pratos")
-	await next(blank)
+	says("Falta outro tipo. Vamos inventar?", "dois pratos")
 	await put({"filled": 1})
 	says("Falta outro tipo. Vamos inventar?", "tirou um: a fala já ouvida não volta")
 	await put({"stuck": true})
@@ -182,14 +179,12 @@ func _run() -> void:
 	_stat("box_gift", 1)
 	fake.spots["@box_level"] = Rect2(60, 120, 240, 30)
 	await put({"phase": "result"})
-	says("Suas estrelas enchem esta barra.", "resultado")
-	await next(blank)
-	says("Encheu? Subo de nível e trago prêmio!", "o nível")
+	says("As estrelas enchem a barra do nível!", "resultado")
 	await next(blank)
 	fake.spots["@box_buy"] = Rect2(140, 690, 80, 60)
 	await put({"phase": "fill", "filled": 0, "known": false})
-	says("Prato novo não tira estrela nenhuma.", "segunda caixa: como guardar as 6")
-	for i in 4:
+	says("Prato repetido tira 2 estrelas.", "segunda caixa: como guardar as 6")
+	for i in 2:
 		await next(blank)
 	says("", "Comprar espera a terceira caixa")
 	_stat("box_closed", 2)
@@ -206,8 +201,8 @@ func _run() -> void:
 	for turn in 2:
 		state.get("week").tutorial["box_help"] = {"asked": true}
 		await wait()
-		check(fake.said.begins_with("Esta caixa é "), "o ? recomeça do zero")
-		for i in 9:
+		check(fake.said.begins_with("Encha a caixa "), "o ? recomeça do zero")
+		for i in 5:
 			await next(blank)
 		says("", "e termina")
 
@@ -222,8 +217,8 @@ func _run() -> void:
 	fake.spots["@box_ready"] = Rect2(40, 460, 80, 80)
 	fake.line.clear()
 	await put({"filled": 2, "one": false})
-	says("Só mais um e a caixa fecha!", "pulou as falas do começo")
-	check("Ela leva 3 pratos, um de cada tipo." not in fake.line, "nenhuma fala atrasada")
+	says("Agora este! Puxe para o lugar dele.", "pulou as falas do começo")
+	check(said(11) not in fake.line, "nenhuma fala atrasada")
 	var rule := {"phase": "fill", "after": true, "still": 20}
 	check(not load("res://scripts/ui/box_guide.gd").call("holds", rule, {"phase": "fill", "after": true}, 5.0) and load("res://scripts/ui/box_guide.gd").call("holds", rule, {"phase": "fill", "after": true}, 21.0)
 		and not load("res://scripts/ui/box_guide.gd").call("holds", rule, {"phase": "fill", "after": false}, 60.0), "dica oferecida só depois de 20 s parado e da 2ª caixa em diante")
