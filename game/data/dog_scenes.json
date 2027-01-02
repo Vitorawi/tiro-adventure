@@ -16,6 +16,58 @@
       "dizzy": "dizzy"
     }
   },
+  "chef": {
+    "k": 1.0,
+    "poses": {
+      "idle": "chef_idle",
+      "blink_1": "chef_blink_1",
+      "blink_2": "chef_blink_2",
+      "tilt": "chef_tilt",
+      "happy": "chef_happy",
+      "laugh": "chef_laugh",
+      "party_1": "chef_party_1",
+      "party_2": "chef_party_2",
+      "sniff_1": "chef_sniff_1",
+      "sniff_2": "chef_sniff_2",
+      "lick_1": "chef_lick_1",
+      "lick_2": "chef_lick_2",
+      "oops": "chef_oops",
+      "shy": "chef_shy",
+      "point": "chef_point",
+      "wave": "chef_wave"
+    }
+  },
+  "lake": {
+    "k": 0.205,
+    "poses": {
+      "wag": "lake_wag",
+      "curious": "lake_curious",
+      "watch": "lake_watch",
+      "alert": "lake_alert",
+      "joy": "lake_joy",
+      "proud": "lake_proud",
+      "sad": "lake_sad",
+      "pull_0": "lake_pull_0",
+      "pull_1": "lake_pull_1",
+      "pull_2": "lake_pull_2",
+      "pull_3": "lake_pull_3",
+      "super": "lake_super",
+      "drag": "lake_drag",
+      "wag_tail": "lake_wag_tail",
+      "curious_tail": "lake_curious_tail",
+      "watch_tail": "lake_watch_tail",
+      "alert_tail": "lake_alert_tail",
+      "joy_tail": "lake_joy_tail",
+      "proud_tail": "lake_proud_tail",
+      "sad_tail": "lake_sad_tail",
+      "pull_0_tail": "lake_pull_0_tail",
+      "pull_1_tail": "lake_pull_1_tail",
+      "pull_2_tail": "lake_pull_2_tail",
+      "pull_3_tail": "lake_pull_3_tail",
+      "super_tail": "lake_super_tail",
+      "drag_tail": "lake_drag_tail"
+    }
+  },
   "bag": {
     "k": 0.206,
     "poses": {
@@ -53,6 +105,24 @@
       "tiro_turn": "turn",
       "tiro_joy": "joy",
       "tiro_open": "open"
+    }
+  },
+  "play": {
+    "k": 0.21,
+    "poses": {
+      "bow": "bow",
+      "joy": "joy",
+      "open": "open",
+      "run_%d": ["run_%d", 8],
+      "sit_%d": ["sit_%d", 8],
+      "paw_%d": ["paw_%d", 6],
+      "paw_6": "paw_2",
+      "paw_7": "paw_7",
+      "roll_%d": ["roll_%d", 8],
+      "spin_%d": ["spin_%d", 8],
+      "jump_%d": ["jump_%d", 8],
+      "talk_%d": ["talk_%d", 8],
+      "down_%d": ["down_%d", 8]
     }
   },
   "trick": {

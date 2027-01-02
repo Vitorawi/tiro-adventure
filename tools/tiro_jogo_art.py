@@ -141,8 +141,11 @@ def main() -> None:
             if "neck" in entry:
                 entry["neck"]["y"] += DROP.get(pose, 0)
             images[pose] = entry
+    # Pontos da bancada e da lagoa, e os rabos (arte propria): acertados sobre os desenhos antigos.
+    for pose, extra in json.loads((ART / "pontos_extra.json").read_text()).items():
+        images.setdefault(pose, {}).update(extra)
     lines = ",\n    ".join(f'"{k}": {json.dumps(v)}' for k, v in images.items())
-    DATA.write_text('{\n  "_": "Gerado por tools/tiro_jogo_art.py. Pontos em px de cada pose: foot = chao entre as patas.",\n'
+    DATA.write_text('{\n  "_": "Gerado por tools/tiro_jogo_art.py. Pontos em px de cada pose: foot = chao entre as patas (chef: linha da bancada), tail = raiz do rabo, lip = borda de cima dos dentes.",\n'
                     f'  "dir": "res://assets/sprites/dogs/tiro/puppy/game/",\n  "images": {{\n    {lines}\n  }}\n}}\n')
     if "--folha" in sys.argv:
         check(images, Path(sys.argv[sys.argv.index("--folha") + 1]), sheets)

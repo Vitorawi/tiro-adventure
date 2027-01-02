@@ -35,11 +35,15 @@ func paths() -> Array[String]:
 	return out
 
 
+func file(pose: String) -> String:
+	return str(table()[pose].file)
+
+
 func texture(pose: String) -> Texture2D:
-	var file := str(table()[pose].file)
-	if not _textures.has(file):
-		_textures[file] = load(file)
-	return _textures[file]
+	var path := file(pose)
+	if not _textures.has(path):
+		_textures[path] = load(path)
+	return _textures[path]
 
 
 ## Traz um desenho que ainda falta. Falso = estão todos.

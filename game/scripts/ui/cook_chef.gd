@@ -1,25 +1,21 @@
 class_name CookChef
 extends Node2D
-## O Tiro chef atrás da bancada: os 16 desenhos `chef_*` (460x460, mesma linha de bancada e mesmo eixo), trocados a seco.
+## O Tiro chef atrás da bancada: os 16 desenhos da cena `chef` (data/dog_scenes.json), trocados a seco.
+## O `foot` de cada pose é o ponto dela que fica no eixo, em cima da linha da bancada.
 ## A base NUNCA sai da mesa: pulinho, respiração e inclinação esticam o corpo a partir das patas (malha em `_draw`), em vez
 ## de levantar o desenho; na entrada ele sobe por trás da beirada, cortado na linha dela.
 ## Respira com as patas presas na bancada, pisca, inclina a cabeça, acompanha o dedo e reage aos acertos.
 ## Posição do nó = eixo do desenho em cima da linha da bancada. A tela chama `advance(dt)`.
 
-const DIR := "res://assets/sprites/ui/cook_together/v3/chef_%s.png"
-const FRAME := 460.0
-## Ponto do desenho que fica na linha da bancada (as patas passam um pouco abaixo dela).
-const ANCHOR := Vector2(230.0, 440.0)
+const FRAME := 460.0  ## a cena mede em partes de 460: `size` na tela = 460 na cena
 ## Do alto do chapéu até a linha da mesa, em partes do tamanho.
 const TALL := 0.935
 const ROWS := 20
-const POSES := ["idle", "blink_1", "blink_2", "tilt", "happy", "laugh", "party_1", "party_2", "sniff_1", "sniff_2",
-	"lick_1", "lick_2", "oops", "shy", "point", "wave"]
 ## reação: [duração, altura do pulinho]
 const REACTIONS := {"happy": [0.6, 6.0], "laugh": [0.75, 12.0], "party": [0.9, 9.0], "oops": [0.5, 0.0], "shy": [0.8, 0.0],
 	"point": [1.2, 0.0], "wave": [1.2, 0.0], "lick": [0.9, 0.0], "cheer": [1.6, 12.0]}
 
-static var _textures: Dictionary = {}
+static var _dog := DogPoses.new("chef")
 
 var size := 200.0
 var pose := "idle"
@@ -50,20 +46,14 @@ var _lick_in := 6.0
 
 ## Solta os quadros do Tiro cozinheiro ao fechar o minigame.
 static func release() -> void:
-	_textures.clear()
-
-
-static func texture(name: String) -> Texture2D:
-	if not _textures.has(name):
-		_textures[name] = load(DIR % name)
-	return _textures[name]
+	_dog.release()
 
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rng.randomize()
-	for name: String in POSES:
-		texture(name)
+	while _dog.warm():
+		pass
 
 
 ## Sobe de trás da bancada com um pulinho de mola e acena.
@@ -188,6 +178,7 @@ func maybe_lick() -> void:
 
 
 func _draw() -> void:
+	var box := _dog.box(pose, size / FRAME)
 	var k := size / FRAME
 	var widen := 0.0
 	var lift := maxf(0.0, -_rise) * 0.5  # a mola que passa do ponto estica o corpo, não o tira da mesa
@@ -210,9 +201,9 @@ func _draw() -> void:
 	var last_v := 0.0
 	for i in ROWS + 1:
 		var v := i / float(ROWS)
-		var row := v * FRAME
-		var free := smoothstep(0.0, 1.0, clampf((425.0 - row) / 190.0, 0.0, 1.0))  # 0 nas patas, 1 na cabeça
-		var y := (row - ANCHOR.y) * k - lift * free + sunk
+		var row := box.position.y + v * box.size.y  # 0 = linha da bancada
+		var free := smoothstep(0.0, 1.0, clampf((-15.0 * k - row) / (190.0 * k), 0.0, 1.0))  # 0 nas patas, 1 na cabeça
+		var y := row - lift * free + sunk
 		var done := false
 		if not _planted and y > 0.0:  # ainda atrás da beirada: corta na linha da mesa
 			if last_y >= 0.0 or i == 0:
@@ -220,10 +211,10 @@ func _draw() -> void:
 			v = lerpf(last_v, v, -last_y / (y - last_y))
 			y = 0.0
 			done = true
-		var x := ANCHOR.x * k * (1.0 + widen * free)
+		var wide := 1.0 + widen * free
 		var shift := _lean * free
-		points.append(Vector2(shift - x, y))
-		points.append(Vector2(shift + (FRAME - ANCHOR.x) * k * (1.0 + widen * free), y))
+		points.append(Vector2(shift + box.position.x * wide, y))
+		points.append(Vector2(shift + box.end.x * wide, y))
 		uvs.append(Vector2(0, v))
 		uvs.append(Vector2(1, v))
 		var n := points.size()
@@ -236,7 +227,7 @@ func _draw() -> void:
 	if indices.is_empty():
 		return
 	var colors := PackedColorArray([Color.WHITE])
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, points, colors, uvs, PackedInt32Array(), PackedFloat32Array(), texture(pose).get_rid())
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, points, colors, uvs, PackedInt32Array(), PackedFloat32Array(), _dog.texture(pose).get_rid())
 
 
 static func _contact() -> Texture2D:

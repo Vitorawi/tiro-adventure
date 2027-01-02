@@ -767,8 +767,8 @@ func _draw_shore() -> void:
 	_pen.jetty(y)
 	# O Tiro na ponta do deque, abanando o rabo.
 	var k := 0.74
-	var feet := LakeArt.anchor("pup_wag", "feet")
-	var pivot := LakeArt.anchor("pup_wag", "pivot")
+	var feet := LakeArt.anchor("pup_wag", "foot")
+	var pivot := LakeArt.anchor("pup_wag", "tail")
 	_pen.save()
 	_pen.move(88.0, y - 59.0)
 	_pen.grow(k, k * (1.0 + 0.012 * sin(_clock * 3.4)))
@@ -776,7 +776,7 @@ func _draw_shore() -> void:
 	_pen.save()
 	_pen.move(pivot.x, pivot.y)
 	_pen.turn(0.05 + 0.2 * sin(_clock * 11.0))
-	_pen.stamp("pup_wag_tail", LakeArt.anchor("pup_wag_tail", "pivot"))
+	_pen.stamp("pup_wag_tail", LakeArt.anchor("pup_wag_tail", "foot"))
 	_pen.restore()
 	_pen.stamp("pup_wag", Vector2.ZERO)
 	_pen.restore()
