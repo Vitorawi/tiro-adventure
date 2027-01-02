@@ -50,6 +50,33 @@ func _run() -> void:
 	out["rev3"] = cloud.card.games[game].rev
 	out["carrot"] = state.inventory.count("carrot")
 	out["coins_end"] = state.coins
+	# Exclui um jogo antes de a nuvem saber dele e outro que nunca foi aberto com ela: a última cópia vai, a lista fica limpa.
+	saver.call("new_slot")
+	state.coins = 4321
+	state.inventory.add("carrot", 3)
+	state.call("sell", "carrot", 1)
+	var gone: String = state.game_id
+	out["gone_coins"] = state.coins
+	saver.call("save_game")
+	var old: Dictionary = JSON.parse_string(saver.last_text)
+	old.state.erase("game_id")
+	old.state.coins = 99
+	var file := FileAccess.open(saver.call("slot_path", 4), FileAccess.WRITE)
+	file.store_string(JSON.stringify(old))
+	file.close()
+	saver.call("delete_slot", 4)
+	saver.call("delete_slot", saver.active_slot)
+	out["gone"] = gone
+	out["hidden_now"] = cloud.is_gone(gone)
+	await cloud.send()
+	out["gone_left"] = cloud._outbox.gone().size()
+	out["games_after"] = (await cloud.games()).map(func(g: Dictionary) -> String: return g.uid)
+	# Apagar a conta: o jogo daqui continua, com número novo, e não traz o histórico apagado de volta.
+	out["deleted"] = await cloud.delete_account("cachorro1")
+	out["last_sale"] = state.call("sell", "carrot", 1)
+	await cloud.send()
+	out["new_id"] = state.game_id
+	out["end"] = [cloud._fails, cloud.card, cloud.recorder.steps, state.inventory.count("carrot"), cloud._busy]
 	cloud.stop()
 	print("RESULT " + JSON.stringify(out))
 	quit()

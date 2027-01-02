@@ -9,6 +9,7 @@ var rows: Array = []
 var calls: Array[String] = []
 
 func has_account() -> bool: return signed
+func is_gone(_uid: String) -> bool: return false
 
 func _say(act: String, good: bool, phrase: String) -> String:
 	calls.append(act)

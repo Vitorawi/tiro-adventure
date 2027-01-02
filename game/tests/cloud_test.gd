@@ -122,6 +122,8 @@ func _swap() -> void:
 	saver.call("switch_slot", 1)
 	check(state.game_id == game, "a identidade volta com o save")
 	saver.call("delete_slot", slot)
+	check(cloud._outbox.gone().any(func(g: Dictionary) -> bool: return int(g.lugar) == slot and JSON.parse_string(g.save).state.game_id == g.uid), "o save excluído espera para mandar a última cópia")
+	check(not cloud.is_gone(state.game_id), "o jogo em uso segue na lista")
 
 func _adopt() -> void:
 	state.coins = 777

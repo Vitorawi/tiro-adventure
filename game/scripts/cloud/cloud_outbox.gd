@@ -48,6 +48,38 @@ func forget(session_uid: String) -> void:
 		DirAccess.remove_absolute(path)
 
 
+## Jogos excluídos aqui que ainda precisam mandar a última cópia e sair da lista: {uid, lugar, criado_em, sessao, em, resumo, save, rev, guardado}.
+func keep_gone(game: Dictionary) -> void:
+	_write(folder + "g_%s.json" % game.uid, game)
+
+
+func forget_gone(uid: String) -> void:
+	DirAccess.remove_absolute(folder + "g_%s.json" % uid)
+
+
+func has_gone(uid: String) -> bool:
+	return FileAccess.file_exists(folder + "g_%s.json" % uid)
+
+
+func gone() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for name: String in DirAccess.get_files_at(folder):
+		if name.begins_with("g_") and name.ends_with(".json"):
+			var game := _read(folder + name)
+			if str(game.get("uid", "")) != "":
+				found.append(game)
+			else:
+				DirAccess.remove_absolute(folder + name)
+	return found
+
+
+## A conta foi apagada: nada do que esperava pode ir mais.
+func wipe() -> void:
+	for name: String in DirAccess.get_files_at(folder):
+		if name.begins_with("s_") or name.begins_with("g_"):
+			DirAccess.remove_absolute(folder + name)
+
+
 ## Sessões anteriores por enviar, da mais antiga para a mais nova. Passou do limite, a mais antiga cai.
 func waiting(except_uid: String) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
