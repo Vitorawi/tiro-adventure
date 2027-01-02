@@ -8,7 +8,7 @@ import UIKit
 
 private final class AberturaDoTiro: UIView {
 	private static let fases = ["newborn", "arrived", "puppy", "teething", "explorer", "young", "adult"]
-	private static let desistencia = 60.0 // se o jogo nunca avisar, a tela sai sozinha
+	private static let desistencia = 120.0 // se o jogo nunca avisar, a tela sai sozinha
 
 	static var atual: AberturaDoTiro?
 	static let caixa = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("abertura", isDirectory: true)

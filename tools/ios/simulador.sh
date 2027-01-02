@@ -19,13 +19,16 @@ print(bons[0]['udid'])")"
 xcrun simctl bootstatus "$ID" -b
 xcrun simctl install "$ID" "$APP"
 DOCS="$(xcrun simctl get_app_container "$ID" com.vitorawi.tiroadventure data)/Documents"
+plutil -p "$APP/Info.plist" | grep -i -A3 launch || true; ls "$APP"; find "$APP" -name "*.storyboardc" -exec ls -la {} \;
+cat "build/ios/TiroAdventure/Launch Screen.storyboard" || true
 # A tela de carregamento (tools/ios/Abertura.swift), filmada desde o toque no ícone: primeiro a da caixinha, depois uma de
 # quem já joga. O vídeo sai também no registro, em pedaços (ABERTURA<n> <pedaço> <base64>).
 filma() {
 	xcrun simctl io "$ID" recordVideo --codec=h264 --force "$FOTOS/abertura$1.mp4" & local CAMERA=$!
 	sleep 4
+	rm -f "$FOTOS/jogo-erros.log"
 	xcrun simctl launch --stdout="$FOTOS/jogo.log" --stderr="$FOTOS/jogo-erros.log" "$ID" com.vitorawi.tiroadventure
-	for i in $(seq 90); do grep -qs "Abertura: pronta\|Abertura: sem aviso" "$FOTOS/jogo-erros.log" && break; sleep 1; done
+	for i in $(seq 150); do grep -qs "Abertura: pronta\|Abertura: sem aviso" "$FOTOS/jogo-erros.log" && break; sleep 1; done
 	sleep 6; kill -INT $CAMERA; wait $CAMERA || true
 	grep "Abertura:" "$FOTOS/jogo-erros.log" || true
 	avconvert --preset Preset960x540 --replace --source "$FOTOS/abertura$1.mp4" --output "$FOTOS/abertura$1-p.mp4" >/dev/null || cp "$FOTOS/abertura$1.mp4" "$FOTOS/abertura$1-p.mp4"
@@ -38,6 +41,7 @@ grep -q "Abertura: pronta" "$FOTOS/jogo-erros.log" || { echo "A tela de carregam
 xcrun simctl terminate "$ID" com.vitorawi.tiroadventure; sleep 2
 cat "$DOCS/abertura/fase"; echo; echo -n "teething" > "$DOCS/abertura/fase"
 filma 2
+grep -q "Abertura: pronta" "$FOTOS/jogo-erros.log" || echo "A segunda abertura não recebeu o aviso a tempo."
 for i in 1 2 3 4; do sleep 20; xcrun simctl io "$ID" screenshot "$FOTOS/foto$i.png"; done
 # A fonte de perto (tools/ios/FonteDePerto.swift): faz o pedido no lugar do jogo, espera a cena e fecha.
 ls -la "$DOCS" "$DOCS/fonte" || true
