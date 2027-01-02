@@ -6,7 +6,7 @@ extends CanvasLayer
 ## Tocar em qualquer lugar pula para a caixa; com "Menos animação" ela abre direto. Uma revelação por fase, serializada
 ## pela casca; o recibo só é visto ao fechar (nenhuma regra mora aqui: `GameState.acknowledge_growth`).
 ##
-## O corpo `puppy` é animado com as poses do conjunto dos joguinhos (`DogArt`); os outros usam o desenho parado da fase e
+## O corpo `puppy` é animado com clipes desenhados quadro a quadro (`DogArt`); os outros usam o desenho parado da fase e
 ## trocam de corpo dentro da luz, até terem as poses deles.
 ##
 ## A sala (`CeremonyRoom`) é medida em px da fonte do fundo (1088×2352); quem a põe na tela é a câmera (`_cam`, `_zoom`).
@@ -81,41 +81,48 @@ var _zoom := 0.5
 
 
 ## Um cachorro com os pés no chão da sala. `height` = altura dele sentado, igual em toda pose.
+## Todo movimento é desenhado quadro a quadro (clipes feitos no Scenario, `tools/tiro_jogo_art.py`): aqui a imagem nunca é
+## esticada, torta ou inclinada. Os quadros de um clipe têm a mesma caixa, então as patas ficam sempre no mesmo lugar.
 class Pup extends Node2D:
-	const POSES := ["joy", "turn", "look_up", "puzzled", "chew", "run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7", "sit_0", "sit_6",
-		"spin_0", "spin_1", "spin_2", "spin_3", "spin_4", "spin_5", "spin_6", "spin_7", "talk_0", "talk_2", "talk_3", "paw_0", "paw_2", "paw_3", "paw_4", "paw_5"]
-	const PLANTED := preload("res://assets/shaders/dog_planted.gdshader")
-	## Cada pose sentada foi desenhada à parte: quanto andar de lado (em alturas dele) para as patas caírem no lugar das da
-	## `sit_0`. Sem isto ele escorrega a cada troca. Medido casando as patas da frente dos desenhos.
-	const SHIFT := {"look_up": -0.064, "puzzled": 0.009, "chew": 0.009, "sit_6": -0.003, "paw_0": -0.012, "paw_2": -0.012, "paw_3": -0.015, "paw_4": -0.012, "paw_5": -0.018,
-		"talk_0": -0.012, "talk_2": -0.006, "talk_3": 0.012}
-	const TALL := {"sit_6": 1.042}  # a piscada foi desenhada mais baixa que a `sit_0`
-	const TAILS := ["sit_0", "sit_6", "talk_0", "talk_2", "talk_3"]
-	const STRIDE := 300.0           # chão que um ciclo de corrida cobre
-	const BLINK := Vector2(2.3, 0.12)
+	signal landed
+
+	## `enter` toca uma vez, `cycle` fica em laço, `leave` toca ao sair. Os números são os quadros do clipe.
+	const CLIPS := {
+		"wag": {"enter": [], "cycle": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "leave": [], "fps": 15.0},
+		"look": {"enter": [0, 1, 2, 3, 4, 5], "cycle": [6, 7, 8, 9, 10, 11, 12], "leave": [5, 4, 3, 2, 1, 0], "fps": 13.0},
+		"bliss": {"enter": [0, 1, 2, 3, 4], "cycle": [5, 6, 7, 8, 9, 10, 11, 12, 13], "leave": [3, 1], "fps": 15.0},
+		"hop": {"enter": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "then": "wag", "fps": 15.0},
+		"sitdown": {"enter": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "then": "wag", "fps": 16.0},
+		"getup": {"from": "sitdown", "enter": [8, 7, 6, 5, 4, 3, 2, 1, 0], "then": "run", "fps": 22.0},
+	}
+	const BLINK := [10, 11, 12, 13]  # quadros do "wag" em que ele pisca, com o rabo recolhido
+	const HURRY := 26.0              # termina a abanada começada antes de mudar de movimento
+	const AIR := Vector2(5.4, 10.0)  # quadros do pulinho em que ele está no ar
+	const STRIDE := 300.0            # chão que um ciclo de corrida cobre
+	const COUNT := {"wag": 14, "hop": 15, "run": 8, "sitdown": 13, "look": 13, "bliss": 14}
 
 	var art := Sprite2D.new()
 	var height := 200.0
-	var squash := Vector2.ONE
 	var lift := 0.0
-	var breathe := 1.0
-	var drawn := false      # tem as poses do conjunto?
-	var frames: Array = []  # nomes das poses em cartaz
-	var fps := 8.0
-	var loop := true
-	var wagging := 0.0      # 0..1: o quanto o rabo abana
+	var drawn := false      # tem os clipes?
+	var still := false      # "Menos animação": o primeiro quadro, parado
 	var running := false    # o passo segue o chão andado
-	var _wag := 0.0
+	var clip := ""
+	var _line: Array = []   # [pose, quadros por segundo] até chegar ao laço
+	var _cycle: Array = []
+	var _at := 0.0          # quadro do laço (com fração)
+	var _step := 0.0        # fração do quadro da fila
+	var _turns := 0
+	var _leap := 0.0
+	var _flying := false
+	var _plain := -1.0      # pulinho do corpo sem clipes: 0..1
 	var _ran := 0.0
 	var _last := Vector2.ZERO
-	var _paint := ShaderMaterial.new()
-	var _time := 0.0
 	var _foot := Vector2.ZERO
 	var _unit := 1.0
-	var _shift := 0.0
-	var _tall := 1.0
 	var _shadow := Node2D.new()
 	var _kept: Dictionary = {}  # desenhos já abertos: a cena não relê o arquivo a cada quadro
+	var _queue: Array[String] = []  # os que ainda vão abrir, um por quadro
 
 	func _init() -> void:
 		name = "CeremonyDog"
@@ -129,17 +136,15 @@ class Pup extends Node2D:
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(art)
 
-	## O corpo desta fase: as poses do conjunto, ou o desenho parado.
+	## O corpo desta fase: os clipes do conjunto, ou o desenho parado.
 	func dress(def: Dictionary) -> void:
 		drawn = str(def.body) == "puppy"
 		if drawn:
-			_paint.shader = PLANTED
-			art.material = _paint
-			for pose_id: String in POSES:
-				_kept[pose_id] = DogArt.pose(pose_id)
-			rest()
+			art.material = null
+			if clip == "":
+				rest()
 			return
-		frames = []
+		clip = ""
 		art.texture = DogLook.pose_texture(str(def.body))
 		var image := art.texture.get_image()
 		if image.is_compressed():
@@ -151,60 +156,143 @@ class Pup extends Node2D:
 		material.set_shader_parameter("coat", float(def.coat))
 		art.material = material
 
-	## Sentado e firme: um desenho só, que respira, pisca e abana o rabo.
+	## Ainda tem quadro de passagem para mostrar?
+	func busy() -> bool:
+		return drawn and not _line.is_empty()
+
+	## Abre aos poucos os desenhos dos próximos movimentos.
+	func prepare(names: Array) -> void:
+		for id: String in names:
+			for i in int(COUNT[id]):
+				_queue.append("%s_%d" % [id, i])
+
+	## Solta da memória um movimento que não volta mais.
+	func forget(id: String) -> void:
+		for i in int(COUNT[id]):
+			_kept.erase("%s_%d" % [id, i])
+
+	## Sentado no lugar, abanando o rabo e piscando.
 	func rest() -> void:
-		play(["sit_0"])
+		act("wag")
 
-	func run() -> void:
-		play(["run_0", "run_1", "run_2", "run_3", "run_4", "run_5", "run_6", "run_7"])
-		running = drawn
-		_ran = 0.0
-		_last = position
-
-	func play(names: Array, speed: float = 8.0, again: bool = true) -> void:
+	## Direto para o lugar, sem terminar o que estava fazendo.
+	func settle() -> void:
 		if not drawn:
 			return
-		frames = names
+		clip = ""
 		running = false
-		fps = speed
-		loop = again
-		_time = 0.0
-		_show(str(names[0]))
+		lift = 0.0
+		_flying = false
+		rest()
+
+	## Troca de movimento sem pulo de desenho: termina a abanada, sai do clipe atual e entra no novo.
+	func act(id: String) -> void:
+		if not drawn or clip == id:
+			return
+		var line: Array = []
+		if CLIPS.has(clip) and not running:
+			if _line.is_empty():
+				for i in range(int(_at) + 1, _cycle.size()):
+					line.append([_cycle[i], HURRY])
+				for i: int in CLIPS[clip].get("leave", []):
+					line.append(["%s_%d" % [clip, i], float(CLIPS[clip].fps)])
+			else:
+				line = _line
+		running = false
+		clip = id
+		_line = line
+		_step = 0.0
+		for i: int in CLIPS[id].enter:
+			_line.append(["%s_%d" % [str(CLIPS[id].get("from", id)), i], float(CLIPS[id].fps)])
+		if CLIPS[id].has("then"):
+			clip = str(CLIPS[id].then)
+		if clip == "run":
+			_cycle = ["run_0"]
+		else:
+			_cycle = (CLIPS[clip].cycle as Array).map(func(i: int) -> String: return "%s_%d" % [clip, i])
+		_at = 0.0
+		_turns = 0
+		_show(str(_line[0][0] if not _line.is_empty() else _cycle[0]))
+
+	## Pulinho desenhado; `high` = quanto ele sobe além do desenho. Avisa `landed` ao pousar.
+	func jump(high: float) -> void:
+		_leap = high
+		if drawn:
+			act("hop")
+		else:
+			_plain = 0.0
+
+	func run() -> void:
+		if not drawn:
+			return
+		clip = "run"
+		running = true
+		_line = []
+		_ran = 0.0
+		_last = position
 
 	func _show(pose_id: String) -> void:
 		if not _kept.has(pose_id): _kept[pose_id] = DogArt.pose(pose_id)
 		art.texture = _kept[pose_id]
 		_foot = DogArt.pose_point(pose_id, "foot")
 		_unit = DogArt.pose_scale(pose_id, 1.0)
-		_shift = float(SHIFT.get(pose_id, 0.0))
-		_tall = float(TALL.get(pose_id, 1.0))
 
 	func _process(delta: float) -> void:
-		_time += delta
+		if not _queue.is_empty():
+			var next: String = _queue.pop_front()
+			if not _kept.has(next): _kept[next] = DogArt.pose(next)
 		if running:
 			_ran += position.distance_to(_last)
 			_last = position
-			_show(str(frames[int(_ran / STRIDE * frames.size()) % frames.size()]))
-		elif frames.size() > 1:
-			var at := int(_time * fps)
-			_show(str(frames[at % frames.size() if loop else mini(at, frames.size() - 1)]))
-		elif frames == ["sit_0"]:
-			_show("sit_6" if breathe > 0.0 and fmod(_time, BLINK.x) > BLINK.x - BLINK.y else "sit_0")
-		var air := 1.0 + 0.014 * sin(_time * 3.2) * breathe
-		if drawn:
-			var size := height * _unit
-			_wag = move_toward(_wag, wagging if frames.size() > 0 and TAILS.has(frames[0]) else 0.0, delta * 4.0)
-			art.scale = Vector2.ONE * size
-			art.position = -_foot * size + Vector2(_shift * height, -lift)
-			_paint.set_shader_parameter("foot", _foot)
-			_paint.set_shader_parameter("unit", _unit)
-			_paint.set_shader_parameter("tall", squash.y * air * _tall)
-			_paint.set_shader_parameter("wide", squash.x)
-			_paint.set_shader_parameter("wag", 0.13 * _wag * sin(_time * 11.0))
-		else:
-			art.scale = Vector2(height * _unit * squash.x, height * _unit * squash.y * air)
-			art.position = -_foot * art.scale - Vector2(0, lift)
+			_show("run_%d" % (int(_ran / STRIDE * 8.0) % 8))
+		elif drawn and not still:
+			_play(delta)
+		elif _plain >= 0.0:
+			_plain += delta / 0.5
+			lift = _leap * maxf(0.0, 4.0 * _plain * (1.0 - _plain))
+			if _plain >= 1.0:
+				_plain = -1.0
+				landed.emit()
+		var size := height * _unit
+		art.scale = Vector2.ONE * size
+		art.position = -_foot * size - Vector2(0, lift)
 		_shadow.queue_redraw()
+
+	func _play(delta: float) -> void:
+		if _line.is_empty():
+			if clip == "run":
+				_show("run_0")
+				return
+			_at += delta * float(CLIPS[clip].fps)
+			if _at >= _cycle.size():
+				_at -= _cycle.size()
+				_turns += 1
+				if clip == "wag" and _turns % 3 == 2:
+					for i: int in BLINK:
+						_line.append(["wag_%d" % i, 15.0])
+					_step = 0.0
+			if _line.is_empty():
+				_show(str(_cycle[int(_at)]))
+				return
+		_step += delta * float(_line[0][1])
+		while _step >= 1.0 and not _line.is_empty():
+			_step -= 1.0
+			_line.pop_front()
+		if _line.is_empty():
+			_at = 0.0
+			_show(str(_cycle[0]))
+			return
+		var pose_id := str(_line[0][0])
+		_show(pose_id)
+		var t := -1.0
+		if pose_id.begins_with("hop_"):
+			t = (int(pose_id.trim_prefix("hop_")) + _step - AIR.x) / (AIR.y - AIR.x)
+		lift = _leap * 4.0 * t * (1.0 - t) if t > 0.0 and t < 1.0 else 0.0
+		if t > 0.0 and t < 1.0:
+			_flying = true
+		elif _flying:
+			_flying = false
+			landed.emit()
 
 
 ## Pedacinhos no ar: desenho (ou papelzinho colorido), com velocidade, peso e vida.
@@ -504,8 +592,7 @@ func _step_intro() -> void:
 	_zoom = 0.50 * _k
 	_scene.modulate.a = 0.0
 	_tween().tween_property(_scene, "modulate:a", 1.0, 0.4)
-	_dog.rest()
-	_dog.wagging = 1.0
+	_dog.prepare(["wag", "hop", "run", "sitdown", "look", "bliss"])
 	_look(Vector2(480, 1500), 0.53, 1.5)
 	_say("come")
 	_tween().tween_property(_hint, "modulate:a", 1.0, 0.4).set_delay(1.4)
@@ -518,42 +605,37 @@ func _step_intro() -> void:
 		index += 1
 	if index > 0:
 		await _wait(0.5)
-	_hop(46.0, 0.34)
-	_dog.play(["joy"])
-	await _wait(0.34)
-	_dog.rest()
-	_squash(0.92, 0.3)
-	await _wait(0.25)
+	await _jump(30.0)
+	await _wait(0.15)
 
 
 ## Corre do tapete até a régua, vira e senta.
 func _step_walk() -> void:
 	stage_name = "walk"
-	_look(Vector2(735, 1410), 0.66, 1.35)
-	_dog.breathe = 0.0
+	_dog.act("getup")  # levanta e vira para a régua
+	while _dog.busy() and not _skip:
+		await get_tree().process_frame
+	if _skip: return
+	_look(Vector2(735, 1410), 0.66, 1.05)
 	_dog.run()
-	_tween().tween_property(_dog, "position", DOOR, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween().tween_property(_dog, "position", DOOR, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if not _dog.drawn:
 		for i in 3:
-			_hop(34.0, 0.3, i * 0.33)
+			_tween().tween_method(func(t: float) -> void: _dog.lift = 34.0 * 4.0 * t * (1.0 - t), 0.0, 1.0, 0.3).set_delay(i * 0.33)
 	for i in 5:
 		_dust(0.12 + i * 0.17, RUG.lerp(DOOR, 0.06 + i * 0.19))
-	await _wait(1.0)
-	_dog.play(["turn"])
+	await _wait(0.94)
+	_dog.act("sitdown")  # desacelera andando, vira de frente e senta
 	_dust(0.0, DOOR + Vector2(40, 0))
-	await _wait(0.14)
-	_dog.breathe = 1.0
-	_dog.rest()
-	_squash(0.9, 0.3)
+	await _wait(0.75)
 	Haptics.tap()
-	await _wait(0.3)
 
 
 func _step_mark_old() -> void:
 	stage_name = "mark_old"
 	_say("still")
 	_look(Vector2(770, 1390), 0.74, 0.9)
-	_dog.play(["look_up"])
+	_dog.act("look")
 	await _mark("old", str(_before.name))
 	await _wait(0.35)
 
@@ -561,8 +643,8 @@ func _step_mark_old() -> void:
 func _step_mark_new() -> void:
 	stage_name = "mark_new"
 	_say("grown")
-	_look(Vector2(775, 1370), 0.72, 0.6)
-	_dog.play(["look_up"])
+	_look(Vector2(762, 1370), 0.72, 0.6)
+	_dog.act("look")
 	await _mark("new", str(_after.name))
 	if _skip: return
 	_tween().tween_property(self, "_gain", 1.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -573,9 +655,10 @@ func _step_mark_new() -> void:
 
 func _step_hold() -> void:
 	stage_name = "hold"
-	_bark()
+	_dog.forget("bliss")
 	_hearts(5)
-	await _wait(0.95)
+	await _jump(0.0)
+	await _wait(0.45)
 
 
 ## A mão entra pela direita, encosta o lápis na altura da cabeça, risca com um tremidinho e sai.
@@ -642,35 +725,22 @@ func _step_grow() -> void:
 		gone.tween_property(_tags.old, "position:y", _tags.old.position.y - 60.0, 0.35)
 	_tween().tween_property(self, "_shine", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
 	_swirl()
-	_dog.play(["puzzled"])
-	await _wait(0.55)
+	_dog.act("bliss")  # fecha os olhos e sente a luz
+	await _wait(0.7)
 	if _skip: return
-	_dog.play(["chew"])  # de olhos fechados, sentindo
 	if str(_before.body) != str(_after.body):
 		await _switch_body()
 	else:
-		# Encolhe um tiquinho, e sobe de uma vez só, devagar e liso, com as patas no mesmo lugar.
-		_tween().tween_property(_dog, "squash", Vector2(1.04, 0.93), 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		await _wait(0.2)
-		if _skip: return
+		# Sobe de uma vez só, devagar e liso, com as patas no mesmo lugar.
 		_level_to(1.0, 1.15)
-		var rise := _tween()
-		rise.tween_property(_dog, "squash", Vector2(0.98, 1.05), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		rise.tween_property(_dog, "squash", Vector2.ONE, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		for i in 3:
 			_ring()
 			Haptics.tap()
 			await _wait(0.38)
 			if _skip: return
-	# No fim, um salto de alegria: gira no ar e cai sentado, já do tamanho novo.
-	_dog.breathe = 0.0
-	_hop(150.0, 0.62)
-	_dog.play(["spin_0", "spin_1", "spin_2", "spin_3", "spin_4", "spin_5", "spin_6", "spin_7"], 13.0, false)
-	await _wait(0.62)
+	# No fim, um salto de alegria, já do tamanho novo.
+	await _jump(90.0)
 	if _skip: return
-	_dog.breathe = 1.0
-	_dog.rest()
-	_squash(0.88, 0.3)
 	_dust(0.0, DOOR + Vector2(90, 0))
 	_dust(0.0, DOOR - Vector2(90, 0))
 	Haptics.success()
@@ -710,19 +780,13 @@ func _switch_body() -> void:
 
 # --- Movimentos e enfeites -------------------------------------------------------------------------------
 
-func _hop(high: float, seconds: float, late: float = 0.0) -> void:
-	_tween().tween_method(func(t: float) -> void: _dog.lift = high * 4.0 * t * (1.0 - t), 0.0, 1.0, seconds).set_delay(late)
-
-
-## Achata ao pousar e volta uma vez só, sem ficar balançando.
-func _squash(low: float, seconds: float) -> void:
-	_dog.squash = Vector2(1.0 + (1.0 - low) * 0.5, low)
-	_tween().tween_property(_dog, "squash", Vector2.ONE, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-## Um latido, sentado no lugar.
-func _bark() -> void:
-	_dog.play(["talk_0", "talk_2", "talk_3", "talk_3", "talk_3", "talk_2", "talk_0", "sit_0"], 11.0, false)
+## Pulinho desenhado; volta quando ele pousa (o toque corta).
+func _jump(high: float) -> void:
+	var down := [false]
+	_dog.landed.connect(func() -> void: down[0] = true, CONNECT_ONE_SHOT)
+	_dog.jump(high)
+	while not down[0] and not _skip:
+		await get_tree().process_frame
 
 
 func _dust(late: float, at: Vector2) -> void:
@@ -776,8 +840,10 @@ func _settle() -> void:
 	_dog.position = DOOR
 	_dog.height = SIZE_NEW
 	_dog.lift = 0.0
-	_dog.squash = Vector2.ONE
-	_dog.breathe = 0.0 if Motion.reduced else 1.0
+	_dog.still = Motion.reduced
+	for clip: String in ["run", "sitdown", "bliss"]:
+		_dog.forget(clip)
+	_dog.settle()
 	for node: Node in [_hint, _strip]:
 		if is_instance_valid(node):
 			node.queue_free()
@@ -973,24 +1039,19 @@ func _party() -> void:
 				"color": CONFETTI[i % CONFETTI.size()], "spin": randf_range(-4, 4), "tilt": randf() * TAU, "life": randf_range(1.6, 2.4)})
 
 
-## A foto não para: sentado no lugar, ele respira, pisca e abana o rabo; de vez em quando dá a patinha ou late.
+## A foto não para: sentado no lugar, ele abana o rabo e pisca; de vez em quando dá um pulinho ou olha para a marca nova.
 func _live_photo(turn: int) -> void:
-	var paw := ["paw_0", "paw_2", "paw_3", "paw_4", "paw_4", "paw_4", "paw_5", "paw_5", "paw_4", "paw_4", "paw_5", "paw_5", "paw_4", "paw_4", "paw_3", "paw_2", "paw_0", "sit_0"]
 	var index := 0
 	while turn == _turn and is_instance_valid(_dog):
 		_dog.rest()
-		_dog.wagging = 1.0
-		await get_tree().create_timer(1.3 if index == 0 else 3.2).timeout
-		if turn != _turn: return
-		_dog.wagging = 0.0
-		await get_tree().create_timer(0.25).timeout
+		await get_tree().create_timer(1.3 if index == 0 else 3.4).timeout
 		if turn != _turn: return
 		if index % 2:
-			_bark()
+			_dog.act("look")
 		else:
-			_dog.play(paw, 11.0, false)
+			_dog.jump(0.0)
 		_hearts(2)
-		await get_tree().create_timer(0.75 if index % 2 else 1.65).timeout
+		await get_tree().create_timer(1.9 if index % 2 else 1.2).timeout
 		index += 1
 
 

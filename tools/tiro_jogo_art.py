@@ -90,6 +90,27 @@ def hole(im: Image.Image) -> tuple:
     return Image.fromarray(a.astype("uint8")), at, d + 4
 
 
+CLIP_K, CLIP_X, CLIP_FLOOR = 1 / 1.1633, 489.0, 825.0   # clipe (960 px) -> jogo; o meio das patas e o chao no clipe
+
+
+def clips(images: dict) -> None:
+    """Movimentos do Tiro filmados no Scenario (fonte/clipes): cada quadro e um desenho inteiro dele, vira `<clipe>_<n>`.
+    O clipe todo usa a mesma caixa e o mesmo `foot`: as patas caem sempre no mesmo lugar, sem acerto nenhum em codigo."""
+    folder = ART / "fonte" / "clipes"
+    for clip, info in json.loads((folder / "clipes.json").read_text()).items():
+        sheet = Image.open(folder / f"{clip}.webp").convert("RGBA")
+        x0, y0, x1, y1 = info["caixa"]
+        w, h = x1 - x0, y1 - y0
+        size = (round(w * CLIP_K), round(h * CLIP_K))
+        for i in range(len(info["quadros"])):
+            part = sheet.crop((i % 5 * w, i // 5 * h, i % 5 * w + w, i // 5 * h + h))
+            canvas = Image.new("RGBA", (size[0] + 2 * M, size[1] + 2 * M))
+            canvas.paste(part.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"), (M, M))
+            canvas.save(OUT / f"{info['name']}_{i}.png", optimize=True)
+            images[f"{info['name']}_{i}"] = {"size": list(canvas.size), "u": 1.0,
+                                             "foot": [round(M + (CLIP_X - x0) * CLIP_K), round(M + (CLIP_FLOOR - y0) * CLIP_K)]}
+
+
 def main() -> None:
     plan = json.loads((ART / "pranchas.json").read_text())   # gravado por tiro_jogo_pranchas.py
     OUT.mkdir(parents=True, exist_ok=True)
@@ -164,6 +185,7 @@ def main() -> None:
     # Pontos da bancada e da lagoa, e os rabos (arte propria): acertados sobre os desenhos antigos.
     for pose, extra in json.loads((ART / "pontos_extra.json").read_text()).items():
         images.setdefault(pose, {}).update(extra)
+    clips(images)
     lines = ",\n    ".join(f'"{k}": {json.dumps(v)}' for k, v in images.items())
     DATA.write_text('{\n  "_": "Gerado por tools/tiro_jogo_art.py. Pontos em px de cada pose: foot = chao entre as patas (chef: linha da bancada), tail = raiz do rabo, lip = borda de cima dos dentes.",\n'
                     f'  "dir": "res://assets/sprites/dogs/tiro/puppy/game/",\n  "images": {{\n    {lines}\n  }}\n}}\n')

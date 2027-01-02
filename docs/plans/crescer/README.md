@@ -43,6 +43,7 @@ O balão das Patinhas tem dois caminhos: a comida e a faixa das estrelas (15 = 1
 Do Crescer! até a lista nova: a sala da régua, ele corre até o batente, a marca, a luz, o crescimento numa subida só, com giro no fim, a
 marca nova e a fita dourada que mostra quanto subiu. A sala vira a foto viva da caixa "Cresceu!". Capricho só em Recém-chegado para
 Filhotinho; as outras fases esperam as poses (`Pup.dress` em `growth_ceremony.gd`).
+Tudo o que o Tiro faz ali é quadro desenhado (`Pup.CLIPS`): nada de esticar, achatar ou inclinar a imagem (o Vitor recusou).
 
 ## Dia e noite (`DayPage`)
 
