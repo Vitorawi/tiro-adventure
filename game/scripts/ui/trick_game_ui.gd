@@ -64,7 +64,7 @@ class Stage extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = TrickGameUi.SOFT
 		backdrop = TrickGameUi._field() if scenery else null
-		figure = TiroFigure.new("sit_0", hat, unit)
+		figure = TiroFigure.new(TiroFigure.REST, hat, unit)
 		figure.name = "Tiro"
 		add_child(figure)
 		resized.connect(_place)
@@ -72,8 +72,6 @@ class Stage extends Control:
 
 	func _ready() -> void:
 		set_process(trick != "" and not Motion.reduced)
-		if trick != "" and Motion.reduced and not TiroFigure.info(trick + "_7").is_empty():
-			figure.set_pose(trick + "_7")
 		_place()
 
 	func _place() -> void:
@@ -81,11 +79,17 @@ class Stage extends Control:
 		figure.position = Vector2(box.x * 0.5, box.y * floor_at)
 		queue_redraw()
 
-	## Os 8 quadros a 12 por segundo, segura a pose, volta a sentar e repete.
+	## Abana o rabo, faz o truque e volta a sentar, em laço.
 	func _process(delta: float) -> void:
-		_time = fmod(_time + delta, 2.2)
-		var frame := "%s_%d" % [trick, clampi(int((_time - 0.5) * 12.0), 0, 7)]
-		figure.set_pose("sit_0" if _time < 0.5 or _time > 1.75 or TiroFigure.info(frame).is_empty() else frame)
+		var id := str(TiroFigure.TRICKS.get(trick, "give"))
+		var frames := TiroFigure.clip(id)
+		var fps := float(TiroFigure.CLIPS[id][1])
+		var rest := float(TiroFigure.CLIPS.wag[0]) / float(TiroFigure.CLIPS.wag[1])
+		_time = fmod(_time + delta, rest + frames.size() / fps)
+		if _time < rest:
+			figure.set_pose("wag_%d" % int(_time * float(TiroFigure.CLIPS.wag[1])))
+		else:
+			figure.set_pose(frames[mini(int((_time - rest) * fps), frames.size() - 1)])
 
 	func _draw() -> void:
 		if backdrop == null:
