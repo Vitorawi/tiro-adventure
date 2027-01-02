@@ -25,6 +25,8 @@ static var _dog := DogPoses.new("play")
 
 var _c: CanvasItem
 var _base := Transform2D.IDENTITY
+## De onde as faíscas do gesto saem, em pontos da cena (`INF` = não saem): o adesivo do cartão fica fora da foto.
+var sparks_from := Vector2.INF
 
 
 ## Desenhos da cena, do mais ao menos necessário: o menu carrega um por quadro, sem engasgar.
@@ -92,7 +94,7 @@ func draw(canvas: CanvasItem, id: String, t: float, base: Transform2D, disc: boo
 		"catch": _rain_act(t)
 		"run": _run_act(t)
 		"air": _air_act(t)
-		"show": _trick_act(TRICKS[int(t / CYCLE) % 3], t, 80.0, G - 8.0, false)
+		"show": _trick_act(TRICKS[int(t / CYCLE) % 3], t, 80.0, G, false)
 		_: _trick_act(id, t, 102.0, G, disc)
 	_c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -320,13 +322,23 @@ func _trick_act(trick: String, t: float, x: float, floor_y: float, disc: bool) -
 	_shadow(x, 36.0)
 	_pose(DogPoses.trick(trick, i), x, floor_y + 2.0 - (_hop(u, 2.75, 3.15) * 9.0 if again else 0.0), Vector2(1.0, 1.0 + sin(t * 3.0) * 0.012))
 	var fly := _span(u, 1.05, 1.3)
-	if disc and fly > 0.0 and fly < 1.0:
+	var from := DISC if disc else sparks_from
+	if from.is_finite() and fly > 0.0 and fly < 1.0:
 		for n in 4:
 			var q := clampf(fly - n * 0.08, 0.0, 1.0)
-			_mid(DIR + "spark.png", lerpf(DISC.x, x, q), lerpf(DISC.y, floor_y - 49.0, _out(q)) - sin(q * 3.0) * 8.0, 17.0 - n * 2.0, q * 5.0)
+			_mid(DIR + "spark.png", lerpf(from.x, x, q), lerpf(from.y, floor_y - 49.0, _out(q)) - sin(q * 3.0) * 8.0, 17.0 - n * 2.0, q * 5.0)
 	_burst(u - 1.95, x, floor_y - 68.0, 60.0, 8)
 	if disc:
 		_gesture(trick, u)
+
+
+## Só o disco do gesto, com o meio em `at` e este raio, no mesmo tempo da cena.
+func gesture(canvas: CanvasItem, id: String, t: float, at: Vector2, radius: float) -> void:
+	_c = canvas
+	var fit := radius / 20.5
+	_base = Transform2D(0.0, Vector2(fit, fit), 0.0, at - DISC * fit)
+	_gesture(id, fposmod(t, CYCLE))
+	_c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## O disco creme com a trilha do gesto (a mesma do jogo) e a mãozinha que a percorre.
