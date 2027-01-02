@@ -168,8 +168,10 @@ static func _swap(texture: Texture2D, file: String) -> Texture2D:
 	return texture if swapped == "" else _named(swapped)
 
 
-## Caminho da tabela ("missions/bath"); "@tiro" é o rosto de agora e não entra na guarda.
+## Caminho da tabela ("missions/bath"); "@tiro" é o rosto de agora e "@trick:sit", ele fazendo o truque (não entram na guarda).
 static func _named(path: String) -> Texture2D:
+	if path.begins_with("@trick:"):
+		return DogArt.trick_icon(path.trim_prefix("@trick:"))
 	return HomeUi.head_texture() if path == "@tiro" else _load(DIR + path + ".png")
 
 

@@ -204,6 +204,7 @@ static func icon(code: String) -> Texture2D:
 		"market": path = "res://assets/sprites/ui/market/%s.png" % name
 		"friend": path = "res://assets/sprites/ui/leash/friend_%s_sit.png" % name
 		"ui": path = "res://assets/sprites/ui/%s.png" % name
+		"trick": return DogArt.trick_icon(name)
 		"station": return BagModel.station_icon(name)
 		"item": return picture(name)
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null

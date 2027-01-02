@@ -52,8 +52,8 @@ def main() -> None:
     # pata, deita, rola, gira, pula, fala, palco do show).
     grid(SRC / "menu_quintal.png", 2, 2, ["menu_ball", "menu_catch", "menu_run", "menu_air"], 240)
     brincadeiras_art.OUT = TRICK
-    grid(SRC / "menu_truques.png", 4, 2, ["menu_sit", "menu_paw", "menu_lie_down", "menu_roll",
-                                           "menu_spin", "menu_jump", "menu_talk", "menu_show"], 240)
+    # As figuras do Tiro fazendo o truque são poses do conjunto único (`DogArt.trick_icon`); daqui sai só o palco.
+    grid(SRC / "menu_truques.png", 4, 2, [""] * 7 + ["menu_show"], 240)
 
 
 if __name__ == "__main__":
