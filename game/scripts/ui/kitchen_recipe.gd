@@ -8,7 +8,7 @@ extends Control
 signal unit_pressed(id: String)
 
 const BOX := Vector2(182, 177)
-const MOOD := 22.0  # o cartão cresce isto para cima quando conta o que o Tiro achou do prato
+const MOOD := 18.0  # o cartão cresce isto para cima quando conta o que o Tiro achou do prato
 const WOOD := Color("6a3214")
 const INK := Color("5a2c12")
 const SOFT := Color("8a4f24")
@@ -177,13 +177,13 @@ func _dress_taste(taste: Array) -> void:
 	var face := str(taste[0])
 	var left := 27.0 if face != "" else 9.0
 	var wide := HomeText.width_of(str(taste[1]), 12) + left + 9.0
-	_mood.position = Vector2((BOX.x - wide) / 2.0, 6.0 - MOOD)
-	_mood.size = Vector2(wide, 20)
+	_mood.position = Vector2((BOX.x - wide) / 2.0, 5.0 - MOOD)
+	_mood.size = Vector2(wide, 18)
 	_mood.set_meta("taste", face)
 	if face != "":
-		_mood.add_child(UiKit.taste_face(face, 20))
+		_mood.add_child(UiKit.taste_face(face, 18))
 		(_mood.get_child(0) as Control).position = Vector2(1, 0)
-	var words := HomeUi.text(_mood, str(taste[1]), Rect2(left, 0, 1, 20), 12, INK if face != "" else SOFT, INK, 0, "Text")
+	var words := HomeUi.text(_mood, str(taste[1]), Rect2(left, 0, 1, 18), 12, INK if face != "" else SOFT, INK, 0, "Text")
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 

@@ -15,6 +15,7 @@ const INK := Color("5a2c12")
 const CREAM := Color("fff3dc")
 const SHOWN := 4
 const ARROW := 28.0
+const FLOOR := 95.0  ## daqui para baixo é do chapéu do Tiro e do cartão da receita
 const SLOP := 9.0
 
 
@@ -129,9 +130,9 @@ class Ticket:
 ## que está na panela. Dica comprada fica acesa. Com os três prontos, o botão Levar.
 class BoxTicket:
 	extends Ticket
-	const DISH_X := 41.0
+	const DISH_X := 35.0
 	const ROW := 57.0  # alto da fileira de ingredientes
-	const LAMP_W := 46.0
+	const LAMP_W := 40.0
 	var room := 344.0  # largura que o varal deixa para ele
 	var orders: Array[Dictionary] = []
 	var types: Array = []
@@ -149,20 +150,20 @@ class BoxTicket:
 	var _said := ""
 
 	func _build() -> void:
-		sheet = HomeUi.patch(body, Rect2(0, 9, 80, 87), CREAM, 16)
+		sheet = HomeUi.patch(body, Rect2(0, 9, 80, 84), CREAM, 16)
 		sheet.name = "Paper"
 		for i in 2:
 			var peg := AtlasTexture.new()
 			peg.atlas = load(DIR + "note.png") as Texture2D
 			peg.region = Rect2(72, 0, 40, 76)
 			SeedBox.pic(body, peg, Rect2(0, -5, 12, 22), "Peg_%d" % i)
-		var ring := HomeUi.patch(body, Rect2(8, 17, 34, 34), Color.WHITE, 17)
+		var ring := HomeUi.patch(body, Rect2(7, 17, 34, 34), Color.WHITE, 17)
 		ring.name = "Face"
 		ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 		ring.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 236, 190), 17, INK, 2))
 		face = SeedBox.pic(ring, null, Rect2(0, 0, 34, 34), "Picture")
 		face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		text = HomeUi.text(body, "", Rect2(48, 16, 90, 36), 13, INK, INK, 0, "BoxSay")
+		text = HomeUi.text(body, "", Rect2(44, 16, 90, 36), 13, INK, INK, 0, "BoxSay")
 		for part: Control in [_top, _low]:
 			part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			body.add_child(part)
@@ -172,7 +173,7 @@ class BoxTicket:
 		lamp.pivot_offset = lamp.size / 2.0
 		SeedBox.pic(lamp, BoxBoard.art("lamp.png"), Rect2((LAMP_W - 22.0) / 2.0, 1, 22, 22), "Lamp")
 		_price = HomeUi.text(lamp, "", Rect2(0, 20, LAMP_W, 16), 13, INK, INK, 0, "Price")
-		_price_star = SeedBox.pic(lamp, load(BoxBoard.STAR_ON) as Texture2D, Rect2(25, 23, 14, 14), "Star")
+		_price_star = SeedBox.pic(lamp, load(BoxBoard.STAR_ON) as Texture2D, Rect2(21, 23, 14, 14), "Star")
 		button = HomeUi.patch(body, Rect2(60, 56, 150, 33), Color.WHITE, 11)
 		button.name = "Deliver"
 		button.add_theme_stylebox_override("panel", SeedBox._pill(Color8(103, 186, 38), 11, Color8(47, 95, 12), 2))
@@ -224,7 +225,8 @@ class BoxTicket:
 		lamp.visible = now != "" and not done
 		var cost := GameState.box_tip_price()
 		_price.text = "−%d" % cost if cost > 0 else "grátis"
-		_price.size.x = 24.0 if cost > 0 else LAMP_W
+		HomeUi.resize(_price, 13 if cost > 0 else 12)
+		_price.size.x = 21.0 if cost > 0 else LAMP_W
 		_price_star.visible = cost > 0
 		for id: String in goods:
 			var good: Dictionary = goods[id]
@@ -260,7 +262,7 @@ class BoxTicket:
 				return type
 		return ""
 
-	## [frase, é aviso]
+	## [frase, é aviso, a mesma coisa mais curta (ingrediente de nome comprido em tela estreita)]
 	func _line(view: Dictionary, now: String, inside: Array, made: Dictionary, done: bool) -> Array:
 		if done:
 			return ["Tudo pronto!", false]
@@ -269,15 +271,15 @@ class BoxTicket:
 		if not inside.is_empty():
 			var fit := GameState.box_fit(now, inside)
 			match str(fit.why):
-				"never": return ["%s não vale!" % BoxBoard.the(str(fit.who)).substr(2).capitalize(), true]
-				"much": return ["Acabou %s!" % BoxBoard.the(str(fit.who)), true]
+				"never": return ["%s não vale!" % BoxBoard.the(str(fit.who)).substr(2).capitalize(), true, "Esse não vale!"]
+				"much": return ["Acabou %s!" % BoxBoard.the(str(fit.who)), true, "Esse já acabou!"]
 			if KitchenPanel.judge(now, inside) == "now":
 				if bool(fit.old): return ["Esse ele já provou!", true]
 				match str(fit.why):
 					"jam", "again": return ["Aí falta para outro!", true]
 				return ["Esse vale!", false]
 		if not tips.is_empty() and inside.is_empty():
-			return ["Dica: leva %s!" % " e ".join(PackedStringArray(tips.map(func(id: Variant) -> String: return BoxBoard.the(str(id)).substr(2)))), false]
+			return ["Dica: leva %s!" % " e ".join(PackedStringArray(tips.map(func(id: Variant) -> String: return BoxBoard.the(str(id)).substr(2)))), false, "Use o que acendeu!"]
 		return ["Um de cada:" if bool(view.one) else "Use só isto:", false]
 
 	func _speak(line: Array) -> void:
@@ -287,6 +289,8 @@ class BoxTicket:
 		var first := _said == ""
 		_said = str(line[0])
 		HomeText.fit(text, _said, text.size.x, [15, 14, 13, 12] as Array[int], 2)
+		if line.size() > 2 and bool(text.get_meta("lines_over")):
+			HomeText.fit(text, str(line[2]), text.size.x, [15, 14, 13, 12] as Array[int], 2)
 		if first or Motion.reduced or not is_inside_tree(): return
 		text.pivot_offset = text.size / 2.0
 		var tween := text.create_tween()
@@ -307,15 +311,15 @@ class BoxTicket:
 		for i in 2:
 			(body.get_node("Peg_%d" % i) as Control).position.x = 46.0 if i == 0 else room - 58.0
 		button.position.x = (room - button.size.x) / 2.0
-		text.size.x = room - text.position.x - DISH_X * 3.0 - LAMP_W - 20.0
-		lamp.position.x = room - 12.0 - DISH_X * 3.0 - LAMP_W
+		lamp.position.x = room - 11.0 - DISH_X * 3.0 - LAMP_W
+		text.size.x = lamp.position.x - text.position.x - 5.0
 		for i in types.size():
 			var type: String = types[i]
 			var x := room - 8.0 - DISH_X * (3 - i)
-			var disc := SeedBox.pic(_top, BoxBoard.art("disc_on.png"), Rect2(x, 13, 41, 41), "Now_" + type)
-			var pic := SeedBox.pic(_top, null, Rect2(x + 4, 17, 33, 33), "Bowl_" + type)
-			var flame := SeedBox.pic(_top, load(DIR + "flame.png") as Texture2D, Rect2(x + 24, 13, 16, 18), "Fire_" + type)
-			var check := SeedBox.pic(_top, load("res://assets/sprites/ui/cook_v2/cv_check.png") as Texture2D, Rect2(x + 22, 34, 18, 18), "Check_" + type)
+			var disc := SeedBox.pic(_top, BoxBoard.art("disc_on.png"), Rect2(x - 1, 15, 37, 37), "Now_" + type)
+			var pic := SeedBox.pic(_top, null, Rect2(x + 2, 18, 31, 31), "Bowl_" + type)
+			var flame := SeedBox.pic(_top, load(DIR + "flame.png") as Texture2D, Rect2(x + 20, 13, 16, 18), "Fire_" + type)
+			var check := SeedBox.pic(_top, load("res://assets/sprites/ui/cook_v2/cv_check.png") as Texture2D, Rect2(x + 18, 34, 18, 18), "Check_" + type)
 			bowls[type] = {"disc": disc, "pic": pic, "flame": flame, "check": check, "x": x}
 		# Um cantinho por ingrediente, com o desenho e, ao lado, quantos ainda dá para usar.
 		var n := limits.size()
@@ -334,7 +338,7 @@ class BoxTicket:
 			var pic := SeedBox.pic(_low, BoxBoard.ingredient_art(id), Rect2(x + left, ROW + (33.0 - icon) / 2.0, icon, icon), "Use_" + id)
 			pic.pivot_offset = Vector2.ONE * icon / 2.0
 			glow.position = pic.position + pic.size / 2.0 - glow.size / 2.0
-			var number := HomeUi.text(_low, "", Rect2(x + left + icon - 1.0, ROW, 22, 32), 15, INK, INK, 0, "Left_" + id)
+			var number := HomeUi.text(_low, "", Rect2(x + left + icon - 1.0, ROW, 22, 32), 15 if step > 52.0 else 13, INK, INK, 0, "Left_" + id)
 			goods[id] = {"pic": pic, "glow": glow, "seat": seat, "text": number}
 			k += 1
 
@@ -521,7 +525,9 @@ func _settle(animate: bool) -> void:
 		_anim.stop([_run.get_instance_id(), ^"position"])
 		_run.position.x = _x
 	_prev.position = Vector2(3, 36)
-	_next.position = Vector2(size.x - ARROW - 3.0, 36) if corner <= 0.0 else Vector2(size.x - corner / 2.0 - ARROW / 2.0, 68)
+	_next.position = Vector2(size.x - ARROW - 3.0, 36) if corner <= 0.0 else Vector2(size.x - corner / 2.0 - ARROW / 2.0, 67)
+	_next.size.y = 38.0 if corner <= 0.0 else FLOOR - 67.0
+	(_next.get_child(0) as Control).position.y = (_next.size.y - 20.0) / 2.0
 	_prev.visible = _page > 0
 	_next.visible = _page < _pages.size() - 1
 	_mark(_prev, false)

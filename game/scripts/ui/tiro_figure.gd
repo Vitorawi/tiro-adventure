@@ -6,11 +6,19 @@ extends Node2D
 ## Usado pelo jogo (`TrickGameStage`) e pelos menus (`TrickGameUi`). Sem regra nenhuma: só desenha `pose` e `hat`.
 ## O cachorro nunca é esticado nem achatado: movimento é trocar de pose.
 
+## Parado: todo clipe começa e termina neste desenho, por isso nada salta na emenda.
+const REST := "wag_0"
+## Os clipes quadro a quadro: quantos desenhos e quantos por segundo.
+const CLIPS := {"wag": [14, 12.0], "look": [13, 16.0], "bliss": [14, 20.0], "sitdown": [13, 28.0], "give": [16, 24.0],
+		"lie": [16, 24.0], "belly": [13, 17.0], "turn": [25, 34.0], "bark": [16, 26.0], "hop": [15, 24.0]}
+## Truque -> clipe.
+const TRICKS := {"sit": "sitdown", "lie_down": "lie", "paw": "give", "roll": "belly", "spin": "turn", "talk": "bark", "jump": "hop"}
+
 static var _art: Dictionary = {}
 static var _art_body := ""   # de qual corpo é a tabela
 static var _textures: Dictionary = {}
 
-var pose := "sit_0"
+var pose := REST
 var hat := "none"
 var unit := 1.0
 var _body: Sprite2D
@@ -30,6 +38,18 @@ static func info(id: String) -> Dictionary:
 	return art().images.get(id, {})
 
 
+## Os desenhos do clipe, na ordem. Sentar começa se levantando (o mesmo clipe de trás para a frente).
+static func clip(id: String) -> Array[String]:
+	var list: Array[String] = []
+	var count := int(CLIPS[id][0])
+	if id == "sitdown":
+		for i in range(count - 1, 0, -3):
+			list.append("sitdown_%d" % i)
+	for i in count:
+		list.append("%s_%d" % [id, i])
+	return list
+
+
 static func path_of(id: String) -> String:
 	var file := str(info(id).get("file", id))
 	return file if file.begins_with("res://") else str(art().dir) + file + ".png"
@@ -47,7 +67,7 @@ static func release() -> void:
 	_textures.clear()
 
 
-func _init(start_pose := "sit_0", start_hat := "none", start_unit := 1.0) -> void:
+func _init(start_pose := REST, start_hat := "none", start_unit := 1.0) -> void:
 	pose = start_pose
 	hat = start_hat
 	unit = start_unit

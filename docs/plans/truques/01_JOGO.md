@@ -211,3 +211,14 @@ Pedido do Vitor: manter o jogo de hoje, com cara de treino, poses o mais rápido
 - O dedo pode emendar um desenho no outro sem levantar.
 - Medido com robôs (`trick_play_measure.gd -- --mode=lesson`, 15 aulas cada): nível 1, devagar 2 estrelas (80%), médio 3 (87%), bem 3 (100%); nível 4, devagar 1 ou 2, médio 3 (60%), bem 3 (93%). Jogador médio faz uns 34 acertos por aula.
 - Filme: `trick_game_shots.gd -- --only=filme`; telas: `--only=aula`.
+
+## 15. Tiro animado de verdade e ambiente novo (02/01/2027; só visual)
+
+Pedido do Vitor: manter o esquema e deixar o ambiente e a animação do bebê profissionais; ele parecia voar.
+
+- **Um clipe por truque**, com quadros tirados de vídeo do Scenario: começa e termina no mesmo sentado, então um truque emenda no outro. Acerto novo no meio de um truque corta para o próximo; só o pulinho e o Pula! saem do chão.
+- **Parado** ele abana o rabo; de vez em quando olha para o lado ou fecha os olhinhos e volta ao rabo.
+- **Chão:** os pés vêm medidos em cada quadro (`foot`); rolar desce até encostar (`assenta`). A sombra é curta, colada nele, e encolhe no pulo.
+- **Quintal:** uma plataforma redonda no meio, gramado liso e cerca ao fundo. **Palco:** mesma arte, com o fundo distante e as moitas da frente um pouco desfocados para o Tiro aparecer.
+- Laís e vovó ficam inteiras na tela e nunca encostam nele, nem pulando.
+- Conferir mudança de arte: `trick_game_shots.gd -- --only=aula|show|refeicao` e o filme `--only=filme`; chapéu e bandana em todos os quadros: `trick_hat_sheet.gd`.

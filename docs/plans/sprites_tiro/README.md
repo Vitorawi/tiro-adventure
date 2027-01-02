@@ -79,7 +79,9 @@ Poses desenhadas uma a uma não viram movimento: em laço o cachorro "samba". Di
 Para um movimento novo: vídeo curto no Scenario a partir do desenho sentado do conjunto (primeiro e último quadro iguais, câmera
 parada, fundo liso), escolher os quadros bons, tirar o fundo e guardar a tira em `tools/art/tiro/jogo/fonte/clipes/<clipe>.webp`
 com a ficha em `clipes.json`. `tools/tiro_jogo_art.py` (`clips`) recorta todos na mesma caixa, então as patas não andam.
-Prontos no Filhotinho: `wag`, `look`, `bliss`, `hop`, `sitdown`. Nos `.import` novos: com perda 0,8 e mipmaps ligados.
+Prontos no Filhotinho: `wag`, `look`, `bliss`, `hop`, `sitdown` e os truques `give` (pata), `lie` (deita), `belly` (rola), `turn` (gira) e `bark` (fala).
+`tools/tiro_clipe_cortar.py` tira o fundo do vídeo e monta a tira; `tools/tiro_clipe_pontos.py` grava onde ficam chapéu, bandana e boca em cada
+quadro (`pontos.json`). `"assenta": true` no `clipes.json` desce o desenho inteiro até encostar no chão (rolar). Nos `.import` novos: com perda 0,8 e mipmaps ligados.
 
 ## Home do Dentinhos (02/01/2027)
 
